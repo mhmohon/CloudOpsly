@@ -24,10 +24,16 @@ class CreateNewUser implements CreatesNewUsers
             'password' => $this->passwordRules(),
         ])->validate();
 
-        return User::create([
+        $user = User::create([
             'name' => $input['name'],
             'email' => $input['email'],
             'password' => $input['password'],
         ]);
+
+        // Registration is only open for the panel's first user, who sets the panel up
+        // before any mail is configured, so their address is trusted as entered.
+        $user->forceFill(['email_verified_at' => now()])->save();
+
+        return $user;
     }
 }
