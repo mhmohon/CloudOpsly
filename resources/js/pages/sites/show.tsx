@@ -21,6 +21,7 @@ import {
 import type { FormEvent, ReactNode } from 'react';
 import { useEffect, useState } from 'react';
 import InputError from '@/components/input-error';
+import { useIsAdmin } from '@/hooks/use-is-admin';
 import {
     DeploymentStatusBadge,
     SiteStatusBadge,
@@ -115,6 +116,7 @@ type Tab =
     | 'logs';
 
 export default function SiteShow(props: Readonly<Props>) {
+    const isAdmin = useIsAdmin();
     const {
         site,
         setup: setupTask,
@@ -241,7 +243,9 @@ export default function SiteShow(props: Readonly<Props>) {
                     </>
                 )}
 
-                <DeleteSite site={site} database={props.database} />
+                {isAdmin && (
+                    <DeleteSite site={site} database={props.database} />
+                )}
             </div>
         </>
     );

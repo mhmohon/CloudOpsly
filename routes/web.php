@@ -4,6 +4,7 @@ use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\DatabaseController;
 use App\Http\Controllers\GitHubController;
 use App\Http\Controllers\GitHubWebhookController;
+use App\Http\Controllers\InvitationController;
 use App\Http\Controllers\ServerActionController;
 use App\Http\Controllers\ServerController;
 use App\Http\Controllers\SiteActionController;
@@ -13,6 +14,11 @@ use Illuminate\Support\Facades\Route;
 
 Route::redirect('/', '/dashboard')->name('home');
 
+Route::get('invitations/{token}', [InvitationController::class, 'show'])->name('invitations.show');
+Route::post('invitations/{token}', [InvitationController::class, 'accept'])
+    ->middleware('throttle:10,1')
+    ->name('invitations.accept');
+
 Route::post('webhooks/github', GitHubWebhookController::class)
     ->middleware('throttle:120,1')
     ->name('webhooks.github');
@@ -20,20 +26,28 @@ Route::post('webhooks/github', GitHubWebhookController::class)
 Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('dashboard', DashboardController::class)->name('dashboard');
 
-    Route::resource('servers', ServerController::class)->except(['edit', 'update']);
+    // Adding, removing, wiping and restarting servers, and deleting sites and databases,
+    // are for owners and admins. Users with the "user" role use what is there.
+    // Registered first, so servers/create is not taken for a server's page.
+    Route::resource('servers', ServerController::class)->only(['create', 'store', 'destroy'])->middleware('can:admin');
+    Route::resource('servers', ServerController::class)->only(['index', 'show']);
     Route::controller(ServerActionController::class)->prefix('servers/{server}')->name('servers.')->group(function () {
-        Route::post('check', 'check')->name('check');
-        Route::post('provision', 'provision')->name('provision');
         Route::post('stats', 'refreshStats')->name('stats');
-        Route::post('restart', 'restart')->name('restart');
-        Route::post('wipe', 'wipe')->name('wipe');
         Route::post('services/restart', 'restartService')->name('services.restart');
         Route::get('storage', 'storage')->name('storage');
-        Route::post('storage/files', 'removeFile')->name('storage.remove');
-        Route::post('storage/clean', 'clean')->name('storage.clean');
+
+        Route::middleware('can:admin')->group(function () {
+            Route::post('check', 'check')->name('check');
+            Route::post('provision', 'provision')->name('provision');
+            Route::post('restart', 'restart')->name('restart');
+            Route::post('wipe', 'wipe')->name('wipe');
+            Route::post('storage/files', 'removeFile')->name('storage.remove');
+            Route::post('storage/clean', 'clean')->name('storage.clean');
+        });
     });
 
-    Route::resource('sites', SiteController::class)->except(['edit', 'update']);
+    Route::resource('sites', SiteController::class)->except(['edit', 'update', 'destroy']);
+    Route::delete('sites/{site}', [SiteController::class, 'destroy'])->middleware('can:admin')->name('sites.destroy');
     Route::controller(SiteActionController::class)->prefix('sites/{site}')->name('sites.')->group(function () {
         Route::post('deploy', 'deploy')->name('deploy');
         Route::post('deployments/{deployment}/rollback', 'rollback')->name('rollback');
@@ -59,19 +73,23 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::post('databases/{database}/query', [DatabaseController::class, 'query'])->name('databases.query');
     Route::get('databases/{database}/credentials', [DatabaseController::class, 'credentials'])->name('databases.credentials');
     Route::post('databases/{database}/password', [DatabaseController::class, 'resetPassword'])->name('databases.password');
-    Route::delete('databases/{database}', [DatabaseController::class, 'destroy'])->name('databases.destroy');
+    Route::delete('databases/{database}', [DatabaseController::class, 'destroy'])->middleware('can:admin')->name('databases.destroy');
 
     Route::controller(GitHubController::class)->prefix('settings/github')->name('github.')->group(function () {
-        Route::post('import', 'import')->name('import');
-        Route::get('/', 'show')->name('show');
-        Route::put('public-url', 'updatePublicUrl')->name('public-url');
-        Route::get('register', 'register')->name('register');
-        Route::get('callback', 'callback')->name('callback');
-        Route::get('installed', 'installed')->name('installed');
-        Route::post('sync', 'sync')->name('sync');
-        Route::delete('/', 'disconnect')->name('disconnect');
+        // Used by the new-site form, so every team member may list repositories.
         Route::get('repositories', 'repositories')->name('repositories');
         Route::get('inspect', 'inspect')->name('inspect');
+
+        Route::middleware('can:admin')->group(function () {
+            Route::post('import', 'import')->name('import');
+            Route::get('/', 'show')->name('show');
+            Route::put('public-url', 'updatePublicUrl')->name('public-url');
+            Route::get('register', 'register')->name('register');
+            Route::get('callback', 'callback')->name('callback');
+            Route::get('installed', 'installed')->name('installed');
+            Route::post('sync', 'sync')->name('sync');
+            Route::delete('/', 'disconnect')->name('disconnect');
+        });
     });
 
     Route::get('activity', [TaskController::class, 'index'])->name('tasks.index');

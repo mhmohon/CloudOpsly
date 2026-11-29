@@ -3,6 +3,7 @@
 use App\Http\Controllers\Settings\ProfileController;
 use App\Http\Controllers\Settings\SecurityController;
 use App\Http\Controllers\Settings\SshKeyController;
+use App\Http\Controllers\Settings\TeamController;
 use Illuminate\Auth\Middleware\RequirePassword;
 use Illuminate\Support\Facades\Route;
 
@@ -26,10 +27,20 @@ Route::middleware(['auth', 'verified'])->group(function () {
 
     Route::inertia('settings/appearance', 'settings/appearance')->name('appearance.edit');
 
-    Route::get('settings/ssh-keys', [SshKeyController::class, 'edit'])->name('ssh-keys.edit');
-    Route::post('settings/ssh-keys', [SshKeyController::class, 'store'])->name('ssh-keys.store');
-    Route::post('settings/ssh-keys/resend', [SshKeyController::class, 'resend'])->name('ssh-keys.resend');
-    Route::delete('settings/ssh-keys/{sshKey}', [SshKeyController::class, 'destroy'])->name('ssh-keys.destroy');
+    // SSH keys log in as root and as every site user, on every server.
+    Route::middleware('can:admin')->group(function () {
+        Route::get('settings/ssh-keys', [SshKeyController::class, 'edit'])->name('ssh-keys.edit');
+        Route::post('settings/ssh-keys', [SshKeyController::class, 'store'])->name('ssh-keys.store');
+        Route::post('settings/ssh-keys/resend', [SshKeyController::class, 'resend'])->name('ssh-keys.resend');
+        Route::delete('settings/ssh-keys/{sshKey}', [SshKeyController::class, 'destroy'])->name('ssh-keys.destroy');
+    });
+
+    Route::get('settings/team', [TeamController::class, 'index'])->name('team.index');
+    Route::post('settings/team/invitations', [TeamController::class, 'invite'])->name('team.invite');
+    Route::post('settings/team/invitations/{invitation}/resend', [TeamController::class, 'resend'])->name('team.invitations.resend');
+    Route::delete('settings/team/invitations/{invitation}', [TeamController::class, 'revoke'])->name('team.invitations.revoke');
+    Route::put('settings/team/members/{user}', [TeamController::class, 'updateRole'])->name('team.members.role');
+    Route::delete('settings/team/members/{user}', [TeamController::class, 'remove'])->name('team.members.remove');
 });
 
 Route::get('.well-known/passkey-endpoints', function () {

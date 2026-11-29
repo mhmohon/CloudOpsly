@@ -6,6 +6,7 @@ import {
     KeyRound,
     LayoutGrid,
     Server,
+    Users,
 } from 'lucide-react';
 import AppLogo from '@/components/app-logo';
 import { NavMain } from '@/components/nav-main';
@@ -25,6 +26,8 @@ import { index as servers } from '@/routes/servers';
 import { index as sites } from '@/routes/sites';
 import { edit as sshKeys } from '@/routes/ssh-keys';
 import { index as activity } from '@/routes/tasks';
+import { index as team } from '@/routes/team';
+import { useIsAdmin } from '@/hooks/use-is-admin';
 import type { NavItem } from '@/types';
 
 const mainNavItems: NavItem[] = [
@@ -52,6 +55,12 @@ const mainNavItems: NavItem[] = [
         title: 'SSH keys',
         href: sshKeys(),
         icon: KeyRound,
+        adminOnly: true,
+    },
+    {
+        title: 'Team',
+        href: team(),
+        icon: Users,
     },
     {
         title: 'Activity',
@@ -61,6 +70,9 @@ const mainNavItems: NavItem[] = [
 ];
 
 export function AppSidebar() {
+    const isAdmin = useIsAdmin();
+    const items = mainNavItems.filter((item) => isAdmin || !item.adminOnly);
+
     return (
         <Sidebar collapsible="icon" variant="inset">
             <SidebarHeader>
@@ -76,7 +88,7 @@ export function AppSidebar() {
             </SidebarHeader>
 
             <SidebarContent>
-                <NavMain items={mainNavItems} />
+                <NavMain items={items} />
             </SidebarContent>
 
             <SidebarFooter>

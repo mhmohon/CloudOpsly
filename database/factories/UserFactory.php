@@ -2,6 +2,7 @@
 
 namespace Database\Factories;
 
+use App\Enums\UserRole;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Factories\Factory;
 use Illuminate\Support\Facades\Hash;
@@ -33,7 +34,22 @@ class UserFactory extends Factory
             'two_factor_secret' => null,
             'two_factor_recovery_codes' => null,
             'two_factor_confirmed_at' => null,
+            // Most tests exercise the panel's actions, which admins may all take.
+            'role' => UserRole::Admin,
         ];
+    }
+
+    public function owner(): static
+    {
+        return $this->state(fn (array $attributes) => ['role' => UserRole::Owner]);
+    }
+
+    /**
+     * A team member with the plain "user" role.
+     */
+    public function member(): static
+    {
+        return $this->state(fn (array $attributes) => ['role' => UserRole::User]);
     }
 
     /**

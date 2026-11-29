@@ -5,6 +5,7 @@ import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Spinner } from '@/components/ui/spinner';
 import { timeAgo } from '@/lib/format';
+import { useIsAdmin } from '@/hooks/use-is-admin';
 import { cn } from '@/lib/utils';
 import {
     clean as cleanRoute,
@@ -82,6 +83,7 @@ async function request<T>(url: string, init: RequestInit = {}): Promise<T> {
  * What fills the server's disk: folders, large files and ready-made clean-ups.
  */
 export function ServerStorage({ server }: Readonly<{ server: ServerDetail }>) {
+    const isAdmin = useIsAdmin();
     const [scan, setScan] = useState<StorageScan | null>(null);
     const [scanning, setScanning] = useState(false);
     const [error, setError] = useState<string | null>(null);
@@ -289,6 +291,7 @@ export function ServerStorage({ server }: Readonly<{ server: ServerDetail }>) {
                                             type="button"
                                             size="sm"
                                             variant="outline"
+                                            hidden={!isAdmin}
                                             disabled={
                                                 busy !== null ||
                                                 cleanup.bytes === 0
@@ -395,7 +398,12 @@ export function ServerStorage({ server }: Readonly<{ server: ServerDetail }>) {
                                                                 aria-label={`Kept: ${file.protected}`}
                                                             />
                                                         ) : (
-                                                            <div className="flex justify-end gap-1">
+                                                            <div
+                                                                className="flex justify-end gap-1"
+                                                                hidden={
+                                                                    !isAdmin
+                                                                }
+                                                            >
                                                                 {file.log && (
                                                                     <Button
                                                                         type="button"

@@ -16,6 +16,13 @@ return [
     'name' => env('APP_NAME', 'Laravel'),
 
     /*
+    | The password `db:seed` gives the accounts it creates. Empty: each gets a
+    | random one, printed once.
+    */
+
+    'seed_password' => env('SEED_PASSWORD'),
+
+    /*
     |--------------------------------------------------------------------------
     | Application Environment
     |--------------------------------------------------------------------------

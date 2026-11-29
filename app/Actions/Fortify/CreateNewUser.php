@@ -4,6 +4,7 @@ namespace App\Actions\Fortify;
 
 use App\Concerns\PasswordValidationRules;
 use App\Concerns\ProfileValidationRules;
+use App\Enums\UserRole;
 use App\Models\User;
 use Illuminate\Support\Facades\Validator;
 use Laravel\Fortify\Contracts\CreatesNewUsers;
@@ -32,7 +33,8 @@ class CreateNewUser implements CreatesNewUsers
 
         // Registration is only open for the panel's first user, who sets the panel up
         // before any mail is configured, so their address is trusted as entered.
-        $user->forceFill(['email_verified_at' => now()])->save();
+        // They set the panel up, so they own it.
+        $user->forceFill(['email_verified_at' => now(), 'role' => UserRole::Owner])->save();
 
         return $user;
     }
