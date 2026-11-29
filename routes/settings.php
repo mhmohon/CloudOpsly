@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Settings\ProfileController;
 use App\Http\Controllers\Settings\SecurityController;
+use App\Http\Controllers\Settings\SshKeyController;
 use Illuminate\Auth\Middleware\RequirePassword;
 use Illuminate\Support\Facades\Route;
 
@@ -24,6 +25,11 @@ Route::middleware(['auth', 'verified'])->group(function () {
         ->name('user-password.update');
 
     Route::inertia('settings/appearance', 'settings/appearance')->name('appearance.edit');
+
+    Route::get('settings/ssh-keys', [SshKeyController::class, 'edit'])->name('ssh-keys.edit');
+    Route::post('settings/ssh-keys', [SshKeyController::class, 'store'])->name('ssh-keys.store');
+    Route::post('settings/ssh-keys/resend', [SshKeyController::class, 'resend'])->name('ssh-keys.resend');
+    Route::delete('settings/ssh-keys/{sshKey}', [SshKeyController::class, 'destroy'])->name('ssh-keys.destroy');
 });
 
 Route::get('.well-known/passkey-endpoints', function () {

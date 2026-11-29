@@ -80,11 +80,14 @@ class RunTask implements ShouldQueue
             $exitCode = $session->run(
                 $this->command($task, $scriptPath),
                 function (string $chunk) use ($task, $collector, &$lastFlush) {
-                    foreach ($collector->push($chunk) as $step) {
-                        $task->reachStep($step);
+                    $markers = $collector->push($chunk);
+
+                    foreach ($markers as [$kind, $value]) {
+                        $kind === 'step' ? $task->reachStep($value) : $task->warnStep();
                     }
 
-                    if (microtime(true) - $lastFlush >= self::FLUSH_INTERVAL) {
+                    // A new step is saved at once: the next output may be minutes away (composer, npm).
+                    if ($markers !== [] || microtime(true) - $lastFlush >= self::FLUSH_INTERVAL) {
                         $this->saveOutput($task, $collector);
                         $lastFlush = microtime(true);
                     }
@@ -92,8 +95,8 @@ class RunTask implements ShouldQueue
                 $task->timeout,
             );
 
-            foreach ($collector->finish() as $step) {
-                $task->reachStep($step);
+            foreach ($collector->finish() as [$kind, $value]) {
+                $kind === 'step' ? $task->reachStep($value) : $task->warnStep();
             }
 
             $this->finish($task, $collector, $exitCode === 0, $exitCode, null);

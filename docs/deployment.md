@@ -1,6 +1,6 @@
 # One-click deployment
 
-**Status: design only, not built.**
+**Status: built and tested** against Ubuntu 24.04 in OrbStack with a Laravel app (MySQL), a static site, a Node.js app and WordPress. See "As built" at the end for where the build differs from this design.
 
 ## Goal
 
@@ -86,6 +86,65 @@ Three triggers run the same pipeline:
 | Steps 2–5 (fetch, install, build, migrate) | `current` was never switched. The live site is untouched. The deployment is marked failed with its full output |
 | Step 8 (health check)                      | `current` is switched back to the previous release and services are reloaded. The deployment is marked failed  |
 
+### When the first setup fails
+
+A first deploy often stops because the app needs something the panel cannot know, such as an API key the app insists on in production. The site is then marked **Setup failed** and its page shows the full output, with the reason at the end.
+
+Next to **Try again**, the failure notice has a button for each of the two things that usually need changing:
+
+- **Edit .env.** The `.env` the setup already wrote (from `.env.example`, plus the app key and database credentials). Add the missing values and save.
+- **Edit deploy script.** The same settings as on a live site. They are only saved: nothing runs on the server until the retry.
+
+**Try again** then continues from the step that failed, as described under [Retrying](#retrying). The saved `.env` is kept as it is. If the setup stopped before the code was fetched, there is no `.env` yet and the editor says so.
+
+### Retrying
+
+**Try again** on a failed setup, and **Retry** on a failed deploy, continue from the step that failed. The steps before it are not run again and show in the checklist as done in the last run. So a deploy script that failed is run again in the release that was already fetched, without downloading the code a second time.
+
+To make that possible, a release that fails stays in `releases/` until the site's next deployment. The next run that does not continue it removes it, so failed releases never count against the five kept for rollback.
+
+A retry starts earlier than the failed step in these cases:
+
+| Case                                                                               | The retry starts from     |
+| ---------------------------------------------------------------------------------- | ------------------------- |
+| The branch has new commits since the failed run, or the branch was changed         | Fetching the code         |
+| The failed release is no longer on the server                                      | Fetching the code         |
+| The health check failed                                                            | Running the deploy script |
+| A setting the first setup steps use was changed (PHP version, domains, web folder) | The top                   |
+| Another deploy of the site has run since                                           | The top, in a new release |
+
+Editing the deploy script or the `.env` does not move the starting point: both are read again by the step that uses them.
+
+### Running commands
+
+The site page has a **Commands** tab for one-off commands such as `php artisan migrate:status` or `wp plugin list`. A command:
+
+- runs as the site's own Linux user, never as root, with the site's PHP and Node.js first on `PATH`;
+- runs in the live release (`current/`), in `public/` for WordPress, or in the site folder for other types;
+- shares the site's lock, so it waits for a running deploy to finish and a deploy waits for it;
+- is recorded as a task with its full output, and stops after 15 minutes. Commands that wait for input get none.
+
+The newest command's output is shown live on the tab, with the earlier ones listed below it.
+
+### Finding out why a live site fails
+
+The site page has a **Logs** tab that reads the end of the site's logs live from the server (the last 300 lines):
+
+| Site type | Logs                                                                                      |
+| --------- | ----------------------------------------------------------------------------------------- |
+| Laravel   | The newest file in `shared/storage/logs/`, then the Nginx error log                       |
+| Node.js   | The app's output from `journalctl`, then the Nginx error log                              |
+| WordPress | `wp-content/debug.log` (only written when `WP_DEBUG_LOG` is on), then the Nginx error log |
+| Others    | The Nginx error log                                                                       |
+
+For Laravel, the errors from the newest moment in the log are listed above it without their stack traces. One failing request often logs its cause and then follow-on errors, so they are shown in the order they happened.
+
+Laravel Passport needs a key pair in `storage/` that no repository contains. A Laravel deploy creates it once in the shared storage when the app uses Passport and has neither the key files nor `PASSPORT_PRIVATE_KEY` in `.env`.
+
+### Fetching the code
+
+The code is fetched with a shallow clone, and the output shows its progress (percent, size and speed), because a large repository or a slow connection to GitHub can take minutes. A download that is cut off cannot be continued, so it is started again, up to three times, with the later attempts over HTTP/1.1. A branch that does not exist fails at once.
+
 One limit to know: a database migration that already ran is not undone by switching the code back. Migrations should stay backward compatible with the previous release.
 
 ### Rollback
@@ -151,9 +210,32 @@ A theme or plugin kept in GitHub can be attached to a WordPress site. It deploys
 
 Certificates come from Let's Encrypt through Certbot and renew automatically. Issuing one needs the domain to resolve to the server first. The site page shows whether DNS is pointing correctly, and the **Issue SSL** button is there for when it was not ready at creation time.
 
+## Test domains and going live
+
+A site can start on a **live domain** (your real one) or a **test domain** that the panel makes up, such as `shop.203-0-113-10.sslip.io`. sslip.io is a free public DNS service that answers with the IP written in the name, so a test domain reaches the server straight away with no DNS setup. The name before it defaults to the repository or WordPress title, and a number is added if it is taken. Site user and database names come from that short name only (`shop`), not the whole test domain.
+
+- Test domains need a server with an IPv4 address.
+- On a public IP the panel issues an SSL certificate for the test domain during setup. On a private IP (such as a local VM) it skips SSL, since Let's Encrypt cannot reach it.
+
+**Go live** (shown as **Change domain** for sites already on a live domain) moves a site to another domain:
+
+1. Nginx is written for the new domain and the old config is removed. The old domain stops working.
+2. Laravel: `APP_URL` is updated in the shared `.env` and the config is cached again. WordPress: `wp search-replace` rewrites links in the database, then `home` and `siteurl` are set.
+3. The old domain's certificate is deleted, and the site is checked on the new domain.
+4. The panel saves the new domain only after the server has switched. If DNS already points at the server, SSL is issued right away; otherwise use **Issue SSL** later.
+
+The site's folder keeps its first name (the `directory` column), so releases, symlinks, the PHP pool, daemons and the scheduler are untouched.
+
 ## Deleting a site
 
-Removes the Nginx configuration, PHP pool, services, daemons, certificate, site user and files. The database is kept unless the user also ticks **Delete database**. Requires typing the domain.
+Requires typing the domain. The dialog lists what goes, and the deletion removes:
+
+- the whole folder `/home/<site user>`: code, every release, uploads, `.env` and the app's logs;
+- the site's Linux user, after stopping anything it runs;
+- the Nginx configuration, PHP pool or Node.js service, daemons, scheduler entry and certificate;
+- the Nginx logs in `/var/log/nginx/`, including rotated copies and the logs of domains the site had before.
+
+The database is kept, and stays on the Databases page, unless the user also ticks the box to delete it.
 
 ## Not included
 
@@ -161,3 +243,39 @@ Removes the Nginx configuration, PHP pool, services, daemons, certificate, site 
 - Preview sites for pull requests
 - Deploy notifications (Slack, email)
 - More than one server per site
+
+## As built
+
+### What was tested on a real machine
+
+| Scenario                                   | Result                                                                                                                                     |
+| ------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| Laravel (`laravel/laravel`) with MySQL     | Live in 289 s on first deploy (Composer and npm downloads), redeploys in about 20 s. Migrations ran; `.env` written with production values |
+| Static site (`mdn/beginner-html-site`)     | Live in 6 s                                                                                                                                |
+| Node.js (`heroku/node-js-getting-started`) | Live in 15 s behind its own systemd service                                                                                                |
+| WordPress                                  | Installed in 82–144 s, including from the New site form                                                                                    |
+| Deploy script fails                        | Live site untouched, failed release kept for a retry                                                                                       |
+| New release answers 500                    | Switched back to the previous release automatically                                                                                        |
+| Rollback                                   | 2 s                                                                                                                                        |
+| `.env` from the web                        | Refused (403). Nginx's user cannot read it either                                                                                          |
+| Another site's Linux user                  | Cannot read this site's files                                                                                                              |
+
+### Differences from the design above
+
+- **Health check.** A release counts as working when its home page answers 2xx, 3xx or 401. Node.js apps may also answer 404, since API-only apps often have nothing at `/`. Anything else, including 403 and 404 for PHP sites, fails the deploy and switches back.
+- **Default deploy scripts** run `npm ci` only when `package-lock.json` exists, and `npm install` otherwise. The stock Laravel skeleton has no lockfile.
+- **Public repositories without the GitHub App** can be deployed by typing `owner/name`. They are read anonymously, which GitHub limits to 60 requests an hour per IP; inspecting one repository costs about five. The panel says so when the limit is reached.
+- **Changing a site's PHP version** re-runs the site's setup (new PHP pool) and redeploys it.
+- **WordPress themes and plugins in GitHub** are attached by picking such a repository on the New site page: WordPress is installed first, then the repository is deployed into `wp-content`.
+- **Laravel sites without a database** use SQLite in `shared/database.sqlite`, outside the release folders.
+- **A waiting deploy is reused** when another push or click arrives before it starts, since it fetches the branch's newest commit when it runs.
+
+- Test domain and Go live were checked on Ubuntu 26.04: a WordPress site on `wpdemo.<ip>.sslip.io` moved to a new domain (5 links rewritten, old domain stopped answering), and a Laravel site moved there and back with `APP_URL` updated each time.
+
+### Not yet confirmed
+
+- Let's Encrypt certificates for sslip.io test domains on a public IP were not tried here (the test servers all had private IPs).
+
+- Let's Encrypt issuance and renewal (needs a public domain). The HTTPS Nginx config is generated and checked.
+- Deploy on push from a real GitHub push (needs the GitHub App and a public URL).
+- Cloning private repositories with an installation token on a real server. The token handling is covered by tests.

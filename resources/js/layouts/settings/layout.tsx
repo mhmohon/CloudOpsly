@@ -6,8 +6,10 @@ import { Separator } from '@/components/ui/separator';
 import { useCurrentUrl } from '@/hooks/use-current-url';
 import { cn, toUrl } from '@/lib/utils';
 import { edit as editAppearance } from '@/routes/appearance';
+import { show as github } from '@/routes/github';
 import { edit } from '@/routes/profile';
 import { edit as editSecurity } from '@/routes/security';
+import { edit as editSshKeys } from '@/routes/ssh-keys';
 import type { NavItem } from '@/types';
 
 const sidebarNavItems: NavItem[] = [
@@ -22,8 +24,18 @@ const sidebarNavItems: NavItem[] = [
         icon: null,
     },
     {
+        title: 'SSH keys',
+        href: editSshKeys(),
+        icon: null,
+    },
+    {
         title: 'Appearance',
         href: editAppearance(),
+        icon: null,
+    },
+    {
+        title: 'GitHub',
+        href: github(),
         icon: null,
     },
 ];
@@ -35,7 +47,7 @@ export default function SettingsLayout({ children }: PropsWithChildren) {
         <div className="px-4 py-6">
             <Heading
                 title="Settings"
-                description="Manage your profile and account settings"
+                description="Your account, and how the panel connects to GitHub"
             />
 
             <div className="flex flex-col lg:flex-row lg:space-x-12">

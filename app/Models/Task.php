@@ -18,9 +18,11 @@ use InvalidArgumentException;
  *
  * Steps are planned from the script's `step "..."` calls when the task is
  * created, then marked running/done as the script prints `::step::` markers.
+ * A retry that continues from the step that failed marks the steps before it as skipped.
  *
  * @property TaskStatus $status
  * @property list<array{name: string, status: string}> $steps
+ * @property array<string, mixed>|null $meta
  * @property CarbonImmutable|null $started_at
  * @property CarbonImmutable|null $finished_at
  * @property CarbonImmutable|null $created_at
@@ -40,6 +42,12 @@ class Task extends Model
     public const STEP_DONE = 'done';
 
     public const STEP_FAILED = 'failed';
+
+    /** Finished, but something optional in it did not work (such as SSL during setup). */
+    public const STEP_WARNING = 'warning';
+
+    /** Not run this time: it finished in the run this task continues. */
+    public const STEP_SKIPPED = 'skipped';
 
     protected $fillable = [
         'server_id',
@@ -89,6 +97,7 @@ class Task extends Model
      * @param  class-string<TaskCallback>|null  $onFinish  called once the task has succeeded or failed
      * @param  string|null  $lockKey  tasks sharing a lock key run one at a time; defaults to the server's lock
      * @param  array<string, mixed>  $meta  context for the callback
+     * @param  string|null  $resumeFrom  the step the script continues from; the steps before it show as skipped
      */
     public static function queue(
         Server $server,
@@ -99,6 +108,7 @@ class Task extends Model
         array $meta = [],
         int $timeout = 1800,
         ?User $user = null,
+        ?string $resumeFrom = null,
     ): self {
         if ($onFinish !== null && ! is_subclass_of($onFinish, TaskCallback::class)) {
             throw new InvalidArgumentException("[{$onFinish}] must implement ".TaskCallback::class);
@@ -110,16 +120,13 @@ class Task extends Model
             'name' => $name,
             'lock_key' => $lockKey ?? $server->lockKey(),
             'script' => $script->contents,
-            'steps' => array_map(
-                fn (string $step) => ['name' => $step, 'status' => self::STEP_PENDING],
-                $script->plannedSteps(),
-            ),
+            'steps' => self::planSteps($script->plannedSteps(), $resumeFrom),
             'timeout' => $timeout,
             'on_finish' => $onFinish,
             'meta' => $meta,
         ]);
 
-        RunTask::dispatch($task);
+        RunTask::dispatch($task)->afterCommit();
 
         return $task;
     }
@@ -139,13 +146,47 @@ class Task extends Model
             ),
         ]);
 
-        RunTask::dispatch($task);
+        RunTask::dispatch($task)->afterCommit();
 
         return $task;
     }
 
     /**
+     * @param  list<string>  $names
+     * @return list<array{name: string, status: string}>
+     */
+    private static function planSteps(array $names, ?string $resumeFrom): array
+    {
+        $skipping = $resumeFrom !== null && in_array($resumeFrom, $names, true);
+        $steps = [];
+
+        foreach ($names as $name) {
+            $skipping = $skipping && $name !== $resumeFrom;
+            $steps[] = ['name' => $name, 'status' => $skipping ? self::STEP_SKIPPED : self::STEP_PENDING];
+        }
+
+        return $steps;
+    }
+
+    /**
+     * The step a failed task stopped at, when it got as far as a step.
+     */
+    public function failedStep(): ?string
+    {
+        foreach ($this->steps as $step) {
+            if ($step['status'] === self::STEP_FAILED) {
+                return $step['name'];
+            }
+        }
+
+        return null;
+    }
+
+    /**
      * Mark a step as reached: earlier steps are done, this one is running.
+     *
+     * A script that continues a failed run may start earlier than planned, when what
+     * the failed run left behind is gone. Skipped steps from there on run after all.
      */
     public function reachStep(string $name): void
     {
@@ -164,13 +205,31 @@ class Task extends Model
                 $reached = true;
                 $updated[] = ['name' => $step['name'], 'status' => self::STEP_RUNNING];
             } elseif (! $reached) {
-                $updated[] = ['name' => $step['name'], 'status' => self::STEP_DONE];
+                $kept = in_array($step['status'], [self::STEP_WARNING, self::STEP_SKIPPED], true);
+                $updated[] = ['name' => $step['name'], 'status' => $kept ? $step['status'] : self::STEP_DONE];
             } else {
-                $updated[] = $step;
+                $updated[] = ['name' => $step['name'], 'status' => $step['status'] === self::STEP_SKIPPED ? self::STEP_PENDING : $step['status']];
             }
         }
 
         $this->steps = $updated;
+    }
+
+    /**
+     * Flag the step that is running now: it carries on, but ends with a warning.
+     */
+    public function warnStep(): void
+    {
+        $this->steps = array_map(
+            /**
+             * @param  array{name: string, status: string}  $step
+             * @return array{name: string, status: string}
+             */
+            fn (array $step) => $step['status'] === self::STEP_RUNNING
+                ? ['name' => $step['name'], 'status' => self::STEP_WARNING]
+                : $step,
+            $this->steps,
+        );
     }
 
     /**
@@ -185,6 +244,7 @@ class Task extends Model
              */
             function (array $step) use ($succeeded) {
                 $step['status'] = match (true) {
+                    in_array($step['status'], [self::STEP_WARNING, self::STEP_SKIPPED], true) => $step['status'],
                     $succeeded => self::STEP_DONE,
                     $step['status'] === self::STEP_RUNNING => self::STEP_FAILED,
                     default => $step['status'],
@@ -192,6 +252,35 @@ class Task extends Model
 
                 return $step;
             }, $this->steps);
+    }
+
+    /**
+     * Values the script printed as `::fact:: key=value` lines. Later lines win.
+     *
+     * @return array<string, string>
+     */
+    public function facts(): array
+    {
+        $facts = [];
+
+        foreach (explode("\n", (string) $this->output) as $line) {
+            if (preg_match('/^::fact:: ([a-z0-9_.]+)=(.*)$/', trim($line), $match)) {
+                $facts[$match[1]] = trim($match[2]);
+            }
+        }
+
+        return $facts;
+    }
+
+    public function stepStatus(string $name): ?string
+    {
+        foreach ($this->steps as $step) {
+            if ($step['name'] === $name) {
+                return $step['status'];
+            }
+        }
+
+        return null;
     }
 
     public static function trimOutput(string $output): string

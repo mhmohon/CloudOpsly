@@ -1,6 +1,6 @@
 # Roadmap
 
-**Status:** phases 0 and 1 are built. Everything after that is design only.
+**Status:** every phase below is built. What still needs a real VPS, domain or GitHub account is listed under "Not yet confirmed".
 
 Each phase ends with something usable and tested against a local Ubuntu machine before the next one starts.
 
@@ -8,14 +8,14 @@ Each phase ends with something usable and tested against a local Ubuntu machine 
 | --- | --------------------- | ----------------------------------------------------------------------------------------------------------------- | ---------- | ---------------------------------------------------------------------------------------- |
 | 0   | Scaffold              | Laravel 13 + React starter project with login                                                                     | Done       | —                                                                                        |
 | 1   | Foundation            | SSH client, task runner with live output, locks, closed registration                                              | Done       | Getting streamed output and step tracking right, since every later phase depends on it   |
-| 2   | Server connection     | One-click connect, preflight checks, provisioning, server page                                                    | High       | The provisioning script must work on a fresh Ubuntu 22.04 and 24.04 and survive a retry  |
-| 3   | GitHub                | App creation from the panel, installations, repository and branch lists, type detection                           | Medium     | Details of GitHub's app manifest flow need checking against its docs                     |
-| 4   | Sites and deploys     | Create & deploy for Laravel, PHP and static sites, releases, rollback, deploy script and environment editors, SSL | High       | The largest phase. Many moving parts on the server: users, Nginx, PHP pools, permissions |
-| 5   | Deploy on push        | Webhook, signature check, queueing, public URL setting                                                            | Low        | Needs a tunnel to test                                                                   |
-| 6   | Databases             | MySQL and PostgreSQL create, view, reset, delete, linking to sites                                                | Low        | —                                                                                        |
-| 7   | Node.js and WordPress | Node.js sites behind a systemd service, one-click WordPress, theme and plugin deploys                             | Medium     | Node.js apps differ a lot in how they start                                              |
-| 8   | Laravel extras        | Daemons, scheduler                                                                                                | Low        | —                                                                                        |
-| 9   | Dashboard and polish  | Overview, server stats, delete flows, empty and error states                                                      | Low        | —                                                                                        |
+| 2   | Server connection     | One-click connect, preflight checks, provisioning, server page                                                    | Done       | The provisioning script must work on a fresh Ubuntu 22.04 and 24.04 and survive a retry  |
+| 3   | GitHub                | App creation from the panel, installations, repository and branch lists, type detection                           | Done       | Details of GitHub's app manifest flow need checking against its docs                     |
+| 4   | Sites and deploys     | Create & deploy for Laravel, PHP and static sites, releases, rollback, deploy script and environment editors, SSL | Done       | The largest phase. Many moving parts on the server: users, Nginx, PHP pools, permissions |
+| 5   | Deploy on push        | Webhook, signature check, queueing, public URL setting                                                            | Done       | Needs a tunnel to test                                                                   |
+| 6   | Databases             | MySQL and PostgreSQL create, view, reset, delete, linking to sites                                                | Done       | —                                                                                        |
+| 7   | Node.js and WordPress | Node.js sites behind a systemd service, one-click WordPress, theme and plugin deploys                             | Done       | Node.js apps differ a lot in how they start                                              |
+| 8   | Laravel extras        | Daemons, scheduler                                                                                                | Done       | —                                                                                        |
+| 9   | Dashboard and polish  | Overview, server stats, delete flows, empty and error states                                                      | Done       | —                                                                                        |
 
 Phases 2 and 4 are where most of the effort goes. Together with phase 1 they make up roughly two thirds of the project.
 
@@ -48,8 +48,19 @@ Roughly 80–100 files and 7–9 thousand lines, split about evenly between the 
 | Email sending, DNS management          | Outside the scope of servers, sites and databases                                                               |
 | GitLab and Bitbucket                   | We use GitHub                                                                                                   |
 
+## Not yet confirmed
+
+Everything was tested end to end against Ubuntu 22.04 and 24.04 machines in OrbStack. These need real infrastructure:
+
+| Item                                                      | Why it could not be tested locally                                                                                                                                                                                         |
+| --------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Creating the GitHub App from the panel, and installing it | Needs a click on github.com. The API details were checked against GitHub's documentation, except the address GitHub returns to after installing; the panel syncs installations through the API so it does not depend on it |
+| Deploy on push from GitHub                                | Needs the App and a public URL. The webhook handler, signature check and deploy queueing are covered by tests                                                                                                              |
+| Let's Encrypt certificates                                | Needs a public domain pointing at the server. The Nginx HTTPS config is generated and syntax-checked in tests                                                                                                              |
+| Swap file creation                                        | OrbStack machines already have swap                                                                                                                                                                                        |
+
 ## Open questions
 
 1. **Where will the panel itself run in the end?** Deploy on push needs it on a public address. A small dedicated server is the simplest answer, and it should not be one of the servers it manages.
-2. **Which SSH account do desktop database clients tunnel through?** See [databases.md](databases.md).
-3. **Should migrations block a deploy when they fail?** The design says yes: the release is not switched to. Confirm this matches how we want to work.
+2. ~~Which SSH account do desktop database clients tunnel through?~~ Settled: your own SSH login. See [databases.md](databases.md).
+3. **Should migrations block a deploy when they fail?** Built as designed: the release is not switched to. Confirm this matches how we want to work.

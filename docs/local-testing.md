@@ -1,6 +1,6 @@
 # Local testing
 
-**Status:** the local Ubuntu machine setup below was used to test phase 1.
+**Status:** the local Ubuntu machines below were used to test every phase. Sites on them use `.test` domains; open them with `curl --resolve <domain>:80:<machine ip> http://<domain>/` or add the domain to `/etc/hosts`.
 
 ## Running the panel on a Mac
 

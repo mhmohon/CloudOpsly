@@ -41,6 +41,8 @@ echo {{ $domain }}
 - **`step "..."` lines become the checklist.** They must be literal strings, because the panel reads them from the script before it runs to show the pending steps.
 - **The prelude sets `set -euo pipefail`.** The first failing command stops the script, and its line number appears in the output.
 - **Write scripts to be idempotent.** Retry runs the whole script again from the top.
+- **A script can let a retry continue from the step that failed.** Wrap each step's commands as `if step "Installing Nginx"; then ... fi` and render the script with `resumeFrom` set to the step's name. `step` then returns 1 for every step before that one, so their commands are skipped, and the checklist shows them as done in the last run. Only skip a step when what it produced is still valid. The site setup and deploy scripts do this.
+- **Progress that a command redraws in place is kept as one line.** Text after a carriage return replaces the line it is on, so `git clone --progress` shows its latest state instead of hundreds of lines.
 
 ## Locks
 
@@ -67,10 +69,10 @@ php artisan panel:user
 
 ## Development commands
 
-| Command                                                    | Does                                                                                                |
-| ---------------------------------------------------------- | --------------------------------------------------------------------------------------------------- |
-| `php artisan panel:server:import <name> <ip> --key=<path>` | Registers a server that already trusts a key you hold. Stands in for the connect form until phase 2 |
-| `php artisan panel:diagnose <server-id>`                   | Runs a read-only check (OS, root access, CPU, memory, disk) and prints the task's link              |
+| Command                                                    | Does                                                                                                                  |
+| ---------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
+| `php artisan panel:server:import <name> <ip> --key=<path>` | Registers a server that already trusts a key you hold, without provisioning it. Mostly superseded by the connect form |
+| `php artisan panel:diagnose <server-id>`                   | Runs a read-only check (OS, root access, CPU, memory, disk) and prints the task's link                                |
 
 ## Tests
 

@@ -1,6 +1,12 @@
 export type TaskStatus = 'pending' | 'running' | 'succeeded' | 'failed';
 
-export type StepStatus = 'pending' | 'running' | 'done' | 'failed';
+export type StepStatus =
+    | 'pending'
+    | 'running'
+    | 'done'
+    | 'warning'
+    | 'failed'
+    | 'skipped';
 
 export type TaskServer = {
     id: number;

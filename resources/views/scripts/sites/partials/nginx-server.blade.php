@@ -1,0 +1,98 @@
+{{-- One Nginx server configuration. $ssl chooses HTTPS with an HTTP redirect, or plain HTTP. Every value is Script::raw(), validated by the panel. --}}
+# Managed by the panel. Changes here are overwritten.
+@if ($ssl)
+server {
+    listen 80;
+    listen [::]:80;
+    server_name {!! $serverNames !!};
+
+    location ^~ /.well-known/acme-challenge/ {
+        root {!! $acmeRoot !!};
+    }
+
+    location / {
+        return 301 https://$host$request_uri;
+    }
+}
+
+server {
+@if ($http2Directive)
+    listen 443 ssl;
+    listen [::]:443 ssl;
+    http2 on;
+@else
+    listen 443 ssl http2;
+    listen [::]:443 ssl http2;
+@endif
+    server_name {!! $serverNames !!};
+
+    ssl_certificate /etc/letsencrypt/live/{!! $certName !!}/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/{!! $certName !!}/privkey.pem;
+    ssl_protocols TLSv1.2 TLSv1.3;
+    ssl_session_cache shared:SSL:10m;
+    add_header Strict-Transport-Security "max-age=31536000" always;
+@else
+server {
+    listen 80;
+    listen [::]:80;
+    server_name {!! $serverNames !!};
+
+    location ^~ /.well-known/acme-challenge/ {
+        root {!! $acmeRoot !!};
+    }
+@endif
+
+    access_log /var/log/nginx/{!! $logName !!}.access.log;
+    error_log /var/log/nginx/{!! $logName !!}.error.log;
+    charset utf-8;
+    add_header X-Content-Type-Options "nosniff" always;
+
+@if ($kind->value === 'node')
+    location / {
+        proxy_pass http://127.0.0.1:{!! $nodePort !!};
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_set_header Upgrade $http_upgrade;
+        proxy_set_header Connection "upgrade";
+        proxy_read_timeout 60s;
+    }
+@else
+    root {!! $webRoot !!};
+    index index.php index.html;
+
+@if ($kind->value === 'php')
+    location / {
+        try_files $uri $uri/ /index.php?$query_string;
+    }
+
+    location ~ \.php$ {
+        try_files $uri =404;
+        fastcgi_split_path_info ^(.+\.php)(/.+)$;
+        fastcgi_pass unix:{!! $phpSocket !!};
+        fastcgi_index index.php;
+        include fastcgi_params;
+        fastcgi_param SCRIPT_FILENAME $realpath_root$fastcgi_script_name;
+        fastcgi_param DOCUMENT_ROOT $realpath_root;
+        fastcgi_read_timeout 60s;
+    }
+@elseif ($spa)
+    location / {
+        try_files $uri $uri/ /index.html;
+    }
+@else
+    location / {
+        try_files $uri $uri/ =404;
+    }
+@endif
+
+    location = /favicon.ico { access_log off; log_not_found off; }
+    location = /robots.txt { access_log off; log_not_found off; }
+
+    location ~ /\.(?!well-known) {
+        deny all;
+    }
+@endif
+}

@@ -8,12 +8,19 @@ use Carbon\CarbonImmutable;
 use Database\Factories\ServerFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Str;
 
 /**
  * A managed Ubuntu server the panel controls over SSH.
  *
  * @property ServerStatus $status
+ * @property array{php: list<string>, node: bool, mysql: bool, postgresql: bool, redis: bool}|null $options software requested at connection
+ * @property array{passed: bool, needs_confirmation: bool, checks: list<array{name: string, status: string, message: string}>}|null $preflight
+ * @property array<string, mixed>|null $software installed versions, recorded after provisioning
+ * @property array<string, mixed>|null $stats
+ * @property CarbonImmutable|null $stats_updated_at
  * @property CarbonImmutable|null $provisioned_at
  */
 class Server extends Model
@@ -27,6 +34,12 @@ class Server extends Model
         'ssh_port',
         'ssh_user',
         'status',
+        'options',
+        'preflight',
+        'software',
+        'stats',
+        'stats_updated_at',
+        'provision_task_id',
         'private_key',
         'public_key',
         'host_key_fingerprint',
@@ -45,6 +58,11 @@ class Server extends Model
             'status' => ServerStatus::class,
             'ssh_port' => 'integer',
             'private_key' => 'encrypted',
+            'options' => 'array',
+            'preflight' => 'array',
+            'software' => 'array',
+            'stats' => 'array',
+            'stats_updated_at' => 'datetime',
             'provisioned_at' => 'datetime',
         ];
     }
@@ -54,7 +72,7 @@ class Server extends Model
      */
     public function assignNewKeyPair(): static
     {
-        $keys = KeyPair::generate('panel@'.$this->name);
+        $keys = KeyPair::generate('cloud-panel@'.(Str::slug($this->name) ?: 'server'));
 
         $this->private_key = $keys->privateKey;
         $this->public_key = $keys->publicKey;
@@ -70,9 +88,75 @@ class Server extends Model
         return 'server:'.$this->id;
     }
 
+    /** Seconds between the restart task finishing and the server going down. */
+    public const RESTART_DELAY_SECONDS = 5;
+
+    /**
+     * The newest restart asked for in the last half hour, while the page may still be waiting for it.
+     */
+    public function recentRestart(): ?Task
+    {
+        return $this->tasks()
+            ->where('meta->kind', 'reboot')
+            ->where('created_at', '>=', now()->subMinutes(30))
+            ->latest('id')
+            ->first();
+    }
+
+    /**
+     * The services the panel installed, which may be restarted from the server page.
+     *
+     * @return list<string>
+     */
+    public function restartableServices(): array
+    {
+        $software = $this->software ?? [];
+        $php = is_array($software['php'] ?? null) ? array_keys($software['php']) : [];
+
+        return array_values(array_filter([
+            'nginx',
+            ...array_map(fn (int|string $version) => "php{$version}-fpm", $php),
+            isset($software['mysql']) ? 'mysql' : null,
+            isset($software['postgresql']) ? 'postgresql' : null,
+            isset($software['redis']) ? 'redis-server' : null,
+            'supervisor',
+        ]));
+    }
+
     /** @return HasMany<Task, $this> */
     public function tasks(): HasMany
     {
         return $this->hasMany(Task::class);
+    }
+
+    /** @return HasMany<Site, $this> */
+    public function sites(): HasMany
+    {
+        return $this->hasMany(Site::class);
+    }
+
+    /** @return HasMany<Database, $this> */
+    public function databases(): HasMany
+    {
+        return $this->hasMany(Database::class);
+    }
+
+    /**
+     * @return list<string> PHP versions installed during provisioning, oldest first
+     */
+    public function phpVersions(): array
+    {
+        return array_map('strval', array_keys($this->software['php'] ?? []));
+    }
+
+    public function hasSoftware(string $name): bool
+    {
+        return isset($this->software[$name]);
+    }
+
+    /** @return BelongsTo<Task, $this> */
+    public function provisionTask(): BelongsTo
+    {
+        return $this->belongsTo(Task::class, 'provision_task_id');
     }
 }

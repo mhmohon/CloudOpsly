@@ -211,9 +211,21 @@ it('finds step markers split across chunks', function () {
     $collector = new OutputCollector;
 
     expect($collector->push('::st'))->toBe([])
-        ->and($collector->push("ep:: One\nnoise ::step:: not a marker\n::step:: Tw"))->toBe(['One'])
-        ->and($collector->finish())->toBe(['Tw'])
-        ->and((new OutputCollector)->push("::step:: Two\n"))->toBe(['Two']);
+        ->and($collector->push("ep:: One\nnoise ::step:: not a marker\n::warn:: careful\n::step:: Tw"))->toBe([['step', 'One'], ['warn', 'careful']])
+        ->and($collector->finish())->toBe([['step', 'Tw']])
+        ->and((new OutputCollector)->push("::step:: Two\n"))->toBe([['step', 'Two']]);
+});
+
+it('keeps a warning on the step that printed it, even when the task succeeds', function () {
+    $server = Server::factory()->create();
+    $this->ssh->replies([
+        "::step:: Checking operating system\n::warn:: optional part failed\n::step:: Checking access\n::step:: Checking resources\n",
+    ]);
+
+    $task = queueDiagnostics($server)->fresh();
+
+    expect($task->status)->toBe(TaskStatus::Succeeded)
+        ->and(array_column($task->steps, 'status'))->toBe(['warning', 'done', 'done']);
 });
 
 it('fails tasks that stopped responding', function () {
@@ -224,4 +236,67 @@ it('fails tasks that stopped responding', function () {
 
     expect($stale->fresh()->status)->toBe(TaskStatus::Failed)
         ->and($fresh->fresh()->status)->toBe(TaskStatus::Running);
+});
+
+it('saves a new step at once, without waiting for more output', function () {
+    $server = Server::factory()->create();
+    $seen = [];
+    $this->ssh->replies(["::step:: Checking operating system\n", "::step:: Checking access\n"]);
+    // No pause between chunks: only the step change can trigger the save.
+    $this->ssh->betweenChunks = function () use (&$seen) {
+        $seen[] = array_column(Task::latest('id')->first()->steps, 'status');
+    };
+
+    queueDiagnostics($server);
+
+    expect($seen[1])->toBe(['done', 'running', 'pending']);
+});
+
+it('shows the steps before the one a retry continues from as skipped', function () {
+    $server = Server::factory()->create();
+    $this->ssh->replies(["::step:: Checking access\n::step:: Checking resources\n"]);
+
+    $task = queueDiagnostics($server, ['resumeFrom' => 'Checking access'])->fresh();
+
+    expect($task->status)->toBe(TaskStatus::Succeeded)
+        ->and(array_column($task->steps, 'status'))->toBe(['skipped', 'done', 'done']);
+});
+
+it('runs skipped steps after all when the script starts earlier than planned', function () {
+    Queue::fake();
+    $task = queueDiagnostics(Server::factory()->create(), ['resumeFrom' => 'Checking resources']);
+    expect(array_column($task->steps, 'status'))->toBe(['skipped', 'skipped', 'pending']);
+
+    $task->reachStep('Checking operating system');
+
+    expect(array_column($task->steps, 'status'))->toBe(['running', 'pending', 'pending']);
+});
+
+it('plans every step when the step to continue from is not in the script', function () {
+    Queue::fake();
+    $task = queueDiagnostics(Server::factory()->create(), ['resumeFrom' => 'No such step']);
+
+    expect(array_column($task->steps, 'status'))->each->toBe('pending');
+});
+
+it('names the step a failed task stopped at', function () {
+    $task = Task::factory()->make(['steps' => [
+        ['name' => 'One', 'status' => 'done'], ['name' => 'Two', 'status' => 'failed'], ['name' => 'Three', 'status' => 'pending'],
+    ]]);
+
+    expect($task->failedStep())->toBe('Two')
+        ->and(Task::factory()->make(['steps' => []])->failedStep())->toBeNull();
+});
+
+it('keeps progress that is redrawn in place as one line', function () {
+    $collector = new OutputCollector;
+
+    $collector->push("Cloning into 'x'...\nReceiving objects:  10% (1/10)\rReceiving objects:  50%");
+    $collector->push(" (5/10), 1.20 MiB | 14.00 KiB/s\r");
+    expect($collector->output)->toBe("Cloning into 'x'...\nReceiving objects:  50% (5/10), 1.20 MiB | 14.00 KiB/s");
+
+    $markers = $collector->push("Receiving objects: 100% (10/10), done.\n::step:: Next\nwindows line\r\nlast\r");
+
+    expect($markers)->toBe([['step', 'Next']])
+        ->and($collector->output)->toBe("Cloning into 'x'...\nReceiving objects: 100% (10/10), done.\n::step:: Next\nwindows line\nlast");
 });

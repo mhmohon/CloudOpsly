@@ -1,0 +1,419 @@
+<?php
+
+use App\Databases\DatabaseTaskFinished;
+use App\Enums\DatabaseEngine;
+use App\Enums\ServerStatus;
+use App\Enums\SiteStatus;
+use App\Enums\SiteType;
+use App\Models\Database;
+use App\Models\Deployment;
+use App\Models\Server;
+use App\Models\Site;
+use App\Models\Task;
+use App\Models\User;
+use App\Scripts\Script;
+use App\Sites\SiteDeleted;
+use App\Sites\SiteManager;
+use App\Sites\SiteScripts;
+use App\Ssh\SshConnector;
+use App\Ssh\SshException;
+use Illuminate\Support\Facades\Queue;
+use Inertia\Testing\AssertableInertia as Assert;
+use Tests\Support\FakeSshConnector;
+
+beforeEach(function () {
+    Queue::fake();
+    $this->ssh = new FakeSshConnector;
+    $this->app->instance(SshConnector::class, $this->ssh);
+    $this->actingAs(User::factory()->create());
+});
+
+it('requires login for site and database pages', function () {
+    auth()->logout();
+    $site = Site::factory()->create();
+
+    foreach ([route('sites.index'), route('sites.create'), route('sites.show', $site), route('databases.index'), route('github.show')] as $url) {
+        $this->get($url)->assertRedirect(route('login'));
+    }
+});
+
+it('shows a site without leaking secrets', function () {
+    $site = Site::factory()->create(['wordpress_admin_password' => 'wp-secret']);
+    Database::factory()->create(['server_id' => $site->server_id, 'site_id' => $site->id, 'password' => 'db-secret']);
+
+    $response = $this->get(route('sites.show', $site));
+
+    $response->assertInertia(fn (Assert $page) => $page->component('sites/show')->where('site.domain', $site->domain));
+    expect($response->getContent())->not->toContain('wp-secret')->not->toContain('db-secret');
+});
+
+it('reads and saves the environment file', function () {
+    $site = Site::factory()->create();
+    $this->ssh->respond('/shared/.env', "APP_NAME=Shop\nAPP_DEBUG=false\n");
+
+    $this->getJson(route('sites.environment', $site))->assertJson(['contents' => "APP_NAME=Shop\nAPP_DEBUG=false\n"]);
+
+    $this->put(route('sites.environment.update', $site), ['contents' => "APP_NAME=New\n"])->assertRedirect();
+    $script = Task::sole()->script;
+    expect($script)->toContain("APP_NAME=New\n")
+        ->and($script)->toContain('php artisan optimize');
+});
+
+it('removes the Nginx logs of the site and of every domain it had before', function () {
+    $site = Site::factory()->create(['domain' => 'shop.example.com']);
+    Task::factory()->create(['server_id' => $site->server_id, 'meta' => ['kind' => 'domain', 'site_id' => $site->id, 'old_domain' => 'shop.test']]);
+    Task::factory()->create(['server_id' => $site->server_id, 'meta' => ['kind' => 'domain', 'site_id' => $site->id, 'old_domain' => '*; rm -rf /']]);
+    Task::factory()->create(['server_id' => $site->server_id, 'meta' => ['kind' => 'domain', 'site_id' => $site->id + 1, 'old_domain' => 'other.test']]);
+
+    $script = SiteScripts::delete($site, null)->contents;
+
+    expect($script)->toContain('rm -f /var/log/nginx/shop.example.com.access.log* /var/log/nginx/shop.example.com.error.log*')
+        ->and($script)->toContain('rm -f /var/log/nginx/shop.test.access.log* /var/log/nginx/shop.test.error.log*')
+        ->and($script)->not->toContain('rm -rf /')
+        ->and($script)->not->toContain('other.test')
+        ->and($script)->toContain('rm -rf "${SITE_HOME:?}"');
+});
+
+it('runs a typed command as the site user in the live release, after any deploy', function () {
+    $site = Site::factory()->create(['domain' => 'shop.test', 'system_user' => 'shoptest']);
+    $command = "php artisan migrate:status && echo 'done' ; echo $(whoami)";
+
+    $this->post(route('sites.commands.run', $site), ['command' => "  {$command}\n"])->assertRedirect();
+
+    $task = Task::sole();
+    expect($task->lock_key)->toBe($site->lockKey())
+        ->and($task->meta)->toMatchArray(['kind' => 'command', 'command' => $command])
+        ->and($task->steps)->toBe([['name' => 'Running the command', 'status' => 'pending']])
+        ->and($task->script)->toContain('WORK_DIR="/home/shoptest/shop.test/current"')
+        ->and($task->script)->toContain('as_site env CI=true TERM=dumb bash -o pipefail -c '.escapeshellarg($command).' < /dev/null || code=$?')
+        ->and($task->script)->toContain("printf '\$ %s\\n' ".escapeshellarg($command));
+
+    $page = $this->get(route('sites.show', $site));
+    $page->assertInertia(fn ($inertia) => $inertia
+        ->where('commands.0.command', $command)
+        ->where('latestCommand.id', $task->id)
+        ->where('latestCommand.command', $command));
+});
+
+it('runs WordPress commands in its public folder', function () {
+    $site = Site::factory()->create(['type' => SiteType::WordPress, 'repository' => null, 'domain' => 'blog.test', 'system_user' => 'blogtest']);
+
+    $this->post(route('sites.commands.run', $site), ['command' => 'wp plugin list']);
+
+    expect(Task::sole()->script)->toContain('WORK_DIR="/home/blogtest/blog.test/public"');
+});
+
+it('refuses empty commands, and commands on a site that is not live', function () {
+    $site = Site::factory()->create();
+    $this->post(route('sites.commands.run', $site), ['command' => '   '])->assertSessionHasErrors('command');
+
+    $site->update(['status' => SiteStatus::Creating]);
+    $this->post(route('sites.commands.run', $site), ['command' => 'ls'])->assertStatus(409);
+
+    expect(Task::count())->toBe(0);
+});
+
+it('runs a command script that reports the exit status without tripping the error trap', function () {
+    $site = Site::factory()->create();
+    $script = SiteScripts::command($site, 'echo "it\'s $((1 + 1))"; exit 3')->contents;
+    // Run the part after the checks, with the site user swapped for the current one.
+    $body = substr($script, strpos($script, 'step "Running the command"'));
+    $body = (string) preg_replace('/^WORK_DIR=.*$/m', 'WORK_DIR=/tmp', $body);
+    $path = tempnam(sys_get_temp_dir(), 'cmd');
+    file_put_contents($path, "set -euo pipefail\nstep() { echo \"::step:: \$1\"; }\nas_site() { \"\$@\"; }\ntrap 'echo \"::error:: trap\"' ERR\nSITE_USER=me\n".$body);
+
+    exec('bash '.escapeshellarg($path).' 2>&1', $output, $code);
+    unlink($path);
+
+    expect($code)->toBe(3)
+        ->and($output)->toContain("it's 2")
+        ->and($output)->toContain('Exited with status 3.')
+        ->and(implode("\n", $output))->not->toContain('::error::');
+});
+
+it('shows the end of the Laravel log with its latest error', function () {
+    $site = Site::factory()->create();
+    $log = implode("\n", [
+        '::file:: /home/x/shop.test/shared/storage/logs/laravel.log',
+        '[2026-11-28 13:00:00] production.ERROR: Older problem {"exception":"[object] (Exception(code: 0): Older"}',
+        '#0 /home/x/vendor/a.php(10): b()',
+        '[2026-11-28 14:07:31] production.ERROR: Invalid key supplied {"exception":"[object] (LogicException(code: 0): Invalid key supplied at CryptKey.php:77)"}',
+        "#0 \e[32m/home/x/vendor/c.php\e[39m(20): d()",
+        '[2026-11-28 14:07:31] production.ERROR: Invalid key supplied {"exception":"again"}',
+        '[2026-11-28 14:07:31] production.ERROR: Uncaught ErrorException: Cannot modify header information - headers already sent',
+        '[2026-11-28 14:08:00] production.INFO: Not an error',
+        '',
+    ]);
+    $this->ssh->respond('storage/logs', $log);
+
+    $this->getJson(route('sites.logs', $site))
+        ->assertOk()
+        ->assertJson([
+            'source' => 'app',
+            'path' => '/home/x/shop.test/shared/storage/logs/laravel.log',
+            'exists' => true,
+            'latest_error' => ['at' => '2026-11-28 14:07:31', 'messages' => [
+                'Invalid key supplied',
+                'Uncaught ErrorException: Cannot modify header information - headers already sent',
+            ]],
+        ])
+        ->assertJsonPath('contents', fn (string $contents) => str_contains($contents, '#0 /home/x/vendor/c.php(20)') && ! str_contains($contents, '::file::'));
+});
+
+it('reads the Nginx error log, and says when a log does not exist yet', function () {
+    $site = Site::factory()->create(['domain' => 'shop.test']);
+    $this->ssh->respond('/var/log/nginx/', "::missing:: /var/log/nginx/shop.test.error.log\n");
+
+    $this->getJson(route('sites.logs', [$site, 'source' => 'nginx']))
+        ->assertOk()
+        ->assertJson(['exists' => false, 'path' => '/var/log/nginx/shop.test.error.log', 'contents' => '', 'latest_error' => null]);
+    expect(end($this->ssh->commands))->toContain("'/var/log/nginx/shop.test.error.log'");
+});
+
+it('offers the logs that fit the kind of site, and nothing else', function () {
+    $node = Site::factory()->create(['type' => SiteType::Node, 'php_version' => null, 'node_port' => 3001]);
+    $static = Site::factory()->create(['type' => SiteType::Static, 'php_version' => null]);
+
+    expect(array_column(SiteManager::logSources($node), 'key'))->toBe(['app', 'nginx'])
+        ->and(array_column(SiteManager::logSources($static), 'key'))->toBe(['nginx']);
+    $this->getJson(route('sites.logs', [$static, 'source' => 'app']))->assertNotFound();
+    $this->getJson(route('sites.logs', [$node, 'source' => '../../etc/shadow']))->assertNotFound();
+
+    $this->ssh->respond('journalctl', "::file:: journalctl -u site-x\nlistening on 3001\n");
+    $this->getJson(route('sites.logs', $node))->assertJson(['exists' => true, 'contents' => 'listening on 3001']);
+});
+
+it('reads logs through sudo when the SSH user is not root', function () {
+    $site = Site::factory()->create();
+    $site->server->update(['ssh_user' => 'deploy']);
+    $this->ssh->respond('storage/logs', "::missing:: \n");
+
+    $this->getJson(route('sites.logs', $site))->assertOk()->assertJson(['exists' => false]);
+    expect(end($this->ssh->commands))->toContain('sudo -n bash -c');
+});
+
+it('reports an unreachable server instead of failing the page', function () {
+    $site = Site::factory()->create();
+    $this->ssh->connectError = SshException::unreachable('10.0.0.1', 22, 'timed out');
+
+    $this->getJson(route('sites.logs', $site))->assertStatus(502)->assertJsonPath('message', fn (string $m) => str_contains($m, 'Could not reach'));
+});
+
+it('lets the environment and settings be fixed after a failed setup, without touching the server yet', function () {
+    $site = Site::factory()->create(['status' => SiteStatus::Failed, 'type' => SiteType::Laravel, 'repository' => 'acme/shop']);
+
+    $this->put(route('sites.environment.update', $site), ['contents' => "AI_ALLOW_FAKE=true\n"])->assertRedirect();
+    $task = Task::sole();
+    // It waits its turn behind (or ahead of) the setup task, and reloads nothing when no release is live.
+    expect($task->script)->toContain("AI_ALLOW_FAKE=true\n")
+        ->and($task->script)->toContain('if [ ! -e "$SITE_ROOT/current" ]; then')
+        ->and($task->lock_key)->toBe($site->server->lockKey());
+
+    $this->put(route('sites.settings', $site), [
+        'branch' => 'main', 'auto_deploy' => false, 'deploy_script' => 'composer install --no-dev',
+        'aliases' => ['www.'.$site->domain], 'php_version' => '8.5', 'web_directory' => 'public', 'spa_fallback' => false,
+    ])->assertSessionHasNoErrors();
+
+    expect($site->fresh()->deploy_script)->toBe('composer install --no-dev')
+        ->and($site->fresh()->status)->toBe(SiteStatus::Failed)
+        ->and(Task::count())->toBe(1);
+});
+
+it('refuses environment and settings changes while a site is still being set up', function () {
+    $site = Site::factory()->create(['status' => SiteStatus::Creating]);
+
+    $this->put(route('sites.environment.update', $site), ['contents' => "A=1\n"])->assertStatus(409);
+    $this->put(route('sites.settings', $site), ['aliases' => []])->assertStatus(409);
+    expect(Task::count())->toBe(0);
+});
+
+it('writes environment files that cannot break out of their heredoc', function () {
+    $site = Site::factory()->create();
+    $script = SiteScripts::environment($site, "A=1\nPANEL_ENV_X\n\$(id)\nEOF")->contents;
+
+    preg_match("/<<'(PANEL_ENV_[A-Z0-9]+)'/", $script, $match);
+    expect($match[1])->not->toBe('PANEL_ENV_X')
+        ->and(substr_count($script, "\n{$match[1]}\n"))->toBe(1);
+});
+
+it('adds and removes background processes', function () {
+    $site = Site::factory()->create();
+
+    $this->post(route('sites.daemons.store', $site), ['command' => 'php artisan queue:work --sleep=3', 'processes' => 2])->assertRedirect();
+
+    $daemon = $site->daemons()->sole();
+    $script = Task::sole()->script;
+    expect($script)->toContain("[program:{$site->system_user}-daemon-{$daemon->id}]")
+        ->and($script)->toContain("command=/bin/bash -c 'exec php artisan queue:work --sleep=3'")
+        ->and($script)->toContain('numprocs=2')
+        ->and($script)->toContain("user={$site->system_user}");
+
+    $this->delete(route('sites.daemons.destroy', [$site, $daemon]))->assertRedirect();
+    expect($site->daemons()->count())->toBe(0)
+        ->and(Task::latest('id')->first()->script)->not->toContain('[program:');
+});
+
+it('rejects multi-line daemon commands', function () {
+    $site = Site::factory()->create();
+
+    $this->post(route('sites.daemons.store', $site), ['command' => "php artisan queue:work\n[program:evil]", 'processes' => 1])
+        ->assertSessionHasErrors('command');
+});
+
+it('toggles the Laravel scheduler', function () {
+    $site = Site::factory()->create();
+
+    $this->put(route('sites.scheduler', $site), ['enabled' => true]);
+
+    expect($site->fresh()->scheduler)->toBeTrue()
+        ->and(Task::sole()->script)->toContain('php artisan schedule:run');
+});
+
+it('saves settings and updates Nginx when aliases change', function () {
+    $site = Site::factory()->create();
+
+    $this->put(route('sites.settings', $site), [
+        'branch' => 'release', 'auto_deploy' => false, 'deploy_script' => 'composer install',
+        'aliases' => ['www.'.$site->domain], 'php_version' => '8.5', 'web_directory' => 'public', 'spa_fallback' => false,
+    ])->assertSessionHasNoErrors();
+
+    $site->refresh();
+    expect($site->branch)->toBe('release')
+        ->and($site->auto_deploy)->toBeFalse()
+        ->and(Task::sole()->name)->toBe('Update Nginx for '.$site->domain)
+        ->and(Task::sole()->script)->toContain("server_name {$site->domain} www.{$site->domain};");
+});
+
+it('deletes a site only when its domain is typed, keeping its database unless asked', function () {
+    $site = Site::factory()->create();
+    $database = Database::factory()->create(['server_id' => $site->server_id, 'site_id' => $site->id]);
+
+    $this->delete(route('sites.destroy', $site), ['confirm_domain' => 'nope'])->assertSessionHasErrors('confirm_domain');
+    $this->delete(route('sites.destroy', $site), ['confirm_domain' => $site->domain])->assertRedirect(route('sites.index'));
+
+    $task = Task::sole();
+    expect($site->fresh()->status)->toBe(SiteStatus::Deleting)
+        ->and($task->script)->toContain('userdel --remove "$SITE_USER"')
+        ->and($task->script)->not->toContain('DROP DATABASE');
+
+    $task->forceFill(['status' => 'succeeded'])->save();
+    (new SiteDeleted)->handle($task);
+
+    expect(Site::count())->toBe(0)
+        ->and($database->fresh()->site_id)->toBeNull();
+});
+
+it('creates, re-keys and deletes standalone databases', function () {
+    $server = Server::factory()->create(['status' => ServerStatus::Active, 'software' => ['mysql' => '8.0', 'postgresql' => '16']]);
+
+    $this->post(route('databases.store'), ['server_id' => $server->id, 'engine' => 'postgresql', 'name' => 'analytics'])->assertRedirect();
+    $database = Database::sole();
+    expect($database->engine)->toBe(DatabaseEngine::PostgreSql)
+        ->and(Task::sole()->script)->toContain('CREATE ROLE "analytics" LOGIN PASSWORD');
+
+    $database->update(['status' => Database::STATUS_ACTIVE]);
+    $old = $database->password;
+    $this->post(route('databases.password', $database))->assertRedirect();
+    $reset = Task::latest('id')->first();
+    expect($database->fresh()->password)->toBe($old);
+
+    $reset->forceFill(['status' => 'succeeded'])->save();
+    (new DatabaseTaskFinished)->handle($reset);
+    expect($database->fresh()->password)->not->toBe($old);
+
+    $this->delete(route('databases.destroy', $database), ['confirm_name' => 'analytics'])->assertRedirect();
+    expect(Task::latest('id')->first()->script)->toContain('dropdb --if-exists --force analytics');
+});
+
+it('validates database names', function (string $name) {
+    $server = Server::factory()->create(['status' => ServerStatus::Active, 'software' => ['mysql' => '8.0']]);
+
+    $this->post(route('databases.store'), ['server_id' => $server->id, 'engine' => 'mysql', 'name' => $name])->assertSessionHasErrors('name');
+})->with(['Upper', '1starts_with_digit', 'has-dash', "x'; DROP DATABASE y; --", str_repeat('a', 33)]);
+
+it('refuses to delete a database a site uses', function () {
+    $site = Site::factory()->create();
+    $database = Database::factory()->create(['server_id' => $site->server_id, 'site_id' => $site->id]);
+
+    $this->delete(route('databases.destroy', $database), ['confirm_name' => $database->name])->assertStatus(409);
+});
+
+it('renders every site script as valid bash', function () {
+    $dir = sys_get_temp_dir().'/panel-scripts-'.uniqid();
+    mkdir($dir);
+
+    foreach (SiteType::cases() as $type) {
+        $site = Site::factory()->create([
+            'type' => $type, 'node_port' => 3005, 'php_version' => $type->usesPhp() ? '8.5' : null,
+            'repository' => 'acme/x', 'wordpress_target' => $type === SiteType::WordPress ? 'theme:x' : null,
+        ]);
+        $deployment = Deployment::factory()->create(['site_id' => $site->id]);
+        $database = Database::factory()->create(['server_id' => $site->server_id]);
+
+        $scripts = [
+            SiteScripts::create($site, $type->usesReleases() ? $deployment : null, $database, 'tok', true, ['title' => "It's", 'user' => 'u', 'email' => 'e@x.y', 'password' => 'p']),
+            SiteScripts::deploy($site, $deployment, null),
+            SiteScripts::rollback($site, 'r1'),
+            SiteScripts::ssl($site),
+            SiteScripts::delete($site, $database),
+            SiteScripts::daemons($site),
+            SiteScripts::scheduler($site, true),
+            Script::render('scripts.databases.password', [...SiteScripts::database($database), 'password' => 'n', 'site' => ['user' => 'u', 'domain' => 'd.test', 'type' => $type->value]]),
+        ];
+
+        foreach ($scripts as $i => $script) {
+            $path = "{$dir}/{$type->value}-{$i}.sh";
+            file_put_contents($path, $script->contents);
+            exec('bash -n '.escapeshellarg($path).' 2>&1', $output, $code);
+            expect($code)->toBe(0, "{$type->value} script {$i}: ".implode("\n", $output));
+        }
+    }
+
+    array_map('unlink', glob("{$dir}/*"));
+    rmdir($dir);
+});
+
+it('flags only failures that no later run fixed', function () {
+    $server = Server::factory()->create();
+    Task::factory()->create(['server_id' => $server->id, 'name' => 'Deploy a.test', 'status' => 'failed']);
+    Task::factory()->create(['server_id' => $server->id, 'name' => 'Deploy a.test', 'status' => 'succeeded']);
+    Task::factory()->create(['server_id' => $server->id, 'name' => 'Deploy b.test', 'status' => 'failed']);
+
+    $this->get(route('dashboard'))->assertInertia(fn (Assert $page) => $page
+        ->has('failedTasks', 1)
+        ->where('failedTasks.0.name', 'Deploy b.test'));
+});
+
+it('treats only a working home page as a healthy release', function (string $type, string $status, bool $healthy) {
+    $vars = Script::render('scripts.sites.partials.vars', ['user' => 'u', 'domain' => 'd.test', 'type' => $type])->contents;
+    // Stand in for curl: the site answers with a fixed status.
+    $script = $vars."\nsite_status() { echo {$status}; }\nsleep() { :; }\nwait_for_site 2\n";
+
+    $path = tempnam(sys_get_temp_dir(), 'health');
+    file_put_contents($path, $script);
+    exec('bash '.escapeshellarg($path).' 2>&1', $output, $code);
+    unlink($path);
+
+    expect($code === 0)->toBe($healthy, implode("\n", $output));
+})->with([
+    'Laravel 200' => ['laravel', '200', true],
+    'redirect to HTTPS' => ['laravel', '301', true],
+    'behind basic auth' => ['php', '401', true],
+    'WordPress 404 (wrong web root)' => ['wordpress', '404', false],
+    'PHP 403 (no index file)' => ['php', '403', false],
+    'server error' => ['laravel', '500', false],
+    'nothing answered' => ['static', '000', false],
+    'Node API with nothing at /' => ['node', '404', true],
+    'Node 502 (app not running)' => ['node', '502', false],
+]);
+
+it('uses the HTTP/2 syntax the server\'s Nginx version expects', function (string $nginx, string $expected) {
+    $site = Site::factory()->create();
+    $site->server->update(['software' => [...$site->server->software, 'nginx' => $nginx]]);
+
+    expect(SiteScripts::nginx($site->fresh())->contents)->toContain($expected);
+})->with([
+    'Ubuntu 22.04 (1.18)' => ['1.18.0', 'listen 443 ssl http2;'],
+    'Ubuntu 24.04 (1.24)' => ['1.24.0', 'listen 443 ssl http2;'],
+    'Ubuntu 26.04 (1.28)' => ['1.28.3', 'http2 on;'],
+]);

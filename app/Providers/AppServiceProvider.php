@@ -5,8 +5,11 @@ namespace App\Providers;
 use App\Ssh\PhpseclibConnector;
 use App\Ssh\SshConnector;
 use Carbon\CarbonImmutable;
+use Illuminate\Foundation\DevCommands;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Vite;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Validation\Rules\Password;
 
@@ -26,6 +29,34 @@ class AppServiceProvider extends ServiceProvider
     public function boot(): void
     {
         $this->configureDefaults();
+        $this->configureTunnelAssets();
+    }
+
+    /**
+     * In local development the page loads its scripts from the Vite dev server on this
+     * machine (http://[::1]:5173). A browser on the public tunnel address (cloudflared,
+     * for GitHub webhooks) cannot reach that, so the page renders but no button works.
+     * Those visitors get the built assets instead, kept current by `vp build --watch`,
+     * which `composer dev` runs alongside the dev server.
+     */
+    protected function configureTunnelAssets(): void
+    {
+        if (! $this->app->isLocal()) {
+            return;
+        }
+
+        if ($this->app->runningInConsole()) {
+            DevCommands::nodeExec('vp build --watch', 'build');
+
+            return;
+        }
+
+        $host = $this->app->make(Request::class)->getHost();
+
+        if (! in_array($host, ['localhost', '127.0.0.1', '::1', '[::1]'], true) && is_file(public_path('build/manifest.json'))) {
+            // A hot file that never exists, so Vite serves public/build.
+            Vite::useHotFile(storage_path('framework/vite.hot.unused'));
+        }
     }
 
     /**

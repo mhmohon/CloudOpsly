@@ -35,13 +35,13 @@ final readonly class Script
     /**
      * The step names this script will announce, in order.
      *
-     * Read from `step "..."` lines, so they must be literal strings.
+     * Read from `step "..."` and `if step "..."; then` lines, so they must be literal strings.
      *
      * @return list<string>
      */
     public function plannedSteps(): array
     {
-        preg_match_all('/^\s*step\s+(["\'])(.+?)\1\s*$/m', $this->contents, $matches);
+        preg_match_all('/^\s*(?:if\s+)?step\s+(["\'])(.+?)\1\s*(?:;\s*then)?\s*$/m', $this->contents, $matches);
 
         return array_values(array_unique($matches[2]));
     }

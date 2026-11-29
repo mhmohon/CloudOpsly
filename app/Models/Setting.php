@@ -1,0 +1,41 @@
+<?php
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Model;
+
+/**
+ * Panel-wide settings, such as the public URL GitHub sends webhooks to.
+ */
+class Setting extends Model
+{
+    public const PUBLIC_URL = 'public_url';
+
+    protected $primaryKey = 'key';
+
+    public $incrementing = false;
+
+    protected $keyType = 'string';
+
+    protected $fillable = ['key', 'value'];
+
+    public static function get(string $key, ?string $default = null): ?string
+    {
+        return self::query()->find($key)->value ?? $default;
+    }
+
+    public static function put(string $key, ?string $value): void
+    {
+        self::query()->updateOrCreate(['key' => $key], ['value' => $value]);
+    }
+
+    /**
+     * The address GitHub can reach the panel on, without a trailing slash.
+     */
+    public static function publicUrl(): ?string
+    {
+        $url = self::get(self::PUBLIC_URL);
+
+        return $url === null || $url === '' ? null : rtrim($url, '/');
+    }
+}

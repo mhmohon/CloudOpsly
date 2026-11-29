@@ -1,6 +1,6 @@
 # GitHub integration
 
-**Status: design only, not built.** The GitHub API details below are from memory and will be checked against GitHub's documentation when this phase is built.
+**Status: built.** The API details were checked against GitHub's documentation, and the webhook, signature check, JWT and installation-token handling are covered by tests. Creating and installing the App needs a click on github.com and has not been run against GitHub yet. See "As built" at the end.
 
 ## Why a GitHub App
 
@@ -71,3 +71,19 @@ Deploy on push is different: GitHub calls the panel, so the panel needs a public
 - GitLab, Bitbucket or plain Git URLs
 - Writing back to GitHub (commit statuses, deployment records)
 - More than one GitHub App
+
+## As built
+
+- **Settings → GitHub** holds the Public URL and the App. **Create GitHub App** takes an optional organisation.
+- The App signs its token with its **client ID**, as GitHub now recommends.
+- GitHub sends `installation` events to every App without subscribing, so the manifest lists only `push`.
+- The documentation did not confirm the address GitHub returns to after installation, or its parameters. So after any installation, and on **Sync**, the panel asks GitHub's API for the App's installations instead of trusting that redirect.
+- Webhook bodies are read as JSON whatever the content type, and a form-encoded `payload` field also works.
+- Installation tokens are cached, encrypted, for 50 minutes. They are passed to `git` through environment variables, never on the command line or in the repository's saved configuration.
+- **Public repositories without the App** work too, anonymously, within GitHub's limit of 60 requests an hour.
+
+### To finish setting it up
+
+1. Give the panel a public `https://` address (a tunnel such as `cloudflared tunnel --url http://localhost:8000` is enough for testing) and save it as the **Public URL**.
+2. **Settings → GitHub → Create GitHub App**, confirm on GitHub, then choose the repositories.
+3. Create a site from one of those repositories and push a commit.

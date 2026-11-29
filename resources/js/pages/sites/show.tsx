@@ -1,0 +1,1872 @@
+import { Form, Head, Link, router, useForm, usePoll } from '@inertiajs/react';
+import {
+    AlertTriangle,
+    Check,
+    Copy,
+    ExternalLink,
+    Eye,
+    FileText,
+    GitCommit,
+    Globe,
+    Lock,
+    Plus,
+    Rocket,
+    RotateCcw,
+    RotateCw,
+    ShieldCheck,
+    Terminal,
+    Trash2,
+    X,
+} from 'lucide-react';
+import type { FormEvent, ReactNode } from 'react';
+import { useEffect, useState } from 'react';
+import InputError from '@/components/input-error';
+import {
+    DeploymentStatusBadge,
+    SiteStatusBadge,
+} from '@/components/status-badges';
+import { TaskOutput, TaskProgress } from '@/components/task-progress';
+import { TaskStatusBadge } from '@/components/task-status-badge';
+import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { Checkbox } from '@/components/ui/checkbox';
+import {
+    Dialog,
+    DialogClose,
+    DialogContent,
+    DialogDescription,
+    DialogFooter,
+    DialogHeader,
+    DialogTitle,
+    DialogTrigger,
+} from '@/components/ui/dialog';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { NativeSelect } from '@/components/ui/native-select';
+import { Spinner } from '@/components/ui/spinner';
+import { Textarea } from '@/components/ui/textarea';
+import { useClipboard } from '@/hooks/use-clipboard';
+import { duration, timeAgo } from '@/lib/format';
+import { cn, firstError } from '@/lib/utils';
+import {
+    index as databasesIndex,
+    show as showDatabase,
+} from '@/routes/databases';
+import { show as showServer } from '@/routes/servers';
+import {
+    deploy,
+    destroy,
+    domain as changeDomain,
+    environment,
+    index,
+    rollback,
+    scheduler,
+    settings,
+    setup,
+    ssl,
+} from '@/routes/sites';
+import {
+    destroy as destroyDaemon,
+    store as storeDaemon,
+} from '@/routes/sites/daemons';
+import { update as updateEnvironment } from '@/routes/sites/environment';
+import { logs as siteLogs } from '@/routes/sites';
+import { edit as editSshKeys } from '@/routes/ssh-keys';
+import { run as runCommand } from '@/routes/sites/commands';
+import { password as wordpressPassword } from '@/routes/sites/wordpress';
+import { show as showTask } from '@/routes/tasks';
+import type {
+    DaemonItem,
+    DeploymentItem,
+    SiteDetail,
+    TaskDetail,
+    TaskSummary,
+} from '@/types';
+import { isFinished } from '@/types/tasks';
+
+type Props = {
+    site: SiteDetail;
+    dns: { addresses: string[]; points_here: boolean };
+    setup: TaskDetail | null;
+    activeDeployment: TaskDetail | null;
+    deployments: DeploymentItem[];
+    database: {
+        id: number;
+        name: string;
+        username: string;
+        status: string;
+        engine: string;
+    } | null;
+    daemons: DaemonItem[];
+    commands: CommandItem[];
+    latestCommand: (TaskDetail & { command: string }) | null;
+    recentTasks: TaskSummary[];
+};
+
+type CommandItem = TaskSummary & { command: string };
+
+type Tab =
+    | 'deployments'
+    | 'settings'
+    | 'environment'
+    | 'processes'
+    | 'commands'
+    | 'logs';
+
+export default function SiteShow(props: Readonly<Props>) {
+    const {
+        site,
+        setup: setupTask,
+        activeDeployment,
+        deployments,
+        recentTasks,
+    } = props;
+    const [tab, setTab] = useState<Tab>('deployments');
+
+    const busy =
+        site.status === 'creating' ||
+        site.status === 'deleting' ||
+        activeDeployment !== null ||
+        deployments.some(
+            (d) => d.status === 'queued' || d.status === 'running',
+        ) ||
+        recentTasks.some((t) => !isFinished(t.status)) ||
+        site.ssl_status === 'pending';
+    const { start, stop } = usePoll(2500, {}, { autoStart: false });
+
+    useEffect(() => {
+        if (busy) {
+            start();
+        } else {
+            stop();
+        }
+    }, [busy, start, stop]);
+
+    const tabs: [Tab, string][] = [
+        ['deployments', site.uses_releases ? 'Deployments' : 'Activity'],
+        ['settings', 'Settings'],
+        ...(site.has_environment
+            ? ([['environment', 'Environment']] as [Tab, string][])
+            : []),
+        ...(site.uses_releases
+            ? ([
+                  [
+                      'processes',
+                      site.type === 'laravel'
+                          ? 'Queues & scheduler'
+                          : 'Background processes',
+                  ],
+              ] as [Tab, string][])
+            : []),
+        ['commands', 'Commands'],
+        ['logs', 'Logs'],
+    ];
+
+    return (
+        <>
+            <Head title={site.domain} />
+            <div className="flex flex-1 flex-col gap-6 p-4 md:p-6">
+                <Header site={site} />
+
+                {setupTask && site.status !== 'active' && (
+                    <SetupProgress site={site} task={setupTask} />
+                )}
+
+                {site.status === 'active' && (
+                    <>
+                        {activeDeployment && (
+                            <section className="space-y-3">
+                                <div className="flex items-baseline justify-between gap-2">
+                                    <h2 className="font-medium">
+                                        {activeDeployment.name}
+                                    </h2>
+                                    <Link
+                                        href={showTask(activeDeployment.id)}
+                                        className="text-sm text-muted-foreground underline underline-offset-2"
+                                    >
+                                        Task #{activeDeployment.id}
+                                    </Link>
+                                </div>
+                                <TaskProgress task={activeDeployment} />
+                            </section>
+                        )}
+
+                        <Overview {...props} />
+
+                        <nav
+                            className="flex gap-1 overflow-x-auto overflow-y-hidden border-b"
+                            aria-label="Site sections"
+                        >
+                            {tabs.map(([value, label]) => (
+                                <button
+                                    key={value}
+                                    type="button"
+                                    onClick={() => setTab(value)}
+                                    aria-current={
+                                        tab === value ? 'page' : undefined
+                                    }
+                                    className={cn(
+                                        '-mb-px border-b-2 px-3 py-2 text-sm whitespace-nowrap transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none',
+                                        tab === value
+                                            ? 'border-primary font-medium'
+                                            : 'border-transparent text-muted-foreground hover:text-foreground',
+                                    )}
+                                >
+                                    {label}
+                                </button>
+                            ))}
+                        </nav>
+
+                        {tab === 'deployments' && (
+                            <Deployments
+                                site={site}
+                                deployments={deployments}
+                                recentTasks={recentTasks}
+                            />
+                        )}
+                        {tab === 'settings' && <Settings site={site} />}
+                        {tab === 'environment' && <Environment site={site} />}
+                        {tab === 'commands' && (
+                            <Commands
+                                site={site}
+                                commands={props.commands}
+                                latest={props.latestCommand}
+                            />
+                        )}
+                        {tab === 'logs' && <Logs site={site} />}
+                        {tab === 'processes' && (
+                            <Processes site={site} daemons={props.daemons} />
+                        )}
+                    </>
+                )}
+
+                <DeleteSite site={site} database={props.database} />
+            </div>
+        </>
+    );
+}
+
+SiteShow.layout = {
+    breadcrumbs: [{ title: 'Sites', href: index() }],
+};
+
+/* Header ------------------------------------------------------------------- */
+
+function Header({ site }: Readonly<{ site: SiteDetail }>) {
+    return (
+        <header className="flex flex-wrap items-start justify-between gap-4">
+            <div className="min-w-0 space-y-1.5">
+                <div className="flex flex-wrap items-center gap-3">
+                    <h1 className="truncate text-xl font-semibold tracking-tight">
+                        {site.domain}
+                    </h1>
+                    <SiteStatusBadge status={site.status} />
+                    {site.is_test_domain && (
+                        <Badge variant="outline">Test domain</Badge>
+                    )}
+                </div>
+                <p className="flex flex-wrap gap-x-4 gap-y-1 text-sm text-muted-foreground">
+                    <span>
+                        {site.type_label}
+                        {site.php_version && ` · PHP ${site.php_version}`}
+                    </span>
+                    {site.server && (
+                        <Link
+                            href={showServer(site.server.id)}
+                            className="hover:underline"
+                        >
+                            {site.server.name}
+                        </Link>
+                    )}
+                    {site.repository && (
+                        <a
+                            href={`https://github.com/${site.repository}`}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="font-mono hover:underline"
+                        >
+                            {site.repository}@{site.branch}
+                        </a>
+                    )}
+                </p>
+            </div>
+            <div className="flex gap-2">
+                <Button asChild variant="outline">
+                    <a href={site.url} target="_blank" rel="noreferrer">
+                        <ExternalLink aria-hidden />
+                        Visit
+                    </a>
+                </Button>
+                {site.status === 'active' && site.repository && (
+                    <Form
+                        {...deploy.form(site.id)}
+                        options={{ preserveScroll: true }}
+                    >
+                        {({ processing }) => (
+                            <Button type="submit" disabled={processing}>
+                                {processing ? (
+                                    <Spinner />
+                                ) : (
+                                    <Rocket aria-hidden />
+                                )}
+                                Deploy
+                            </Button>
+                        )}
+                    </Form>
+                )}
+            </div>
+        </header>
+    );
+}
+
+function SetupProgress({
+    site,
+    task,
+}: Readonly<{ site: SiteDetail; task: TaskDetail }>) {
+    const failed = site.status === 'failed';
+
+    return (
+        <section className="space-y-4">
+            {failed ? (
+                <Alert variant="destructive">
+                    <X aria-hidden />
+                    <AlertTitle>Setup stopped</AlertTitle>
+                    <AlertDescription>
+                        <p>{task.error}</p>
+                        <p>
+                            The reason is usually at the end of the output
+                            below. Change what caused it here, then try again.
+                            Finished steps pass quickly.
+                        </p>
+                        <div className="mt-2 flex flex-wrap gap-2">
+                            {site.has_environment && (
+                                <FixDialog
+                                    label="Edit .env"
+                                    icon={<FileText aria-hidden />}
+                                    title="Environment"
+                                    description="Add what the app needs to start, such as API keys. The saved file is used when you try again."
+                                >
+                                    {(close) => (
+                                        <Environment
+                                            site={site}
+                                            onSaved={close}
+                                        />
+                                    )}
+                                </FixDialog>
+                            )}
+                            <FixDialog
+                                label={
+                                    site.repository
+                                        ? 'Edit deploy script'
+                                        : 'Edit settings'
+                                }
+                                icon={<Terminal aria-hidden />}
+                                title={
+                                    site.repository
+                                        ? 'Deploy script and settings'
+                                        : 'Settings'
+                                }
+                                description="Saved now, used when you try again. Nothing runs on the server until then."
+                            >
+                                {(close) => (
+                                    <Settings site={site} onSaved={close} />
+                                )}
+                            </FixDialog>
+                            <Form
+                                {...setup.form(site.id)}
+                                options={{ preserveScroll: true }}
+                            >
+                                {({ processing }) => (
+                                    <Button
+                                        type="submit"
+                                        size="sm"
+                                        variant="outline"
+                                        className="text-foreground"
+                                        disabled={processing}
+                                    >
+                                        <RotateCw
+                                            className={cn(
+                                                processing && 'animate-spin',
+                                            )}
+                                            aria-hidden
+                                        />
+                                        Try again
+                                    </Button>
+                                )}
+                            </Form>
+                        </div>
+                    </AlertDescription>
+                </Alert>
+            ) : (
+                <div>
+                    <h2 className="font-medium">Setting up {site.domain}</h2>
+                    <p className="text-sm text-muted-foreground">
+                        Creating the site, its database and environment, then
+                        deploying it. You can leave this page.
+                    </p>
+                </div>
+            )}
+            <TaskProgress task={task} />
+        </section>
+    );
+}
+
+/**
+ * After a failed setup: an editor for one of the things that most often stop a
+ * first deploy, opened from the alert so the reason stays in view underneath.
+ */
+function FixDialog({
+    label,
+    icon,
+    title,
+    description,
+    children,
+}: Readonly<{
+    label: string;
+    icon: ReactNode;
+    title: string;
+    description: string;
+    children: (close: () => void) => ReactNode;
+}>) {
+    const [open, setOpen] = useState(false);
+
+    return (
+        <Dialog open={open} onOpenChange={setOpen}>
+            <DialogTrigger asChild>
+                <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    className="text-foreground"
+                >
+                    {icon}
+                    {label}
+                </Button>
+            </DialogTrigger>
+            <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-2xl">
+                <DialogHeader>
+                    <DialogTitle>{title}</DialogTitle>
+                    <DialogDescription>{description}</DialogDescription>
+                </DialogHeader>
+                {children(() => setOpen(false))}
+            </DialogContent>
+        </Dialog>
+    );
+}
+
+/* Overview ----------------------------------------------------------------- */
+
+function Overview({ site, dns, database }: Readonly<Props>) {
+    const [shown, setShown] = useState<string | null>(null);
+    const [copied, copy] = useClipboard();
+    // Where the code that is served lives: the live release, or the WordPress install.
+    const liveFolder = site.uses_releases
+        ? `${site.root_path}/current`
+        : site.type === 'wordpress'
+          ? `${site.root_path}/public`
+          : site.root_path;
+    const sshLogin = `ssh ${site.system_user}@${site.server_ip}`;
+
+    async function revealWordPress() {
+        const response = await fetch(wordpressPassword(site.id).url, {
+            headers: { Accept: 'application/json' },
+        });
+        setShown((await response.json()).password);
+    }
+
+    return (
+        <div className="grid gap-4 lg:grid-cols-3">
+            <Panel title="Domain & SSL">
+                <dl className="space-y-2 text-sm">
+                    <Row label="Domain">
+                        <span className="font-mono text-xs break-all">
+                            {site.domain}
+                        </span>
+                    </Row>
+                    <Row label="DNS">
+                        {site.is_test_domain ? (
+                            <span className="text-muted-foreground">
+                                Test domain: it reaches this server without any
+                                DNS setup.
+                            </span>
+                        ) : dns.points_here ? (
+                            <span className="inline-flex items-center gap-1 text-emerald-700 dark:text-emerald-400">
+                                <Check className="size-4" aria-hidden /> Points
+                                to this server
+                            </span>
+                        ) : (
+                            <span className="text-muted-foreground">
+                                {dns.addresses.length > 0
+                                    ? `Points to ${dns.addresses.join(', ')}`
+                                    : 'Not set up yet'}
+                                . Add an A record for {site.server_ip}.
+                            </span>
+                        )}
+                    </Row>
+                    <Row label="HTTPS">
+                        {site.ssl_status === 'issued' ? (
+                            <span className="inline-flex items-center gap-1 text-emerald-700 dark:text-emerald-400">
+                                <ShieldCheck className="size-4" aria-hidden />{' '}
+                                On, renews automatically
+                            </span>
+                        ) : site.ssl_status === 'pending' ? (
+                            <span className="inline-flex items-center gap-2">
+                                <Spinner /> Issuing…
+                            </span>
+                        ) : (
+                            <span className="text-muted-foreground">
+                                {site.ssl_status === 'failed'
+                                    ? (site.ssl_error ?? 'Failed')
+                                    : 'Off'}
+                            </span>
+                        )}
+                    </Row>
+                </dl>
+                <div className="mt-3 flex flex-wrap gap-2">
+                    {site.ssl_status !== 'issued' &&
+                        site.ssl_status !== 'pending' && (
+                            <Form
+                                {...ssl.form(site.id)}
+                                options={{ preserveScroll: true }}
+                            >
+                                {({ processing }) => (
+                                    <Button
+                                        type="submit"
+                                        size="sm"
+                                        variant="outline"
+                                        disabled={
+                                            processing || !dns.points_here
+                                        }
+                                        title={
+                                            dns.points_here
+                                                ? undefined
+                                                : 'Point the domain to this server first'
+                                        }
+                                    >
+                                        <Lock aria-hidden />
+                                        Issue SSL
+                                    </Button>
+                                )}
+                            </Form>
+                        )}
+                    {site.status === 'active' && <ChangeDomain site={site} />}
+                </div>
+            </Panel>
+
+            <Panel title="Live release">
+                <dl className="space-y-2 text-sm">
+                    <Row label="Release">
+                        <span className="font-mono text-xs">
+                            {site.current_release ?? '—'}
+                        </span>
+                    </Row>
+                    <Row label="Folder">
+                        <span className="inline-flex items-start gap-1.5">
+                            <span className="font-mono text-xs break-all">
+                                {liveFolder}
+                            </span>
+                            <button
+                                type="button"
+                                onClick={() => copy(`cd ${liveFolder}`)}
+                                className="shrink-0 text-muted-foreground hover:text-foreground"
+                                aria-label={`Copy cd ${liveFolder}`}
+                                title="Copy the cd command for a terminal on the server"
+                            >
+                                {copied === `cd ${liveFolder}` ? (
+                                    <Check className="size-3.5" />
+                                ) : (
+                                    <Copy className="size-3.5" />
+                                )}
+                            </button>
+                        </span>
+                    </Row>
+                    <Row label="Runs as">
+                        <span className="font-mono text-xs">
+                            {site.system_user}
+                        </span>
+                    </Row>
+                    <Row label="SSH">
+                        <span className="inline-flex items-start gap-1.5">
+                            <span className="font-mono text-xs break-all">
+                                {sshLogin}
+                            </span>
+                            <button
+                                type="button"
+                                onClick={() => copy(sshLogin)}
+                                className="shrink-0 text-muted-foreground hover:text-foreground"
+                                aria-label={`Copy ${sshLogin}`}
+                                title="Works with the keys in Settings → SSH keys"
+                            >
+                                {copied === sshLogin ? (
+                                    <Check className="size-3.5" />
+                                ) : (
+                                    <Copy className="size-3.5" />
+                                )}
+                            </button>
+                        </span>
+                        <Link
+                            href={editSshKeys()}
+                            className="block text-xs text-muted-foreground underline underline-offset-2 hover:text-foreground"
+                        >
+                            Manage SSH keys
+                        </Link>
+                    </Row>
+                    {site.node_port && (
+                        <Row label="App port">
+                            <span className="font-mono text-xs">
+                                127.0.0.1:{site.node_port}
+                            </span>
+                        </Row>
+                    )}
+                </dl>
+            </Panel>
+
+            <Panel title={site.type === 'wordpress' ? 'WordPress' : 'Database'}>
+                {site.type === 'wordpress' && (
+                    <dl className="mb-3 space-y-2 text-sm">
+                        <Row label="Admin">
+                            <a
+                                href={`${site.url}/wp-admin/`}
+                                target="_blank"
+                                rel="noreferrer"
+                                className="underline underline-offset-2"
+                            >
+                                {site.wordpress_admin_user}
+                            </a>
+                        </Row>
+                        <Row label="Password">
+                            {shown ? (
+                                <span className="flex items-center gap-2">
+                                    <code className="font-mono text-xs break-all">
+                                        {shown}
+                                    </code>
+                                    <button
+                                        type="button"
+                                        onClick={() => copy(shown)}
+                                        aria-label="Copy password"
+                                    >
+                                        {copied === shown ? (
+                                            <Check className="size-3.5" />
+                                        ) : (
+                                            <Copy className="size-3.5" />
+                                        )}
+                                    </button>
+                                </span>
+                            ) : (
+                                <button
+                                    type="button"
+                                    onClick={revealWordPress}
+                                    className="inline-flex items-center gap-1 underline underline-offset-2"
+                                >
+                                    <Eye className="size-3.5" aria-hidden />{' '}
+                                    Show
+                                </button>
+                            )}
+                        </Row>
+                    </dl>
+                )}
+                {database ? (
+                    <dl className="space-y-2 text-sm">
+                        <Row label={database.engine}>
+                            <span className="font-mono text-xs">
+                                {database.name}
+                            </span>
+                        </Row>
+                        <Row label="User">
+                            <span className="font-mono text-xs">
+                                {database.username}
+                            </span>
+                        </Row>
+                        <Row label="Manage">
+                            <span className="flex flex-wrap gap-x-3">
+                                {database.status === 'active' && (
+                                    <Link
+                                        href={showDatabase(database.id)}
+                                        className="underline underline-offset-2"
+                                    >
+                                        Browse data
+                                    </Link>
+                                )}
+                                <Link
+                                    href={databasesIndex()}
+                                    className="underline underline-offset-2"
+                                >
+                                    Credentials and password
+                                </Link>
+                            </span>
+                        </Row>
+                    </dl>
+                ) : (
+                    <p className="text-sm text-muted-foreground">
+                        No database. Create one on the Databases page if the
+                        site needs it.
+                    </p>
+                )}
+            </Panel>
+        </div>
+    );
+}
+
+/* Deployments -------------------------------------------------------------- */
+
+const triggerLabels: Record<DeploymentItem['trigger'], string> = {
+    create: 'First deploy',
+    manual: 'Deploy button',
+    push: 'Push',
+    rollback: 'Rollback',
+};
+
+function Deployments({
+    site,
+    deployments,
+    recentTasks,
+}: Readonly<{
+    site: SiteDetail;
+    deployments: DeploymentItem[];
+    recentTasks: TaskSummary[];
+}>) {
+    if (!site.uses_releases) {
+        return (
+            <TaskList
+                tasks={recentTasks}
+                empty="Nothing has run for this site yet."
+            />
+        );
+    }
+
+    if (deployments.length === 0) {
+        return (
+            <p className="text-sm text-muted-foreground">No deployments yet.</p>
+        );
+    }
+
+    return (
+        <div className="space-y-6">
+            <ul className="divide-y rounded-xl border">
+                {deployments.map((d) => (
+                    <li
+                        key={d.id}
+                        className="flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3 text-sm"
+                    >
+                        <GitCommit
+                            className="size-4 shrink-0 text-muted-foreground"
+                            aria-hidden
+                        />
+                        <div className="min-w-0 flex-1">
+                            <p className="truncate">
+                                {d.commit_sha && (
+                                    <span className="mr-2 font-mono text-xs text-muted-foreground">
+                                        {d.commit_sha.slice(0, 7)}
+                                    </span>
+                                )}
+                                {d.commit_message ?? (
+                                    <span className="text-muted-foreground">
+                                        Latest commit on {site.branch}
+                                    </span>
+                                )}
+                            </p>
+                            <p className="text-xs text-muted-foreground">
+                                {triggerLabels[d.trigger]}
+                                {d.user && ` by ${d.user}`}
+                                {d.commit_author &&
+                                    !d.user &&
+                                    ` · ${d.commit_author}`}
+                                {' · '}
+                                {timeAgo(d.created_at)}
+                                {d.finished_at &&
+                                    ` · took ${duration(d.started_at, d.finished_at)}`}
+                            </p>
+                        </div>
+                        {d.live && (
+                            <span className="rounded-full bg-emerald-500/10 px-2 py-0.5 text-xs font-medium text-emerald-700 dark:text-emerald-300">
+                                Live
+                            </span>
+                        )}
+                        <DeploymentStatusBadge status={d.status} />
+                        <div className="flex items-center gap-1">
+                            {d.task_id && (
+                                <Button asChild variant="ghost" size="sm">
+                                    <Link href={showTask(d.task_id)}>Log</Link>
+                                </Button>
+                            )}
+                            {d.can_rollback && (
+                                <Button
+                                    variant="ghost"
+                                    size="sm"
+                                    onClick={() => {
+                                        if (
+                                            window.confirm(
+                                                `Switch ${site.domain} back to this release? Nothing is rebuilt; database changes are not undone.`,
+                                            )
+                                        ) {
+                                            router.post(
+                                                rollback({
+                                                    site: site.id,
+                                                    deployment: d.id,
+                                                }).url,
+                                                {},
+                                                { preserveScroll: true },
+                                            );
+                                        }
+                                    }}
+                                >
+                                    <RotateCcw aria-hidden />
+                                    Roll back
+                                </Button>
+                            )}
+                        </div>
+                    </li>
+                ))}
+            </ul>
+            <div>
+                <h3 className="mb-2 text-sm font-medium">Other activity</h3>
+                <TaskList
+                    tasks={recentTasks.filter(
+                        (t) =>
+                            !t.name.startsWith('Deploy') &&
+                            !t.name.startsWith('Roll back'),
+                    )}
+                    empty="None yet."
+                />
+            </div>
+        </div>
+    );
+}
+
+function TaskList({
+    tasks,
+    empty,
+}: Readonly<{ tasks: TaskSummary[]; empty: string }>) {
+    if (tasks.length === 0) {
+        return <p className="text-sm text-muted-foreground">{empty}</p>;
+    }
+
+    return (
+        <ul className="divide-y rounded-xl border text-sm">
+            {tasks.map((task) => (
+                <li
+                    key={task.id}
+                    className="flex items-center justify-between gap-3 px-4 py-2.5"
+                >
+                    <Link
+                        href={showTask(task.id)}
+                        className="truncate hover:underline"
+                    >
+                        {task.name}
+                    </Link>
+                    <span className="flex shrink-0 items-center gap-3 text-muted-foreground">
+                        <span className="hidden sm:inline">
+                            {timeAgo(task.started_at ?? task.created_at)}
+                        </span>
+                        <TaskStatusBadge status={task.status} />
+                    </span>
+                </li>
+            ))}
+        </ul>
+    );
+}
+
+/* Settings ----------------------------------------------------------------- */
+
+function Settings({
+    site,
+    onSaved,
+}: Readonly<{ site: SiteDetail; onSaved?: () => void }>) {
+    const form = useForm({
+        branch: site.branch ?? '',
+        auto_deploy: site.auto_deploy,
+        deploy_script: site.deploy_script ?? '',
+        aliases: site.aliases.join(', '),
+        php_version: site.php_version ?? '',
+        web_directory: site.web_directory,
+        spa_fallback: site.spa_fallback,
+    });
+
+    function submit(event: FormEvent) {
+        event.preventDefault();
+        form.transform((data) => ({
+            ...data,
+            aliases: data.aliases.split(/[\s,]+/).filter(Boolean),
+            php_version: data.php_version || null,
+        }));
+        form.put(settings(site.id).url, {
+            preserveScroll: true,
+            onSuccess: onSaved,
+        });
+    }
+
+    const phpChanged =
+        site.php_version !== null && form.data.php_version !== site.php_version;
+
+    return (
+        <form onSubmit={submit} className="max-w-2xl space-y-5">
+            <div className="grid gap-4 sm:grid-cols-2">
+                {site.repository && (
+                    <SettingField
+                        label="Branch"
+                        htmlFor="branch"
+                        error={form.errors.branch}
+                    >
+                        <Input
+                            id="branch"
+                            value={form.data.branch}
+                            onChange={(e) =>
+                                form.setData('branch', e.target.value)
+                            }
+                            className="font-mono"
+                        />
+                    </SettingField>
+                )}
+                {site.php_version && (
+                    <SettingField
+                        label="PHP version"
+                        htmlFor="php_version"
+                        error={form.errors.php_version}
+                    >
+                        <NativeSelect
+                            id="php_version"
+                            value={form.data.php_version}
+                            onChange={(e) =>
+                                form.setData('php_version', e.target.value)
+                            }
+                        >
+                            {site.server_php.map((v) => (
+                                <option key={v} value={v}>
+                                    PHP {v}
+                                </option>
+                            ))}
+                        </NativeSelect>
+                    </SettingField>
+                )}
+                {site.type !== 'node' && site.uses_releases && (
+                    <SettingField
+                        label="Web folder"
+                        htmlFor="web_directory"
+                        error={form.errors.web_directory}
+                    >
+                        <Input
+                            id="web_directory"
+                            value={form.data.web_directory}
+                            onChange={(e) =>
+                                form.setData('web_directory', e.target.value)
+                            }
+                            className="font-mono"
+                        />
+                    </SettingField>
+                )}
+                <SettingField
+                    label="Aliases"
+                    htmlFor="aliases"
+                    error={firstError(form.errors, 'aliases')}
+                >
+                    <Input
+                        id="aliases"
+                        value={form.data.aliases}
+                        onChange={(e) =>
+                            form.setData('aliases', e.target.value)
+                        }
+                        className="font-mono"
+                        placeholder="www.example.com"
+                    />
+                </SettingField>
+            </div>
+            {phpChanged && site.status === 'active' && (
+                <p className="flex items-center gap-2 text-sm text-amber-700 dark:text-amber-400">
+                    <AlertTriangle className="size-4" aria-hidden /> Changing
+                    PHP sets the site up again and redeploys it.
+                </p>
+            )}
+            {site.repository && site.via_github_app && (
+                <label className="flex items-center gap-3 text-sm">
+                    <Checkbox
+                        checked={form.data.auto_deploy}
+                        onCheckedChange={(on) =>
+                            form.setData('auto_deploy', on === true)
+                        }
+                    />
+                    Deploy on every push to{' '}
+                    <span className="font-mono">{form.data.branch}</span>
+                </label>
+            )}
+            {site.type === 'static' && (
+                <label className="flex items-center gap-3 text-sm">
+                    <Checkbox
+                        checked={form.data.spa_fallback}
+                        onCheckedChange={(on) =>
+                            form.setData('spa_fallback', on === true)
+                        }
+                    />
+                    Single-page app: send unknown paths to index.html
+                </label>
+            )}
+            {site.repository && (
+                <SettingField
+                    label="Deploy script"
+                    htmlFor="deploy_script"
+                    error={form.errors.deploy_script}
+                    hint="Runs in each new release folder as the site's own user, before it goes live. If it fails, the live site is untouched."
+                >
+                    <Textarea
+                        id="deploy_script"
+                        value={form.data.deploy_script}
+                        onChange={(e) =>
+                            form.setData('deploy_script', e.target.value)
+                        }
+                        className="min-h-40 font-mono text-xs"
+                        spellCheck={false}
+                    />
+                </SettingField>
+            )}
+            <Button type="submit" disabled={form.processing || !form.isDirty}>
+                {form.processing && <Spinner />}
+                Save settings
+            </Button>
+        </form>
+    );
+}
+
+/* Environment -------------------------------------------------------------- */
+
+function Environment({
+    site,
+    onSaved,
+}: Readonly<{ site: SiteDetail; onSaved?: () => void }>) {
+    const [contents, setContents] = useState<string | null>(null);
+    const [original, setOriginal] = useState('');
+    const [error, setError] = useState<string | null>(null);
+    const [saving, setSaving] = useState(false);
+
+    useEffect(() => {
+        fetch(environment(site.id).url, {
+            headers: { Accept: 'application/json' },
+        })
+            .then(async (response) => {
+                const body = await response.json();
+
+                if (!response.ok) {
+                    throw new Error(body.message ?? 'Could not read the file.');
+                }
+
+                setContents(body.contents);
+                setOriginal(body.contents);
+            })
+            .catch((e: Error) => setError(e.message));
+    }, [site.id]);
+
+    function save(event: FormEvent) {
+        event.preventDefault();
+        router.put(
+            updateEnvironment(site.id).url,
+            { contents: contents ?? '' },
+            {
+                preserveScroll: true,
+                onStart: () => setSaving(true),
+                onFinish: () => setSaving(false),
+                onSuccess: () => {
+                    setOriginal(contents ?? '');
+                    onSaved?.();
+                },
+            },
+        );
+    }
+
+    if (error) {
+        return <p className="text-sm text-destructive">{error}</p>;
+    }
+
+    if (contents === null) {
+        return (
+            <p className="flex items-center gap-2 text-sm text-muted-foreground">
+                <Spinner /> Reading .env from the server…
+            </p>
+        );
+    }
+
+    const notLive = site.status !== 'active';
+
+    // The setup writes .env (from .env.example, plus the database and app key)
+    // once it has the code. Saving one before that would make it skip those values.
+    if (notLive && original.trim() === '') {
+        return (
+            <p className="text-sm text-muted-foreground">
+                The setup stopped before it created the{' '}
+                <code className="font-mono text-xs">.env</code> file, so there
+                is nothing to edit yet.
+            </p>
+        );
+    }
+
+    return (
+        <form onSubmit={save} className="space-y-3">
+            {!notLive && (
+                <p className="text-sm text-muted-foreground">
+                    The site&apos;s{' '}
+                    <code className="font-mono text-xs">.env</code>, read live
+                    from the server. It is shared by every release.
+                    {site.type === 'laravel'
+                        ? ' Saving re-caches the configuration.'
+                        : ' Saving restarts the app.'}
+                </p>
+            )}
+            <Label htmlFor="env" className="sr-only">
+                Environment file
+            </Label>
+            <Textarea
+                id="env"
+                value={contents}
+                onChange={(e) => setContents(e.target.value)}
+                className="min-h-96 font-mono text-xs"
+                spellCheck={false}
+            />
+            <Button type="submit" disabled={saving || contents === original}>
+                {saving && <Spinner />}
+                Save .env
+            </Button>
+        </form>
+    );
+}
+
+/* Commands ----------------------------------------------------------------- */
+
+const suggestedCommands: Record<string, string[]> = {
+    laravel: [
+        'php artisan migrate:status',
+        'php artisan optimize:clear',
+        'php artisan queue:restart',
+        'php artisan about',
+    ],
+    php: ['composer install --no-dev', 'php -v'],
+    node: ['npm ls --depth=0', 'node -v'],
+    static: ['ls -la'],
+    wordpress: ['wp plugin list', 'wp cache flush', 'wp core version'],
+};
+
+function Commands({
+    site,
+    commands,
+    latest,
+}: Readonly<{
+    site: SiteDetail;
+    commands: CommandItem[];
+    latest: (TaskDetail & { command: string }) | null;
+}>) {
+    const form = useForm({ command: '' });
+    const running = latest !== null && !isFinished(latest.status);
+    const where = site.uses_releases
+        ? 'current'
+        : site.type === 'wordpress'
+          ? 'public'
+          : '';
+
+    function submit(event: FormEvent) {
+        event.preventDefault();
+        form.post(runCommand(site.id).url, {
+            preserveScroll: true,
+            onSuccess: () => form.reset(),
+        });
+    }
+
+    return (
+        <div className="space-y-6">
+            <form onSubmit={submit} className="space-y-2">
+                <Label htmlFor="command">Command</Label>
+                <p className="text-sm text-muted-foreground">
+                    Runs as{' '}
+                    <code className="font-mono text-xs">
+                        {site.system_user}
+                    </code>{' '}
+                    in{' '}
+                    <code className="font-mono text-xs">
+                        {site.root_path}
+                        {where && `/${where}`}
+                    </code>
+                    , with the site&apos;s PHP and Node.js. It waits for a
+                    running deploy to finish first, and stops after 15 minutes.
+                </p>
+                <div className="flex gap-2">
+                    <Input
+                        id="command"
+                        value={form.data.command}
+                        onChange={(e) =>
+                            form.setData('command', e.target.value)
+                        }
+                        placeholder={
+                            suggestedCommands[site.type]?.[0] ?? 'ls -la'
+                        }
+                        className="font-mono text-sm"
+                        autoComplete="off"
+                        spellCheck={false}
+                    />
+                    <Button
+                        type="submit"
+                        disabled={
+                            form.processing || form.data.command.trim() === ''
+                        }
+                    >
+                        {form.processing && <Spinner />}
+                        Run
+                    </Button>
+                </div>
+                <InputError message={form.errors.command} />
+                <div className="flex flex-wrap gap-1.5">
+                    {(suggestedCommands[site.type] ?? []).map((command) => (
+                        <button
+                            key={command}
+                            type="button"
+                            onClick={() => form.setData('command', command)}
+                            className="rounded-md border px-2 py-0.5 font-mono text-xs text-muted-foreground transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                        >
+                            {command}
+                        </button>
+                    ))}
+                </div>
+            </form>
+
+            {latest && (
+                <section className="space-y-3">
+                    <div className="flex flex-wrap items-baseline justify-between gap-2">
+                        <h2 className="flex min-w-0 items-center gap-2 font-medium">
+                            <code className="truncate font-mono text-sm">
+                                {latest.command}
+                            </code>
+                            <TaskStatusBadge status={latest.status} />
+                        </h2>
+                        <Link
+                            href={showTask(latest.id)}
+                            className="text-sm text-muted-foreground underline underline-offset-2"
+                        >
+                            Task #{latest.id}
+                        </Link>
+                    </div>
+                    <TaskOutput text={latest.output} live={running} />
+                </section>
+            )}
+
+            {commands.length > 1 && (
+                <section className="space-y-2">
+                    <h2 className="text-sm font-medium">Earlier commands</h2>
+                    <ul className="divide-y rounded-xl border">
+                        {commands.slice(1).map((item) => (
+                            <li
+                                key={item.id}
+                                className="flex items-center gap-3 px-4 py-2.5 text-sm"
+                            >
+                                <code className="min-w-0 flex-1 truncate font-mono text-xs">
+                                    {item.command}
+                                </code>
+                                <TaskStatusBadge status={item.status} />
+                                <span className="hidden text-xs text-muted-foreground sm:inline">
+                                    {item.created_at &&
+                                        timeAgo(item.created_at)}
+                                </span>
+                                <Button
+                                    type="button"
+                                    size="sm"
+                                    variant="ghost"
+                                    onClick={() =>
+                                        form.setData('command', item.command)
+                                    }
+                                >
+                                    Use again
+                                </Button>
+                                <Link
+                                    href={showTask(item.id)}
+                                    className="text-xs text-muted-foreground underline underline-offset-2"
+                                >
+                                    Output
+                                </Link>
+                            </li>
+                        ))}
+                    </ul>
+                </section>
+            )}
+        </div>
+    );
+}
+
+/* Logs --------------------------------------------------------------------- */
+
+type LogResult = {
+    source: string;
+    path: string;
+    exists: boolean;
+    contents: string;
+    latest_error: { at: string; messages: string[] } | null;
+};
+
+function Logs({ site }: Readonly<{ site: SiteDetail }>) {
+    const [source, setSource] = useState(site.log_sources[0]?.key ?? 'nginx');
+    const [log, setLog] = useState<LogResult | null>(null);
+    const [error, setError] = useState<string | null>(null);
+    const [loading, setLoading] = useState(true);
+    const [reload, setReload] = useState(0);
+
+    useEffect(() => {
+        const controller = new AbortController();
+        setLoading(true);
+        setError(null);
+
+        fetch(siteLogs(site.id, { query: { source } }).url, {
+            headers: { Accept: 'application/json' },
+            signal: controller.signal,
+        })
+            .then(async (response) => {
+                const body = await response.json();
+
+                if (!response.ok) {
+                    throw new Error(body.message ?? 'Could not read the log.');
+                }
+
+                setLog(body);
+            })
+            .catch((e: Error) => {
+                if (e.name !== 'AbortError') {
+                    setError(e.message);
+                }
+            })
+            .finally(() => setLoading(false));
+
+        return () => controller.abort();
+    }, [site.id, source, reload]);
+
+    return (
+        <div className="space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+                <div
+                    className="inline-flex rounded-lg border p-0.5"
+                    role="group"
+                    aria-label="Log"
+                >
+                    {site.log_sources.map((item) => (
+                        <button
+                            key={item.key}
+                            type="button"
+                            onClick={() => setSource(item.key)}
+                            aria-pressed={source === item.key}
+                            className={cn(
+                                'rounded-md px-3 py-1 text-sm transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none',
+                                source === item.key
+                                    ? 'bg-muted font-medium'
+                                    : 'text-muted-foreground hover:text-foreground',
+                            )}
+                        >
+                            {item.label}
+                        </button>
+                    ))}
+                </div>
+                <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    onClick={() => setReload((n) => n + 1)}
+                    disabled={loading}
+                >
+                    <RotateCw
+                        className={cn(loading && 'animate-spin')}
+                        aria-hidden
+                    />
+                    Refresh
+                </Button>
+            </div>
+
+            {error ? (
+                <p className="text-sm text-destructive">{error}</p>
+            ) : log === null || log.source !== source ? (
+                <p className="flex items-center gap-2 text-sm text-muted-foreground">
+                    <Spinner /> Reading the log from the server…
+                </p>
+            ) : !log.exists ? (
+                <p className="text-sm text-muted-foreground">
+                    {log.path ? (
+                        <>
+                            <code className="font-mono text-xs">
+                                {log.path}
+                            </code>{' '}
+                            does not exist yet. Nothing has been logged.
+                        </>
+                    ) : (
+                        'Nothing has been logged yet.'
+                    )}
+                    {source === 'app' && site.type === 'wordpress' && (
+                        <>
+                            {' '}
+                            WordPress only writes it when{' '}
+                            <code className="font-mono text-xs">
+                                WP_DEBUG_LOG
+                            </code>{' '}
+                            is on in wp-config.php.
+                        </>
+                    )}
+                </p>
+            ) : (
+                <>
+                    {log.latest_error && (
+                        <Alert variant="destructive">
+                            <AlertTitle>
+                                Latest error, {log.latest_error.at}
+                            </AlertTitle>
+                            <AlertDescription>
+                                <ol className="space-y-1 font-mono text-xs break-all">
+                                    {log.latest_error.messages.map(
+                                        (message) => (
+                                            <li key={message}>{message}</li>
+                                        ),
+                                    )}
+                                </ol>
+                                {log.latest_error.messages.length > 1 && (
+                                    <p className="mt-2 text-xs">
+                                        Logged together, in this order. The
+                                        first is usually the cause.
+                                    </p>
+                                )}
+                            </AlertDescription>
+                        </Alert>
+                    )}
+                    <p className="text-sm text-muted-foreground">
+                        The last 300 lines of{' '}
+                        <code className="font-mono text-xs">{log.path}</code>,
+                        newest at the bottom.
+                    </p>
+                    {log.contents === '' ? (
+                        <p className="text-sm text-muted-foreground">
+                            The log is empty.
+                        </p>
+                    ) : (
+                        <TaskOutput text={log.contents} live={false} />
+                    )}
+                </>
+            )}
+        </div>
+    );
+}
+
+/* Daemons & scheduler ------------------------------------------------------ */
+
+function Processes({
+    site,
+    daemons,
+}: Readonly<{ site: SiteDetail; daemons: DaemonItem[] }>) {
+    const form = useForm({
+        command:
+            site.type === 'laravel'
+                ? 'php artisan queue:work --sleep=3 --tries=3 --max-time=3600'
+                : '',
+        processes: 1,
+    });
+
+    function add(event: FormEvent) {
+        event.preventDefault();
+        form.post(storeDaemon(site.id).url, {
+            preserveScroll: true,
+            onSuccess: () => form.reset(),
+        });
+    }
+
+    return (
+        <div className="max-w-3xl space-y-8">
+            {site.type === 'laravel' && (
+                <section className="flex flex-wrap items-center justify-between gap-4 rounded-xl border p-4">
+                    <div>
+                        <h3 className="font-medium">Scheduler</h3>
+                        <p className="text-sm text-muted-foreground">
+                            Runs{' '}
+                            <code className="font-mono text-xs">
+                                php artisan schedule:run
+                            </code>{' '}
+                            every minute.
+                        </p>
+                    </div>
+                    <Button
+                        variant={site.scheduler ? 'outline' : 'default'}
+                        onClick={() =>
+                            router.put(
+                                scheduler(site.id).url,
+                                { enabled: !site.scheduler },
+                                { preserveScroll: true },
+                            )
+                        }
+                    >
+                        {site.scheduler ? 'Turn off' : 'Turn on'}
+                    </Button>
+                </section>
+            )}
+
+            <section className="space-y-3">
+                <div>
+                    <h3 className="font-medium">Background processes</h3>
+                    <p className="text-sm text-muted-foreground">
+                        Long-running commands such as queue workers, Horizon or
+                        Reverb. Supervisor keeps them running and they restart
+                        after every deploy.
+                    </p>
+                </div>
+                {daemons.length > 0 && (
+                    <ul className="divide-y rounded-xl border text-sm">
+                        {daemons.map((daemon) => (
+                            <li
+                                key={daemon.id}
+                                className="flex items-center gap-3 px-4 py-2.5"
+                            >
+                                <code className="min-w-0 flex-1 truncate font-mono text-xs">
+                                    {daemon.command}
+                                </code>
+                                <span className="text-muted-foreground">
+                                    ×{daemon.processes}
+                                </span>
+                                <span
+                                    className={cn(
+                                        'text-xs',
+                                        daemon.status === 'running'
+                                            ? 'text-emerald-700 dark:text-emerald-400'
+                                            : daemon.status === 'failed'
+                                              ? 'text-destructive'
+                                              : 'text-muted-foreground',
+                                    )}
+                                >
+                                    {daemon.status}
+                                </span>
+                                <Button
+                                    variant="ghost"
+                                    size="sm"
+                                    aria-label={`Remove ${daemon.command}`}
+                                    onClick={() =>
+                                        router.delete(
+                                            destroyDaemon({
+                                                site: site.id,
+                                                daemon: daemon.id,
+                                            }).url,
+                                            { preserveScroll: true },
+                                        )
+                                    }
+                                >
+                                    <Trash2 aria-hidden />
+                                </Button>
+                            </li>
+                        ))}
+                    </ul>
+                )}
+                <form
+                    onSubmit={add}
+                    className="grid gap-3 sm:grid-cols-[1fr_6rem_auto] sm:items-end"
+                >
+                    <SettingField
+                        label="Command"
+                        htmlFor="command"
+                        error={form.errors.command}
+                    >
+                        <Input
+                            id="command"
+                            value={form.data.command}
+                            onChange={(e) =>
+                                form.setData('command', e.target.value)
+                            }
+                            className="font-mono text-xs"
+                        />
+                    </SettingField>
+                    <SettingField
+                        label="Processes"
+                        htmlFor="processes"
+                        error={form.errors.processes}
+                    >
+                        <Input
+                            id="processes"
+                            type="number"
+                            min={1}
+                            max={20}
+                            value={form.data.processes}
+                            onChange={(e) =>
+                                form.setData(
+                                    'processes',
+                                    Number(e.target.value),
+                                )
+                            }
+                        />
+                    </SettingField>
+                    <Button
+                        type="submit"
+                        disabled={form.processing || form.data.command === ''}
+                    >
+                        <Plus aria-hidden />
+                        Add
+                    </Button>
+                </form>
+            </section>
+        </div>
+    );
+}
+
+/* Delete ------------------------------------------------------------------- */
+
+function ChangeDomain({ site }: Readonly<{ site: SiteDetail }>) {
+    const [open, setOpen] = useState(false);
+    const form = useForm({ domain: '' });
+    const title = site.is_test_domain ? 'Go live' : 'Change domain';
+
+    return (
+        <Dialog
+            open={open}
+            onOpenChange={(next) => {
+                setOpen(next);
+                form.reset();
+                form.clearErrors();
+            }}
+        >
+            <DialogTrigger asChild>
+                <Button
+                    size="sm"
+                    variant={site.is_test_domain ? 'default' : 'outline'}
+                >
+                    <Globe aria-hidden />
+                    {title}
+                </Button>
+            </DialogTrigger>
+            <DialogContent>
+                <form
+                    onSubmit={(e) => {
+                        e.preventDefault();
+                        form.put(changeDomain(site.id).url, {
+                            preserveScroll: true,
+                            onSuccess: () => setOpen(false),
+                        });
+                    }}
+                    className="space-y-4"
+                >
+                    <DialogHeader>
+                        <DialogTitle>{title}</DialogTitle>
+                        <DialogDescription>
+                            Move this site from{' '}
+                            <span className="font-mono">{site.domain}</span> to
+                            its real domain. Files, database and releases stay
+                            as they are
+                            {site.type === 'wordpress'
+                                ? ', and links inside WordPress are updated'
+                                : site.type === 'laravel'
+                                  ? ', and APP_URL is updated'
+                                  : ''}
+                            . The old domain stops working.
+                        </DialogDescription>
+                    </DialogHeader>
+                    <div className="grid gap-2">
+                        <Label htmlFor="new_domain">New domain</Label>
+                        <Input
+                            id="new_domain"
+                            value={form.data.domain}
+                            onChange={(e) =>
+                                form.setData(
+                                    'domain',
+                                    e.target.value.toLowerCase().trim(),
+                                )
+                            }
+                            placeholder="shop.example.com"
+                            className="font-mono"
+                            autoComplete="off"
+                            autoFocus
+                            required
+                        />
+                        <p className="text-sm text-muted-foreground">
+                            Point its DNS A record to {site.server_ip}. SSL is
+                            issued automatically once it does.
+                        </p>
+                        <InputError message={form.errors.domain} />
+                    </div>
+                    <DialogFooter>
+                        <DialogClose asChild>
+                            <Button type="button" variant="outline">
+                                Cancel
+                            </Button>
+                        </DialogClose>
+                        <Button
+                            type="submit"
+                            disabled={
+                                form.processing || form.data.domain === ''
+                            }
+                        >
+                            {form.processing && <Spinner />}
+                            {title}
+                        </Button>
+                    </DialogFooter>
+                </form>
+            </DialogContent>
+        </Dialog>
+    );
+}
+
+function DeleteSite({
+    site,
+    database,
+}: Readonly<{ site: SiteDetail; database: Props['database'] }>) {
+    const hasDatabase = database !== null;
+    const [open, setOpen] = useState(false);
+    const form = useForm({ confirm_domain: '', delete_database: false });
+
+    if (site.status === 'deleting' || site.status === 'creating') {
+        return null;
+    }
+
+    return (
+        <Dialog
+            open={open}
+            onOpenChange={(next) => {
+                setOpen(next);
+                form.reset();
+                form.clearErrors();
+            }}
+        >
+            <div className="mt-6 flex justify-end border-t pt-6">
+                <DialogTrigger asChild>
+                    <Button variant="ghost" className="text-destructive">
+                        <Trash2 aria-hidden />
+                        Delete site
+                    </Button>
+                </DialogTrigger>
+            </div>
+            <DialogContent>
+                <form
+                    onSubmit={(e) => {
+                        e.preventDefault();
+                        form.delete(destroy(site.id).url);
+                    }}
+                    className="space-y-4"
+                >
+                    <DialogHeader>
+                        <DialogTitle>Delete {site.domain}?</DialogTitle>
+                        <DialogDescription>
+                            Everything the panel set up for it is removed from{' '}
+                            {site.server?.name ?? 'the server'}. This cannot be
+                            undone.
+                        </DialogDescription>
+                    </DialogHeader>
+                    <ul className="list-disc space-y-1 pl-5 text-sm text-muted-foreground">
+                        <li>
+                            The whole folder{' '}
+                            <code className="font-mono text-xs break-all">
+                                /home/{site.system_user}
+                            </code>
+                            : the code, every release, uploads,{' '}
+                            <code className="font-mono text-xs">.env</code> and
+                            logs
+                        </li>
+                        <li>
+                            The Linux user{' '}
+                            <code className="font-mono text-xs">
+                                {site.system_user}
+                            </code>{' '}
+                            and anything it is running
+                        </li>
+                        <li>
+                            Its Nginx and{' '}
+                            {site.type === 'node' ? 'app service' : 'PHP'}{' '}
+                            configuration, Nginx logs, background processes,
+                            scheduler and SSL certificate
+                        </li>
+                    </ul>
+                    {hasDatabase && (
+                        <label className="flex items-start gap-3 text-sm">
+                            <Checkbox
+                                className="mt-0.5"
+                                checked={form.data.delete_database}
+                                onCheckedChange={(on) =>
+                                    form.setData('delete_database', on === true)
+                                }
+                            />
+                            <span>
+                                Also delete the database{' '}
+                                <code className="font-mono text-xs">
+                                    {database?.name}
+                                </code>{' '}
+                                and all its data. Left unticked, it stays on the
+                                server and on the Databases page.
+                            </span>
+                        </label>
+                    )}
+                    <div className="grid gap-2">
+                        <Label htmlFor="confirm_domain">
+                            Type{' '}
+                            <span className="font-mono">{site.domain}</span> to
+                            confirm
+                        </Label>
+                        <Input
+                            id="confirm_domain"
+                            value={form.data.confirm_domain}
+                            onChange={(e) =>
+                                form.setData('confirm_domain', e.target.value)
+                            }
+                            autoComplete="off"
+                        />
+                        <InputError message={form.errors.confirm_domain} />
+                    </div>
+                    <DialogFooter>
+                        <DialogClose asChild>
+                            <Button type="button" variant="outline">
+                                Cancel
+                            </Button>
+                        </DialogClose>
+                        <Button
+                            type="submit"
+                            variant="destructive"
+                            disabled={
+                                form.processing ||
+                                form.data.confirm_domain !== site.domain
+                            }
+                        >
+                            {form.processing && <Spinner />}
+                            Delete site
+                        </Button>
+                    </DialogFooter>
+                </form>
+            </DialogContent>
+        </Dialog>
+    );
+}
+
+/* Shared ------------------------------------------------------------------- */
+
+function Panel({
+    title,
+    children,
+}: Readonly<{ title: string; children: ReactNode }>) {
+    return (
+        <section className="rounded-xl border p-4">
+            <h2 className="mb-3 text-sm font-medium">{title}</h2>
+            {children}
+        </section>
+    );
+}
+
+function Row({
+    label,
+    children,
+}: Readonly<{ label: string; children: ReactNode }>) {
+    return (
+        <div className="grid grid-cols-[5.5rem_1fr] gap-3">
+            <dt className="text-muted-foreground">{label}</dt>
+            <dd className="min-w-0">{children}</dd>
+        </div>
+    );
+}
+
+function SettingField({
+    label,
+    htmlFor,
+    error,
+    hint,
+    children,
+}: Readonly<{
+    label: string;
+    htmlFor: string;
+    error?: string;
+    hint?: string;
+    children: ReactNode;
+}>) {
+    return (
+        <div className="grid content-start gap-2">
+            <Label htmlFor={htmlFor}>{label}</Label>
+            {children}
+            {hint && !error && (
+                <p className="text-sm text-muted-foreground">{hint}</p>
+            )}
+            <InputError message={error} />
+        </div>
+    );
+}

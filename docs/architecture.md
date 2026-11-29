@@ -1,6 +1,6 @@
 # Architecture
 
-**Status:** the task runner, SSH client, locks and security controls for login are built (phase 1). The rest is design.
+**Status: built.** Everything described here exists, including every table in the data model below.
 
 ## The parts
 
@@ -43,7 +43,7 @@ Every change on a managed server goes through the same path. This is the core of
 6. The exit code decides success or failure. The job then updates the server, site or database status.
 7. The page polls every two seconds while a task is running and stops when it finishes.
 
-Scripts are written to be **idempotent**: running one twice gives the same result as running it once. That makes **Retry** safe after a failure.
+Scripts are written to be **idempotent**: running one twice gives the same result as running it once. That makes **Retry** safe after a failure. A retried site setup or deploy does not start over: it continues from the step that failed (see [deployment.md](deployment.md#retrying)).
 
 **Locks.** Operations that change shared server state (packages, Nginx configuration, system users) take a per-server lock and run one at a time. Deploys take a per-site lock, so two sites can deploy at once but one site cannot run two deploys at once.
 

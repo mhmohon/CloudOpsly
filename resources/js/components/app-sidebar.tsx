@@ -1,5 +1,12 @@
 import { Link } from '@inertiajs/react';
-import { Activity, LayoutGrid } from 'lucide-react';
+import {
+    Activity,
+    Database,
+    Globe,
+    KeyRound,
+    LayoutGrid,
+    Server,
+} from 'lucide-react';
 import AppLogo from '@/components/app-logo';
 import { NavMain } from '@/components/nav-main';
 import { NavUser } from '@/components/nav-user';
@@ -13,6 +20,10 @@ import {
     SidebarMenuItem,
 } from '@/components/ui/sidebar';
 import { dashboard } from '@/routes';
+import { index as databases } from '@/routes/databases';
+import { index as servers } from '@/routes/servers';
+import { index as sites } from '@/routes/sites';
+import { edit as sshKeys } from '@/routes/ssh-keys';
 import { index as activity } from '@/routes/tasks';
 import type { NavItem } from '@/types';
 
@@ -21,6 +32,26 @@ const mainNavItems: NavItem[] = [
         title: 'Dashboard',
         href: dashboard(),
         icon: LayoutGrid,
+    },
+    {
+        title: 'Servers',
+        href: servers(),
+        icon: Server,
+    },
+    {
+        title: 'Sites',
+        href: sites(),
+        icon: Globe,
+    },
+    {
+        title: 'Databases',
+        href: databases(),
+        icon: Database,
+    },
+    {
+        title: 'SSH keys',
+        href: sshKeys(),
+        icon: KeyRound,
     },
     {
         title: 'Activity',

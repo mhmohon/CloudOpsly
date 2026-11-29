@@ -18,6 +18,13 @@ return Application::configure(basePath: dirname(__DIR__))
     ->withMiddleware(function (Middleware $middleware): void {
         $middleware->encryptCookies(except: ['appearance', 'sidebar_state']);
 
+        // A tunnel or reverse proxy on the same machine (cloudflared, Nginx) says the visitor
+        // used https. Trusted only from this machine, so nobody else can claim it.
+        $middleware->trustProxies(at: ['127.0.0.1', '::1']);
+
+        // GitHub signs its webhooks instead of sending a CSRF token.
+        $middleware->validateCsrfTokens(except: ['webhooks/*']);
+
         $middleware->web(append: [
             EnsureRegistrationIsOpen::class,
             HandleAppearance::class,

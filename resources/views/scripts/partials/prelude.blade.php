@@ -3,8 +3,23 @@
 set -euo pipefail
 export DEBIAN_FRONTEND=noninteractive
 export LC_ALL=C.UTF-8
+export TERM=dumb
 
 # Announce a step. The panel turns these into the task's checklist.
-step() { echo "::step:: $1"; }
+#
+# A retry continues from the step that failed. Until that step comes up, step
+# returns 1, so a script that supports this wraps each step's commands:
+#     if step "Installing Nginx"; then ... fi
+PANEL_RESUME_FROM={{ $resumeFrom ?? '' }}
+step() {
+    if [ -n "$PANEL_RESUME_FROM" ] && [ "$1" != "$PANEL_RESUME_FROM" ]; then
+        return 1
+    fi
+    PANEL_RESUME_FROM=""
+    echo "::step:: $1"
+}
+if [ -n "$PANEL_RESUME_FROM" ]; then
+    echo "Continuing from \"$PANEL_RESUME_FROM\". The steps before it finished in the last run."
+fi
 
 trap 'echo "::error:: command on line $LINENO exited with status $?"' ERR
