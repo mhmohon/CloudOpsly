@@ -40,6 +40,9 @@ class HandleInertiaRequests extends Middleware
             'name' => config('app.name'),
             'auth' => [
                 'user' => $request->user(),
+                // Owners and admins see the buttons for adding, removing and wiping servers,
+                // deleting sites and databases, and the panel's settings and team.
+                'isAdmin' => (bool) $request->user()?->isAdmin(),
             ],
             'canRegister' => fn () => $request->user() === null && EnsureRegistrationIsOpen::isOpen(),
             'sidebarOpen' => ! $request->hasCookie('sidebar_state') || $request->cookie('sidebar_state') === 'true',

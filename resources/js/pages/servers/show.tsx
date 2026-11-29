@@ -17,6 +17,7 @@ import { useEffect, useState } from 'react';
 import InputError from '@/components/input-error';
 import { ServerStatusBadge } from '@/components/server-status-badge';
 import { TaskProgress } from '@/components/task-progress';
+import { useIsAdmin } from '@/hooks/use-is-admin';
 import { ServerStorage } from '@/components/server-storage';
 import { TaskStatusBadge } from '@/components/task-status-badge';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
@@ -85,6 +86,7 @@ export default function ServerShow({
     databaseCount,
     recentTasks,
 }: Readonly<Props>) {
+    const isAdmin = useIsAdmin();
     const busy =
         server.status === 'provisioning' ||
         server.status === 'wiping' ||
@@ -140,7 +142,7 @@ export default function ServerShow({
                             )}
                         </p>
                     </div>
-                    <div className="flex gap-2">
+                    <div className="flex gap-2" hidden={!isAdmin}>
                         {server.status === 'active' && (
                             <RestartServer server={server} />
                         )}

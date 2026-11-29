@@ -12,6 +12,7 @@ import type { FormEvent } from 'react';
 import { useEffect, useState } from 'react';
 import Heading from '@/components/heading';
 import InputError from '@/components/input-error';
+import { useIsAdmin } from '@/hooks/use-is-admin';
 import { DatabaseStatusBadge } from '@/components/status-badges';
 import { Button } from '@/components/ui/button';
 import {
@@ -50,6 +51,7 @@ export default function DatabasesIndex({
     databases,
     servers,
 }: Readonly<{ databases: DatabaseItem[]; servers: ServerOption[] }>) {
+    const isAdmin = useIsAdmin();
     const busy = databases.some(
         (d) => d.status === 'creating' || d.status === 'deleting',
     );
@@ -192,11 +194,15 @@ export default function DatabasesIndex({
                                                     <Credentials
                                                         database={database}
                                                     />
-                                                    {database.site === null && (
-                                                        <DeleteDatabase
-                                                            database={database}
-                                                        />
-                                                    )}
+                                                    {isAdmin &&
+                                                        database.site ===
+                                                            null && (
+                                                            <DeleteDatabase
+                                                                database={
+                                                                    database
+                                                                }
+                                                            />
+                                                        )}
                                                 </div>
                                             )}
                                         </td>

@@ -3,6 +3,7 @@ export type User = {
     name: string;
     email: string;
     avatar?: string;
+    role: UserRole;
     email_verified_at: string | null;
     two_factor_enabled?: boolean;
     created_at: string;
@@ -10,8 +11,12 @@ export type User = {
     [key: string]: unknown;
 };
 
+export type UserRole = 'owner' | 'admin' | 'user';
+
 export type Auth = {
     user: User;
+    /** Owners and admins: they add, remove and wipe servers, and manage settings and the team. */
+    isAdmin: boolean;
 };
 
 export type Passkey = {

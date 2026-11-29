@@ -9,6 +9,7 @@ use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -49,6 +50,11 @@ class ProfileController extends Controller
     public function destroy(ProfileDeleteRequest $request): RedirectResponse
     {
         $user = $request->user();
+
+        // The panel needs its owner: they would otherwise leave it with nobody who can.
+        if ($user->isOwner()) {
+            throw ValidationException::withMessages(['password' => 'The owner cannot delete their account.']);
+        }
 
         Auth::logout();
 

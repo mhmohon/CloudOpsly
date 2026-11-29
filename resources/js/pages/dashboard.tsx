@@ -1,3 +1,4 @@
+import { useIsAdmin } from '@/hooks/use-is-admin';
 import { Head, Link } from '@inertiajs/react';
 import {
     ArrowRight,
@@ -80,7 +81,9 @@ export default function Dashboard({
             icon: Globe,
         },
     ];
-    const gettingStarted = steps.some((step) => !step.done);
+    const isAdmin = useIsAdmin();
+    // Setting the panel up is for owners and admins.
+    const gettingStarted = isAdmin && steps.some((step) => !step.done);
 
     return (
         <>

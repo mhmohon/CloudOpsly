@@ -1,6 +1,7 @@
 import { Head, Link } from '@inertiajs/react';
 import { Plus, Server as ServerIcon } from 'lucide-react';
 import Heading from '@/components/heading';
+import { useIsAdmin } from '@/hooks/use-is-admin';
 import { ServerStatusBadge } from '@/components/server-status-badge';
 import { Button } from '@/components/ui/button';
 import { create, index, show } from '@/routes/servers';
@@ -9,6 +10,7 @@ import type { ServerListItem } from '@/types';
 export default function ServersIndex({
     servers,
 }: Readonly<{ servers: ServerListItem[] }>) {
+    const isAdmin = useIsAdmin();
     return (
         <>
             <Head title="Servers" />
@@ -18,7 +20,7 @@ export default function ServersIndex({
                         title="Servers"
                         description="Ubuntu servers the panel manages over SSH."
                     />
-                    {servers.length > 0 && (
+                    {isAdmin && servers.length > 0 && (
                         <Button asChild>
                             <Link href={create()}>
                                 <Plus aria-hidden />
@@ -41,7 +43,7 @@ export default function ServersIndex({
                             and root password. The panel installs everything
                             sites need.
                         </p>
-                        <Button asChild className="mt-2">
+                        <Button asChild className="mt-2" hidden={!isAdmin}>
                             <Link href={create()}>
                                 <Plus aria-hidden />
                                 Connect your first server

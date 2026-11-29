@@ -2,6 +2,7 @@
 
 namespace App\Providers;
 
+use App\Models\User;
 use App\Ssh\PhpseclibConnector;
 use App\Ssh\SshConnector;
 use Carbon\CarbonImmutable;
@@ -9,6 +10,7 @@ use Illuminate\Foundation\DevCommands;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Vite;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Validation\Rules\Password;
@@ -30,6 +32,10 @@ class AppServiceProvider extends ServiceProvider
     {
         $this->configureDefaults();
         $this->configureTunnelAssets();
+
+        // Adding, removing, wiping and restarting servers, deleting sites and databases,
+        // and the panel's settings and team. Users with the "user" role do the rest.
+        Gate::define('admin', fn (User $user) => $user->isAdmin());
     }
 
     /**

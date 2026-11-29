@@ -10,6 +10,8 @@ import { show as github } from '@/routes/github';
 import { edit } from '@/routes/profile';
 import { edit as editSecurity } from '@/routes/security';
 import { edit as editSshKeys } from '@/routes/ssh-keys';
+import { index as team } from '@/routes/team';
+import { useIsAdmin } from '@/hooks/use-is-admin';
 import type { NavItem } from '@/types';
 
 const sidebarNavItems: NavItem[] = [
@@ -27,6 +29,12 @@ const sidebarNavItems: NavItem[] = [
         title: 'SSH keys',
         href: editSshKeys(),
         icon: null,
+        adminOnly: true,
+    },
+    {
+        title: 'Team',
+        href: team(),
+        icon: null,
     },
     {
         title: 'Appearance',
@@ -37,17 +45,19 @@ const sidebarNavItems: NavItem[] = [
         title: 'GitHub',
         href: github(),
         icon: null,
+        adminOnly: true,
     },
 ];
 
 export default function SettingsLayout({ children }: PropsWithChildren) {
     const { isCurrentOrParentUrl } = useCurrentUrl();
+    const isAdmin = useIsAdmin();
 
     return (
         <div className="px-4 py-6">
             <Heading
                 title="Settings"
-                description="Your account, and how the panel connects to GitHub"
+                description="Your account, your team, and how the panel connects to GitHub"
             />
 
             <div className="flex flex-col lg:flex-row lg:space-x-12">
@@ -56,24 +66,28 @@ export default function SettingsLayout({ children }: PropsWithChildren) {
                         className="flex flex-col space-y-1 space-x-0"
                         aria-label="Settings"
                     >
-                        {sidebarNavItems.map((item, index) => (
-                            <Button
-                                key={`${toUrl(item.href)}-${index}`}
-                                size="sm"
-                                variant="ghost"
-                                asChild
-                                className={cn('w-full justify-start', {
-                                    'bg-muted': isCurrentOrParentUrl(item.href),
-                                })}
-                            >
-                                <Link href={item.href}>
-                                    {item.icon && (
-                                        <item.icon className="h-4 w-4" />
-                                    )}
-                                    {item.title}
-                                </Link>
-                            </Button>
-                        ))}
+                        {sidebarNavItems
+                            .filter((item) => isAdmin || !item.adminOnly)
+                            .map((item, index) => (
+                                <Button
+                                    key={`${toUrl(item.href)}-${index}`}
+                                    size="sm"
+                                    variant="ghost"
+                                    asChild
+                                    className={cn('w-full justify-start', {
+                                        'bg-muted': isCurrentOrParentUrl(
+                                            item.href,
+                                        ),
+                                    })}
+                                >
+                                    <Link href={item.href}>
+                                        {item.icon && (
+                                            <item.icon className="h-4 w-4" />
+                                        )}
+                                        {item.title}
+                                    </Link>
+                                </Button>
+                            ))}
                     </nav>
                 </aside>
 

@@ -25,6 +25,7 @@ It is modelled on xCloud, limited to what we use ourselves. It is not a product 
 | [deployment.md](deployment.md)                 | **Built.** Creating sites, the deploy pipeline, rollback, the four site types  |
 | [github-integration.md](github-integration.md) | **Built.** The GitHub App, repository access, push webhooks                    |
 | [databases.md](databases.md)                   | **Built.** MySQL, PostgreSQL and Redis management                              |
+| [team.md](team.md)                             | **Built.** Roles, inviting people, seeding users                               |
 | [local-testing.md](local-testing.md)           | Running the panel on a Mac and testing against a local Ubuntu machine          |
 | [roadmap.md](roadmap.md)                       | Build order, complexity of each phase, what is left out                        |
 
