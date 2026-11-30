@@ -6,6 +6,7 @@ use App\Enums\DeploymentStatus;
 use App\Enums\SiteType;
 use App\Models\Database;
 use App\Models\Deployment;
+use App\Models\RedisUser;
 use App\Models\Site;
 use App\Models\SshKey;
 use App\Models\Task;
@@ -77,6 +78,7 @@ final class SiteScripts
             ...self::base($site),
             ...($deployment !== null ? self::release($site, $deployment, $token, $database, firstDeploy: true) : []),
             'database' => $database !== null ? self::database($database) : null,
+            ...self::redisValues($site, self::setupRedis($site)),
             'issueSsl' => $issueSsl,
             'wordpress' => $wordpress,
             // The site user gets the keys from Settings, so people can log in as it.
@@ -120,6 +122,7 @@ final class SiteScripts
         return hash('sha256', (string) json_encode([
             self::base($site),
             $database !== null ? self::database($database) : null,
+            ($redis = self::setupRedis($site)) !== null ? self::redis($redis) : null,
         ]));
     }
 
@@ -228,6 +231,7 @@ final class SiteScripts
             'certName' => Script::raw($site->domain),
             'logNames' => array_map(Script::raw(...), self::pastDomains($site)),
             'database' => $database !== null ? self::database($database) : null,
+            'redis' => $site->redisUser !== null ? self::redis($site->redisUser) : null,
         ]);
     }
 
@@ -264,6 +268,100 @@ final class SiteScripts
             'username' => $database->username,
             'password' => $database->password,
         ];
+    }
+
+    /**
+     * @return array{username: string, password: string, prefix: string, database: int, cacheDatabase: int}
+     */
+    public static function redis(RedisUser $redis): array
+    {
+        return [
+            'username' => $redis->username,
+            'password' => $redis->password,
+            'prefix' => $redis->prefix,
+            'database' => $redis->database,
+            'cacheDatabase' => $redis->cache_database,
+        ];
+    }
+
+    /**
+     * Everything a Redis script needs: the user, the settings for the site, and the site itself.
+     *
+     * @return array<string, mixed>
+     */
+    public static function redisValues(Site $site, ?RedisUser $redis): array
+    {
+        return [
+            'redis' => $redis !== null ? self::redis($redis) : null,
+            'redisEnv' => $redis !== null ? self::redisEnvironment($site, $redis) : [],
+            'redisWordPress' => $redis !== null ? self::redisWordPress($redis) : [],
+            'redisDatabases' => Script::raw((string) RedisUser::DATABASES),
+        ];
+    }
+
+    /**
+     * What goes into the site's .env. A Laravel site also moves its cache, queue and
+     * sessions to Redis; Horizon's keys get the same prefix, or the user could not reach them.
+     * REDIS_URL is left out for Laravel, where it would put the cache in the queue's database.
+     *
+     * @return array<string, string>
+     */
+    public static function redisEnvironment(Site $site, RedisUser $redis): array
+    {
+        if (! $site->type->hasEnvironment()) {
+            return [];
+        }
+
+        $connection = [
+            'REDIS_HOST' => '127.0.0.1',
+            'REDIS_PORT' => (string) RedisUser::PORT,
+            'REDIS_USERNAME' => $redis->username,
+            'REDIS_PASSWORD' => $redis->password,
+            'REDIS_DB' => (string) $redis->database,
+        ];
+
+        if ($site->type !== SiteType::Laravel) {
+            return [
+                ...$connection,
+                'REDIS_PREFIX' => $redis->prefix,
+                'REDIS_URL' => sprintf('redis://%s:%s@127.0.0.1:%d/%d', $redis->username, $redis->password, RedisUser::PORT, $redis->database),
+            ];
+        }
+
+        return [
+            ...$connection,
+            'REDIS_CACHE_DB' => (string) $redis->cache_database,
+            'REDIS_PREFIX' => $redis->prefix,
+            'HORIZON_PREFIX' => $redis->prefix.'horizon:',
+            'CACHE_STORE' => 'redis',
+            'QUEUE_CONNECTION' => 'redis',
+            'SESSION_DRIVER' => 'redis',
+        ];
+    }
+
+    /**
+     * The wp-config.php constants the Redis Object Cache plugin reads. A username and
+     * password are given to it as a PHP array.
+     *
+     * @return array<string, array{value: string, raw: bool}>
+     */
+    public static function redisWordPress(RedisUser $redis): array
+    {
+        return [
+            'WP_REDIS_HOST' => ['value' => '127.0.0.1', 'raw' => false],
+            'WP_REDIS_PORT' => ['value' => (string) RedisUser::PORT, 'raw' => true],
+            'WP_REDIS_DATABASE' => ['value' => (string) $redis->database, 'raw' => true],
+            'WP_REDIS_PREFIX' => ['value' => $redis->prefix, 'raw' => false],
+            'WP_REDIS_PASSWORD' => ['value' => "['{$redis->username}', '{$redis->password}']", 'raw' => true],
+        ];
+    }
+
+    /** The Redis user a site's setup creates, unless it is on its way out. */
+    private static function setupRedis(Site $site): ?RedisUser
+    {
+        $redis = $site->redisUser;
+
+        return $redis !== null && $redis->status !== RedisUser::STATUS_REMOVING ? $redis : null;
     }
 
     /**
@@ -329,11 +427,15 @@ final class SiteScripts
             return null;
         }
 
+        $redis = self::setupRedis($site);
+        $redisEnv = $redis !== null ? self::redisEnvironment($site, $redis) : [];
+
         if ($site->type !== SiteType::Laravel) {
-            return [];
+            return $redisEnv;
         }
 
         $values = [
+            ...$redisEnv,
             'APP_ENV' => 'production',
             'APP_DEBUG' => 'false',
             'APP_URL' => $site->url(),

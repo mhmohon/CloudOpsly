@@ -141,6 +141,12 @@ class Server extends Model
         return $this->hasMany(Database::class);
     }
 
+    /** @return HasMany<RedisUser, $this> */
+    public function redisUsers(): HasMany
+    {
+        return $this->hasMany(RedisUser::class);
+    }
+
     /**
      * @return list<string> PHP versions installed during provisioning, oldest first
      */

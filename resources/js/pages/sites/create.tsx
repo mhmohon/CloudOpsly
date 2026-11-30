@@ -36,6 +36,7 @@ type ServerOption = {
     ip_address: string;
     php: string[];
     node: boolean;
+    redis: boolean;
     databases: string[];
 };
 
@@ -107,6 +108,8 @@ export default function SitesCreate({
         deploy_script:
             types.find((t) => t.value === 'laravel')?.deploy_script ?? '',
         database: '',
+        // Null follows the type: on for Laravel, off for the rest.
+        redis: null as boolean | null,
         auto_deploy: true,
         spa_fallback: false,
         wordpress_target: null as string | null,
@@ -114,6 +117,8 @@ export default function SitesCreate({
     });
     const { data, setData, errors, processing } = form;
     const server = servers.find((s) => s.id === data.server_id);
+    const redisOffered = server?.redis === true && data.type !== 'static';
+    const useRedis = redisOffered && (data.redis ?? data.type === 'laravel');
 
     async function choose(repository: string, installationId: number | null) {
         setInspecting(repository);
@@ -219,6 +224,7 @@ export default function SitesCreate({
                 current.type === 'wordpress'
                     ? 'mysql'
                     : current.database || null,
+            redis: useRedis,
         }));
         form.post(store().url, { preserveScroll: true });
     }
@@ -730,6 +736,31 @@ export default function SitesCreate({
                                 </Field>
                             )}
                         </div>
+
+                        {redisOffered && (
+                            <label className="flex items-start gap-3 text-sm">
+                                <Checkbox
+                                    checked={useRedis}
+                                    onCheckedChange={(on) =>
+                                        setData('redis', on === true)
+                                    }
+                                    className="mt-0.5"
+                                />
+                                <span>
+                                    <span className="font-medium">
+                                        Use Redis
+                                    </span>
+                                    <span className="block text-muted-foreground">
+                                        {data.type === 'laravel'
+                                            ? 'Its own Redis user and databases. Cache, queues and sessions use Redis.'
+                                            : data.type === 'wordpress'
+                                              ? 'Its own Redis user, written into wp-config.php for an object cache plugin.'
+                                              : 'Its own Redis user, with the connection settings in .env.'}
+                                    </span>
+                                    <InputError message={errors.redis} />
+                                </span>
+                            </label>
+                        )}
 
                         {source === 'github' &&
                             data.installation_id !== null && (
