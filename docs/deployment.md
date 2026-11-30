@@ -276,7 +276,7 @@ The site's folder keeps its first name (the `directory` column), so releases, sy
 
 Setup writes `.panel-site` in the site's folder: this panel's id (`panel_id` setting, made once), the site's id, and the panel's address. Every site script (deploys, environment, domain, delete and the rest) stops before changing anything when the marker names another panel or another site, and says which panel set it up. Two panels managing the same server would otherwise share the site user, folder and database user, and each setup would give the database user a new password the other's `.env` does not have. Sites made before the marker are claimed by their next deploy.
 
-On the first deploy the database settings (`DB_HOST` to `DB_PASSWORD`) are written into the site's `.env` even when one exists, since setup has just set the database user's password. Later deploys leave the `.env` alone.
+On the first deploy the database settings (`DB_HOST` to `DB_PASSWORD`) and, for a site with Redis, the Redis settings (`REDIS_USERNAME`, `REDIS_PASSWORD`, `CACHE_STORE`, …) are written into the site's `.env` even when one exists, such as one copied from the app's `.env.example`, since setup has just set those users' passwords. Later deploys leave the `.env` alone.
 
 ## Deleting a site
 
