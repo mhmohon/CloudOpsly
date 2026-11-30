@@ -9,6 +9,7 @@ use App\Models\Daemon;
 use App\Models\Deployment;
 use App\Models\Site;
 use App\Sites\Deployer;
+use App\Sites\Dns;
 use App\Sites\SiteCreator;
 use App\Sites\SiteManager;
 use App\Sites\SiteNaming;
@@ -62,6 +63,25 @@ class SiteActionController extends Controller
         $manager->issueSsl($site, $request->user());
 
         return back();
+    }
+
+    /**
+     * What a domain's DNS records say, checked before the site moves to it.
+     */
+    public function dnsCheck(Request $request, Site $site, Dns $dns): JsonResponse
+    {
+        $domain = strtolower(trim((string) $request->query('domain')));
+
+        if (preg_match(SiteNaming::DOMAIN_PATTERN, $domain) !== 1) {
+            return response()->json(['message' => 'Enter a lower-case domain such as shop.example.com, without http://.'], 422);
+        }
+
+        return response()->json([
+            'domain' => $domain,
+            'server_ip' => $site->server->ip_address,
+            'taken' => $domain !== $site->domain && SiteNaming::domainTaken($domain, except: $site),
+            ...$dns->inspect($domain, $site->server->ip_address),
+        ]);
     }
 
     public function changeDomain(Request $request, Site $site, SiteManager $manager): RedirectResponse
