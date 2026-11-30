@@ -81,14 +81,14 @@ Deploys run one at a time. It can also be started by hand from the **Actions** t
 
 Setup, once, under the GitHub repository's **Settings → Environments → production** (or **Secrets and variables → Actions**):
 
-| Secret            | Value                                                                       |
-| ----------------- | --------------------------------------------------------------------------- |
-| `SSH_HOST`        | The host's address                                                          |
-| `SSH_USER`        | The account that owns the panel's folder                                    |
-| `SSH_PORT`        | Optional, defaults to 22                                                    |
+| Secret            | Value                                                                                                                                 |
+| ----------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| `SSH_HOST`        | The host's address                                                                                                                    |
+| `SSH_USER`        | The account that owns the panel's folder                                                                                              |
+| `SSH_PORT`        | Optional, defaults to 22                                                                                                              |
 | `SSH_PRIVATE_KEY` | A private key made for this (`ssh-keygen -t ed25519 -N "" -f deploy_key`), its `.pub` added to the account's `~/.ssh/authorized_keys` |
-| `SSH_KNOWN_HOSTS` | The output of `ssh-keyscan -p <port> <host>`                                |
-| `DEPLOY_PATH`     | Absolute path of the panel's Git checkout on the host                       |
+| `SSH_KNOWN_HOSTS` | The output of `ssh-keyscan -p <port> <host>`                                                                                          |
+| `DEPLOY_PATH`     | Absolute path of the panel's Git checkout on the host                                                                                 |
 
 If `php` or `composer` on the host are not on the SSH session's `PATH` (common on shared hosting), set the **variables** `PHP_BIN` and `COMPOSER_BIN` to their full paths, for example `/opt/cpanel/ea-php84/root/usr/bin/php`.
 
