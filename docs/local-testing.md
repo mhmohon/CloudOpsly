@@ -4,15 +4,24 @@
 
 ## Running the panel on a Mac
 
-The starter project already has one command that starts everything the panel needs:
+The queue runs on Redis, so the panel needs a Redis of its own. Not the default port: OrbStack forwards the test machines' ports to the Mac, so `127.0.0.1:6379` is the test machine's Redis, which requires a site login once a site there has Redis. Run the panel's on 6380 (once per machine):
+
+```
+brew install redis
+redis-server --port 6380 --daemonize yes
+```
+
+and set `REDIS_PORT=6380` in the panel's `.env`.
+
+Then one command starts everything the panel needs:
 
 ```
 composer run dev
 ```
 
-It runs the web server, the queue worker and the frontend build together. The panel is then at `http://localhost:8000`.
+It runs the web server, the queue worker (Horizon, in `horizon:listen` mode so it restarts when code changes) and the frontend build together. The panel is then at `http://localhost:8000`, and the queue dashboard at `http://localhost:8000/horizon` for admins.
 
-The queue worker matters: without it, clicking **Connect server** or **Deploy** records the request but nothing runs.
+The queue worker matters: without it, clicking **Connect server** or **Deploy** records the request but nothing runs. When Redis is not running, those clicks fail with a connection error instead.
 
 ## What can be tested locally
 

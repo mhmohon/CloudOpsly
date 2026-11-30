@@ -54,6 +54,10 @@ class AppServiceProvider extends ServiceProvider
         if ($this->app->runningInConsole()) {
             DevCommands::nodeExec('vp build --watch', 'build');
 
+            // Horizon replaces queue:listen. Its listen mode restarts the workers when code
+            // changes, so edits take effect without restarting `composer run dev`.
+            DevCommands::artisan('horizon:listen', 'horizon');
+
             return;
         }
 
