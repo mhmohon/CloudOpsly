@@ -7,6 +7,7 @@ import { useCurrentUrl } from '@/hooks/use-current-url';
 import { cn, toUrl } from '@/lib/utils';
 import { edit as editAppearance } from '@/routes/appearance';
 import { show as github } from '@/routes/github';
+import { edit as editNotifications } from '@/routes/notifications';
 import { edit } from '@/routes/profile';
 import { edit as editSecurity } from '@/routes/security';
 import { edit as editSshKeys } from '@/routes/ssh-keys';
@@ -44,6 +45,12 @@ const sidebarNavItems: NavItem[] = [
     {
         title: 'GitHub',
         href: github(),
+        icon: null,
+        adminOnly: true,
+    },
+    {
+        title: 'Notifications',
+        href: editNotifications(),
         icon: null,
         adminOnly: true,
     },

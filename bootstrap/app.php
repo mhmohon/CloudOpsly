@@ -22,8 +22,8 @@ return Application::configure(basePath: dirname(__DIR__))
         // used https. Trusted only from this machine, so nobody else can claim it.
         $middleware->trustProxies(at: ['127.0.0.1', '::1']);
 
-        // GitHub signs its webhooks instead of sending a CSRF token.
-        $middleware->validateCsrfTokens(except: ['webhooks/*']);
+        // GitHub signs its webhooks, and deploy hooks carry a secret token, instead of a CSRF token.
+        $middleware->validateCsrfTokens(except: ['webhooks/*', 'hooks/*']);
 
         $middleware->web(append: [
             EnsureRegistrationIsOpen::class,

@@ -4,6 +4,9 @@ use Illuminate\Support\Facades\Schedule;
 
 Schedule::command('panel:reap-tasks')->everyFiveMinutes()->withoutOverlapping();
 
+// Pushes to sites that wait for CI are deployed once their GitHub checks pass.
+Schedule::command('panel:release-checked-deploys')->everyMinute()->withoutOverlapping();
+
 if (config('queue.default') === 'redis') {
     // Feeds the Metrics tab of the Horizon dashboard.
     Schedule::command('horizon:snapshot')->everyFiveMinutes();

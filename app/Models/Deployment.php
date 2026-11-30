@@ -26,6 +26,9 @@ class Deployment extends Model
 
     public const TRIGGER_ROLLBACK = 'rollback';
 
+    /** Started through the site's deploy hook URL, usually by a CI job. */
+    public const TRIGGER_HOOK = 'hook';
+
     protected $fillable = [
         'site_id',
         'task_id',
@@ -37,11 +40,13 @@ class Deployment extends Model
         'commit_sha',
         'commit_message',
         'commit_author',
+        'note',
+        'github_deployment_id',
     ];
 
     protected function casts(): array
     {
-        return ['status' => DeploymentStatus::class];
+        return ['status' => DeploymentStatus::class, 'github_deployment_id' => 'integer'];
     }
 
     /** @return BelongsTo<Site, $this> */

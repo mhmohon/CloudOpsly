@@ -2,9 +2,11 @@
 
 namespace App\Http\Controllers;
 
+use App\Enums\DeploymentStatus;
 use App\Enums\SiteStatus;
 use App\GitHub\AppSetup;
 use App\GitHub\GitHubException;
+use App\Jobs\EvaluateChecks;
 use App\Models\Deployment;
 use App\Models\GithubApp;
 use App\Models\Site;
@@ -14,7 +16,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
 
 /**
- * Receives GitHub's push and installation events. Nothing is trusted before the
+ * Receives GitHub's push, CI and installation events. Nothing is trusted before the
  * signature matches the App's webhook secret.
  */
 class GitHubWebhookController extends Controller
@@ -35,6 +37,7 @@ class GitHubWebhookController extends Controller
             'ping' => response()->json(['message' => 'pong']),
             'push' => $this->push($payload, $deployer),
             'installation', 'installation_repositories' => $this->installation($app, $setup),
+            'check_suite', 'status' => $this->checks($event, $payload),
             default => response()->json(['message' => "Ignored {$event}."]),
         };
     }
@@ -89,10 +92,35 @@ class GitHubWebhookController extends Controller
         ];
 
         foreach ($sites as $site) {
-            $deployer->deploy($site, Deployment::TRIGGER_PUSH, null, $commit);
+            $deployer->push($site, $commit);
         }
 
         return response()->json(['message' => "Deploying {$sites->count()} site(s).", 'deployments' => $sites->count()], 202);
+    }
+
+    /**
+     * CI finished something on a commit: look again at any deploy waiting for that commit's checks.
+     *
+     * @param  array<string, mixed>  $payload
+     */
+    private function checks(string $event, array $payload): JsonResponse
+    {
+        if ($event === 'check_suite' && data_get($payload, 'action') !== 'completed') {
+            return response()->json(['message' => 'Ignored an unfinished check suite.']);
+        }
+
+        $sha = (string) ($event === 'status' ? data_get($payload, 'sha') : data_get($payload, 'check_suite.head_sha'));
+        $repository = strtolower((string) data_get($payload, 'repository.full_name'));
+
+        $waiting = Deployment::query()
+            ->where('status', DeploymentStatus::Waiting)
+            ->where('commit_sha', $sha)
+            ->whereHas('site', fn ($query) => $query->whereRaw('lower(repository) = ?', [$repository]))
+            ->pluck('id');
+
+        $waiting->each(fn (int $id) => EvaluateChecks::dispatch($id));
+
+        return response()->json(['message' => "Checking {$waiting->count()} waiting deploy(s)."]);
     }
 
     private function installation(GithubApp $app, AppSetup $setup): JsonResponse

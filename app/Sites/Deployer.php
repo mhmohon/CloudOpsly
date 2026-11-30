@@ -4,6 +4,7 @@ namespace App\Sites;
 
 use App\Enums\DeploymentStatus;
 use App\Enums\SiteStatus;
+use App\Jobs\ReportDeployment;
 use App\Models\Deployment;
 use App\Models\Site;
 use App\Models\Task;
@@ -34,6 +35,9 @@ class Deployer
             throw new InvalidArgumentException('This site is not connected to a repository.');
         }
 
+        // This deploys the branch as it is now, which includes any push still waiting for its checks.
+        $this->skipWaiting($site, 'A later deploy replaced it.');
+
         $waiting = $site->deployments()
             ->where('status', DeploymentStatus::Queued)
             ->whereHas('task', fn ($query) => $query->where('status', 'pending'))
@@ -62,10 +66,71 @@ class Deployer
             ? $this->creator->continueDeployment($failed, $trigger, $user)
             : $this->creator->newDeployment($site, $trigger, $user, $commit);
 
+        return $this->queueTask($site, $deployment, $user, $resumeFrom);
+    }
+
+    /**
+     * A push to the site's branch. When the site waits for CI, the commit waits for its
+     * GitHub checks (see ChecksGate); otherwise it deploys straight away.
+     *
+     * @param  array{sha?: string, message?: string, author?: string}  $commit
+     */
+    public function push(Site $site, array $commit): Deployment
+    {
+        if (! $site->wait_for_checks || preg_match('/^[0-9a-f]{40}$/', $commit['sha'] ?? '') !== 1) {
+            return $this->deploy($site, Deployment::TRIGGER_PUSH, null, $commit);
+        }
+
+        // Only the newest push is deployed, as with pushes that arrive while a deploy is queued.
+        $this->skipWaiting($site, 'A newer push replaced it.');
+
+        $deployment = $this->creator->newDeployment($site, Deployment::TRIGGER_PUSH, null, $commit);
+        $deployment->update(['status' => DeploymentStatus::Waiting]);
+        ReportDeployment::dispatch($deployment->id, notify: false);
+
+        return $deployment;
+    }
+
+    /**
+     * Deploy a commit whose checks passed. The release is built from that exact commit,
+     * even when the branch has moved on since.
+     */
+    public function release(Deployment $waiting): Deployment
+    {
+        if ($waiting->status !== DeploymentStatus::Waiting) {
+            return $waiting;
+        }
+
+        $site = $waiting->site;
+        $site->loadMissing('server', 'installation', 'daemons');
+        $waiting->update(['status' => DeploymentStatus::Queued, 'note' => 'The checks passed.']);
+
+        return $this->queueTask($site, $waiting, null, null, pinCommit: true);
+    }
+
+    /**
+     * Give up on a deployment before it starts.
+     */
+    public function skip(Deployment $deployment, string $reason, bool $notify = true): void
+    {
+        $deployment->update(['status' => DeploymentStatus::Skipped, 'note' => $reason]);
+        ReportDeployment::dispatch($deployment->id, $notify);
+    }
+
+    private function skipWaiting(Site $site, string $reason): void
+    {
+        $site->deployments()
+            ->where('status', DeploymentStatus::Waiting)
+            ->get()
+            ->each(fn (Deployment $deployment) => $this->skip($deployment, $reason, notify: false));
+    }
+
+    private function queueTask(Site $site, Deployment $deployment, ?User $user, ?string $resumeFrom, bool $pinCommit = false): Deployment
+    {
         $task = Task::queue(
             server: $site->server,
             name: 'Deploy '.$site->domain,
-            script: SiteScripts::deploy($site, $deployment, $this->creator->token($site), $resumeFrom),
+            script: SiteScripts::deploy($site, $deployment, $this->creator->token($site), $resumeFrom, $pinCommit ? $deployment->commit_sha : null),
             lockKey: $site->lockKey(),
             onFinish: DeploymentFinished::class,
             meta: ['kind' => 'deploy', 'site_id' => $site->id, 'deployment_id' => $deployment->id],
@@ -75,6 +140,7 @@ class Deployer
         );
 
         $deployment->update(['task_id' => $task->id]);
+        ReportDeployment::dispatch($deployment->id, notify: false);
 
         return $deployment;
     }
@@ -116,6 +182,7 @@ class Deployer
         );
 
         $deployment->update(['task_id' => $task->id]);
+        ReportDeployment::dispatch($deployment->id, notify: false);
 
         return $deployment;
     }

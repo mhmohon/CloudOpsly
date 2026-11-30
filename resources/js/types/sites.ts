@@ -2,7 +2,13 @@ export type SiteStatus = 'creating' | 'active' | 'failed' | 'deleting';
 
 export type SiteTypeValue = 'laravel' | 'php' | 'static' | 'node' | 'wordpress';
 
-export type DeploymentStatus = 'queued' | 'running' | 'succeeded' | 'failed';
+export type DeploymentStatus =
+    | 'waiting'
+    | 'queued'
+    | 'running'
+    | 'succeeded'
+    | 'failed'
+    | 'skipped';
 
 export type SiteSummary = {
     id: number;
@@ -20,12 +26,13 @@ export type SiteSummary = {
 
 export type DeploymentItem = {
     id: number;
-    trigger: 'create' | 'manual' | 'push' | 'rollback';
+    trigger: 'create' | 'manual' | 'push' | 'rollback' | 'hook';
     status: DeploymentStatus;
     release: string;
     commit_sha: string | null;
     commit_message: string | null;
     commit_author: string | null;
+    note: string | null;
     task_id: number | null;
     user: string | null;
     created_at: string | null;
@@ -43,6 +50,8 @@ export type SiteDetail = SiteSummary & {
     web_directory: string;
     deploy_script: string | null;
     auto_deploy: boolean;
+    wait_for_checks: boolean;
+    deploy_hook_url: string | null;
     via_github_app: boolean;
     spa_fallback: boolean;
     scheduler: boolean;

@@ -16,6 +16,7 @@ use App\Ssh\SshException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 use InvalidArgumentException;
@@ -98,6 +99,7 @@ class SiteActionController extends Controller
         $input = $request->validate([
             'branch' => [Rule::requiredIf($site->repository !== null), 'nullable', 'string', 'regex:'.StoreSiteRequest::BRANCH_PATTERN],
             'auto_deploy' => ['boolean'],
+            'wait_for_checks' => ['boolean'],
             'deploy_script' => ['nullable', 'string', 'max:10000'],
             'aliases' => ['array', 'max:10'],
             'aliases.*' => ['string', 'distinct', 'regex:'.SiteNaming::DOMAIN_PATTERN, Rule::notIn([$site->domain]), Rule::unique('sites', 'domain')],
@@ -109,6 +111,7 @@ class SiteActionController extends Controller
         $site->fill([
             'branch' => $input['branch'] ?? $site->branch,
             'auto_deploy' => $request->boolean('auto_deploy') && $site->repository !== null && $site->github_installation_id !== null,
+            'wait_for_checks' => $request->boolean('wait_for_checks') && $site->repository !== null && $site->github_installation_id !== null,
             'deploy_script' => $input['deploy_script'] ?? '',
             'aliases' => $input['aliases'] ?? [],
             'web_directory' => trim($input['web_directory'] ?? '', '/'),
@@ -228,6 +231,32 @@ class SiteActionController extends Controller
 
         $daemon->delete();
         $manager->syncDaemons($site->fresh(), $request->user());
+
+        return back();
+    }
+
+    /**
+     * Turn on the deploy hook, or replace its URL so the old one stops working.
+     */
+    public function createDeployHook(Site $site): RedirectResponse
+    {
+        abort_if($site->repository === null, 409, 'This site has no repository to deploy.');
+
+        $replacing = $site->deploy_hook_token !== null;
+        $site->update(['deploy_hook_token' => Str::random(48)]);
+
+        Inertia::flash('toast', ['type' => 'success', 'message' => $replacing
+            ? 'New deploy hook URL made. The old one no longer works.'
+            : 'Deploy hook URL made.']);
+
+        return back();
+    }
+
+    public function removeDeployHook(Site $site): RedirectResponse
+    {
+        $site->update(['deploy_hook_token' => null]);
+
+        Inertia::flash('toast', ['type' => 'success', 'message' => 'Deploy hook turned off.']);
 
         return back();
     }

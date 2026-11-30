@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\DatabaseController;
+use App\Http\Controllers\DeployHookController;
 use App\Http\Controllers\GitHubController;
 use App\Http\Controllers\GitHubWebhookController;
 use App\Http\Controllers\InvitationController;
@@ -23,6 +24,11 @@ Route::post('invitations/{token}', [InvitationController::class, 'accept'])
 Route::post('webhooks/github', GitHubWebhookController::class)
     ->middleware('throttle:120,1')
     ->name('webhooks.github');
+
+Route::post('hooks/deploy/{site}/{token}', DeployHookController::class)
+    ->whereNumber('site')
+    ->middleware('throttle:30,1')
+    ->name('hooks.deploy');
 
 Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('dashboard', DashboardController::class)->name('dashboard');
@@ -64,6 +70,8 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::post('daemons', 'storeDaemon')->name('daemons.store');
         Route::delete('daemons/{daemon}', 'destroyDaemon')->name('daemons.destroy');
         Route::get('wordpress-password', 'wordpressPassword')->name('wordpress.password');
+        Route::post('deploy-hook', 'createDeployHook')->name('deploy-hook.store');
+        Route::delete('deploy-hook', 'removeDeployHook')->name('deploy-hook.destroy');
     });
 
     // Adding Redis and changing its password are for everyone, like databases; removing it is for admins.

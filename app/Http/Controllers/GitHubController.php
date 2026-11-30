@@ -36,6 +36,10 @@ class GitHubController extends Controller
             // Whether GitHub can reach the panel, and whether the app was given a webhook.
             'reachable' => AppSetup::reachable(Setting::publicUrl() ?? (string) config('app.url')),
             'hasWebhook' => $app !== null && $app->webhook_secret !== '',
+            // Apps made before deploy results and CI checks were added lack their permissions.
+            'missingPermissions' => array_values(array_unique(GithubInstallation::query()->get()
+                ->flatMap(fn (GithubInstallation $i) => AppSetup::missingPermissions($i))->all())),
+            'permissionsUrl' => $app !== null ? AppSetup::permissionsUrl($app) : null,
         ]);
     }
 

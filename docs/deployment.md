@@ -59,13 +59,59 @@ One click starts these steps. Each appears on the site page as it runs.
 
 ## Deploying again
 
-Three triggers run the same pipeline:
+Four triggers run the same pipeline:
 
-| Trigger                                      | Clicks |
-| -------------------------------------------- | ------ |
-| **Deploy** button on the site page           | One    |
-| Push to the site's branch on GitHub          | None   |
-| **Rollback** button on an earlier deployment | One    |
+| Trigger                                                 | Clicks |
+| ------------------------------------------------------- | ------ |
+| **Deploy** button on the site page                      | One    |
+| Push to the site's branch on GitHub                     | None   |
+| A CI job calling the site's [deploy hook](#deploy-hook) | None   |
+| **Rollback** button on an earlier deployment            | One    |
+
+### Waiting for CI
+
+**Settings → Wait for GitHub checks to pass before deploying a push** holds each push back until its checks have finished. It is for sites on the GitHub App, with deploy on push turned on.
+
+- The deployment shows as **Waiting for checks**. Every minute the scheduler reads the commit's check runs (GitHub Actions and most CI apps) and commit statuses (older CI services). A finished check suite or status sent by GitHub makes it look straight away.
+- **All passed** (success, neutral or skipped): the deploy starts and builds **that commit**, even if the branch has moved on since.
+- **Any failed** (failure, cancelled, timed out, action required): the push is **Not deployed**, with the failing checks named. This is notified like a failed deploy.
+- **Still running after an hour**: not deployed.
+- **No checks at all after two minutes**: the repository is taken to have no CI, and the push deploys.
+- A newer push replaces one still waiting, and so does deploying by button or hook, since both deploy the branch as it is.
+
+The Deploy button and the deploy hook never wait: pressing or calling them is the decision to deploy.
+
+### Deploy hook
+
+**Settings → Deploy hook → Make a deploy hook URL** gives the site a secret URL. A `POST` to it deploys the newest commit on the site's branch, and answers `202` with the deployment's id:
+
+```yaml
+# The last step of a GitHub Actions job, with the URL saved as a repository secret
+- run: curl -fsS -X POST "${{ secrets.DEPLOY_HOOK_URL }}"
+```
+
+- Anyone with the URL can deploy, so it belongs in CI secrets. **New URL** replaces it and the old one stops working. **Turn off** removes it.
+- A wrong token, an unknown site and a hook that is turned off all answer `404`. A site that is still being set up answers `409`.
+- The token is stored encrypted. Calls are limited to 30 a minute.
+
+### Deploy results on GitHub
+
+Every deploy of a site on the GitHub App shows on GitHub:
+
+- **A commit status** named `deploy: <domain>` on the deployed commit: pending while it waits or deploys, then a tick or a cross. It links to the deploy's log in the panel.
+- **A deployment** in the repository's **Environments**, named after the domain, linking to the log and, once live, to the site.
+
+This needs the App's _Commit statuses_ and _Deployments_ permissions. Apps made before these were added are asked for them on **Settings → GitHub**; see [github-integration.md](github-integration.md#permissions-requested). Without them, deploys work as before and nothing is written to GitHub.
+
+### Notifications
+
+**Settings → Notifications** (admins) sends deploy results to Slack, Discord and email:
+
+- **Always:** a deploy or rollback that failed, and a push that was not deployed because its checks failed or timed out.
+- **When ticked:** successful deploys.
+- **Never:** deploys still running, and pushes replaced by a newer one.
+
+Slack and Discord use incoming webhook URLs. They are secrets, so they are stored encrypted and never sent back to the page. Email uses the panel's mail settings. **Send a test message** checks every channel and names any that failed. A channel that fails never stops the others, or the deploy.
 
 ### Deploy steps
 
@@ -241,7 +287,6 @@ The database is kept, and stays on the Databases page, unless the user also tick
 
 - Deploying from GitLab, Bitbucket or a plain Git URL
 - Preview sites for pull requests
-- Deploy notifications (Slack, email)
 - More than one server per site
 
 ## As built

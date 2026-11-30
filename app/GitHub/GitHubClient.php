@@ -97,6 +97,100 @@ class GitHubClient
         return $token;
     }
 
+    public static function forgetInstallationToken(int $installationId): void
+    {
+        Cache::forget('github:installation-token:'.$installationId);
+    }
+
+    /**
+     * The commit's check runs, from GitHub Actions and other CI apps.
+     *
+     * @return list<array{name: string, status: string, conclusion: string|null, app: string}>
+     */
+    public function checkRuns(string $fullName, string $sha, ?GithubInstallation $installation): array
+    {
+        $runs = [];
+
+        foreach (range(1, 10) as $page) {
+            $body = $this->json($this->request($installation)->get(self::API.'/repos/'.$fullName.'/commits/'.$sha.'/check-runs', [
+                'per_page' => 100,
+                'page' => $page,
+            ]));
+
+            foreach ($body['check_runs'] ?? [] as $run) {
+                $runs[] = [
+                    'name' => (string) ($run['name'] ?? ''),
+                    'status' => (string) ($run['status'] ?? ''),
+                    'conclusion' => isset($run['conclusion']) ? (string) $run['conclusion'] : null,
+                    'app' => (string) ($run['app']['slug'] ?? ''),
+                ];
+            }
+
+            if (count($body['check_runs'] ?? []) < 100) {
+                break;
+            }
+        }
+
+        return $runs;
+    }
+
+    /**
+     * The newest commit status for each context, from CI services that report statuses instead of check runs.
+     *
+     * @return list<array{context: string, state: string}>
+     */
+    public function commitStatuses(string $fullName, string $sha, ?GithubInstallation $installation): array
+    {
+        $body = $this->json($this->request($installation)->get(self::API.'/repos/'.$fullName.'/commits/'.$sha.'/status', ['per_page' => 100]));
+
+        return array_values(array_map(fn (array $status) => [
+            'context' => (string) ($status['context'] ?? ''),
+            'state' => (string) ($status['state'] ?? ''),
+        ], array_filter($body['statuses'] ?? [], 'is_array')));
+    }
+
+    /**
+     * Set a commit status: the tick or cross GitHub shows beside a commit.
+     */
+    public function createCommitStatus(string $fullName, string $sha, GithubInstallation $installation, string $state, string $context, string $description, ?string $targetUrl): void
+    {
+        $this->json($this->asInstallation($installation)->post(self::API.'/repos/'.$fullName.'/statuses/'.$sha, array_filter([
+            'state' => $state,
+            'context' => $context,
+            'description' => mb_substr($description, 0, 140),
+            'target_url' => $targetUrl,
+        ], fn ($value) => $value !== null)));
+    }
+
+    /**
+     * Record a deployment of a commit to an environment. Returns GitHub's id for it.
+     */
+    public function createDeployment(string $fullName, string $sha, GithubInstallation $installation, string $environment, string $description): int
+    {
+        $body = $this->json($this->asInstallation($installation)->post(self::API.'/repos/'.$fullName.'/deployments', [
+            'ref' => $sha,
+            'environment' => $environment,
+            'description' => mb_substr($description, 0, 140),
+            // The panel checks CI itself when the site asks for it; GitHub must not refuse or merge.
+            'auto_merge' => false,
+            'required_contexts' => [],
+            'production_environment' => true,
+        ]));
+
+        return (int) ($body['id'] ?? 0);
+    }
+
+    public function createDeploymentStatus(string $fullName, int $deploymentId, GithubInstallation $installation, string $state, string $description, ?string $logUrl, ?string $environmentUrl): void
+    {
+        $this->json($this->asInstallation($installation)->post(self::API.'/repos/'.$fullName.'/deployments/'.$deploymentId.'/statuses', array_filter([
+            'state' => $state,
+            'description' => mb_substr($description, 0, 140),
+            'log_url' => $logUrl,
+            'environment_url' => $environmentUrl,
+            'auto_inactive' => true,
+        ], fn ($value) => $value !== null)));
+    }
+
     /**
      * @return list<array{full_name: string, private: bool, default_branch: string, pushed_at: string|null}>
      */

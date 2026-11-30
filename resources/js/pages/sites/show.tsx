@@ -71,6 +71,10 @@ import {
     destroy as destroyDaemon,
     store as storeDaemon,
 } from '@/routes/sites/daemons';
+import {
+    destroy as destroyDeployHook,
+    store as storeDeployHook,
+} from '@/routes/sites/deploy-hook';
 import { update as updateEnvironment } from '@/routes/sites/environment';
 import { logs as siteLogs } from '@/routes/sites';
 import { edit as editSshKeys } from '@/routes/ssh-keys';
@@ -148,7 +152,10 @@ export default function SiteShow(props: Readonly<Props>) {
         site.status === 'deleting' ||
         activeDeployment !== null ||
         deployments.some(
-            (d) => d.status === 'queued' || d.status === 'running',
+            (d) =>
+                d.status === 'waiting' ||
+                d.status === 'queued' ||
+                d.status === 'running',
         ) ||
         recentTasks.some((t) => !isFinished(t.status)) ||
         site.ssl_status === 'pending';
@@ -1028,6 +1035,7 @@ const triggerLabels: Record<DeploymentItem['trigger'], string> = {
     manual: 'Deploy button',
     push: 'Push',
     rollback: 'Rollback',
+    hook: 'Deploy hook',
 };
 
 function Deployments({
@@ -1090,6 +1098,13 @@ function Deployments({
                                 {d.finished_at &&
                                     ` · took ${duration(d.started_at, d.finished_at)}`}
                             </p>
+                            {d.note &&
+                                (d.status === 'waiting' ||
+                                    d.status === 'skipped') && (
+                                    <p className="text-xs text-muted-foreground">
+                                        {d.note}
+                                    </p>
+                                )}
                         </div>
                         {d.live && (
                             <span className="rounded-full bg-emerald-500/10 px-2 py-0.5 text-xs font-medium text-emerald-700 dark:text-emerald-300">
@@ -1189,6 +1204,7 @@ function Settings({
     const form = useForm({
         branch: site.branch ?? '',
         auto_deploy: site.auto_deploy,
+        wait_for_checks: site.wait_for_checks,
         deploy_script: site.deploy_script ?? '',
         aliases: site.aliases.join(', '),
         php_version: site.php_version ?? '',
@@ -1302,6 +1318,25 @@ function Settings({
                     <span className="font-mono">{form.data.branch}</span>
                 </label>
             )}
+            {site.repository && site.via_github_app && (
+                <div className="space-y-1">
+                    <label className="flex items-center gap-3 text-sm">
+                        <Checkbox
+                            checked={form.data.wait_for_checks}
+                            disabled={!form.data.auto_deploy}
+                            onCheckedChange={(on) =>
+                                form.setData('wait_for_checks', on === true)
+                            }
+                        />
+                        Wait for GitHub checks to pass before deploying a push
+                    </label>
+                    <p className="pl-7 text-sm text-muted-foreground">
+                        A push is deployed once its GitHub Actions or other CI
+                        checks pass, and skipped if any fail. A repository with
+                        no checks deploys after two minutes.
+                    </p>
+                </div>
+            )}
             {site.type === 'static' && (
                 <label className="flex items-center gap-3 text-sm">
                     <Checkbox
@@ -1335,7 +1370,114 @@ function Settings({
                 {form.processing && <Spinner />}
                 Save settings
             </Button>
+            {site.repository && <DeployHook site={site} />}
         </form>
+    );
+}
+
+function DeployHook({ site }: Readonly<{ site: SiteDetail }>) {
+    const [copied, copy] = useClipboard();
+    const url = site.deploy_hook_url;
+
+    return (
+        <section className="space-y-3 border-t pt-5">
+            <div>
+                <h3 className="text-sm font-medium">Deploy hook</h3>
+                <p className="text-sm text-muted-foreground">
+                    A secret URL that deploys the newest commit on{' '}
+                    <span className="font-mono">{site.branch}</span> when
+                    something posts to it, such as the last step of a CI job.
+                    Anyone with the URL can deploy, so keep it in your CI
+                    secrets.
+                </p>
+            </div>
+            {url ? (
+                <>
+                    <div className="flex items-center gap-2">
+                        <Input
+                            readOnly
+                            value={url}
+                            className="font-mono text-xs"
+                            aria-label="Deploy hook URL"
+                            onFocus={(e) => e.target.select()}
+                        />
+                        <Button
+                            type="button"
+                            variant="outline"
+                            size="icon"
+                            onClick={() => copy(url)}
+                            aria-label="Copy the deploy hook URL"
+                        >
+                            {copied === url ? (
+                                <Check aria-hidden />
+                            ) : (
+                                <Copy aria-hidden />
+                            )}
+                        </Button>
+                    </div>
+                    <pre className="overflow-x-auto rounded-md bg-muted p-3 text-xs">
+                        curl -fsS -X POST &quot;$DEPLOY_HOOK_URL&quot;
+                    </pre>
+                    <div className="flex flex-wrap gap-2">
+                        <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            onClick={() => {
+                                if (
+                                    window.confirm(
+                                        'Make a new URL? The current one stops working, so update it wherever it is used.',
+                                    )
+                                ) {
+                                    router.post(
+                                        storeDeployHook(site.id).url,
+                                        {},
+                                        { preserveScroll: true },
+                                    );
+                                }
+                            }}
+                        >
+                            <RotateCw aria-hidden />
+                            New URL
+                        </Button>
+                        <Button
+                            type="button"
+                            variant="ghost"
+                            size="sm"
+                            onClick={() => {
+                                if (
+                                    window.confirm(
+                                        'Turn off the deploy hook? Calls to its URL stop deploying.',
+                                    )
+                                ) {
+                                    router.delete(
+                                        destroyDeployHook(site.id).url,
+                                        { preserveScroll: true },
+                                    );
+                                }
+                            }}
+                        >
+                            Turn off
+                        </Button>
+                    </div>
+                </>
+            ) : (
+                <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() =>
+                        router.post(
+                            storeDeployHook(site.id).url,
+                            {},
+                            { preserveScroll: true },
+                        )
+                    }
+                >
+                    Make a deploy hook URL
+                </Button>
+            )}
+        </section>
     );
 }
 

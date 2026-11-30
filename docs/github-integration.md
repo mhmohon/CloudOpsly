@@ -26,15 +26,33 @@ Repositories can be added or removed later from the App's page on GitHub. The pa
 
 ### Permissions requested
 
-| Permission | Level | Used for                                                                      |
-| ---------- | ----- | ----------------------------------------------------------------------------- |
-| Contents   | Read  | Cloning, and reading `composer.json` / `package.json` to detect the site type |
-| Metadata   | Read  | Listing repositories and branches                                             |
+| Permission      | Level | Used for                                                                      |
+| --------------- | ----- | ----------------------------------------------------------------------------- |
+| Contents        | Read  | Cloning, and reading `composer.json` / `package.json` to detect the site type |
+| Metadata        | Read  | Listing repositories and branches                                             |
+| Checks          | Read  | Waiting for a commit's CI checks before deploying it                          |
+| Commit statuses | Write | Reading older CI services' results, and marking each deployed commit          |
+| Deployments     | Write | Listing each deploy under the repository's Environments                       |
 
 | Event        | Used for                                                        |
 | ------------ | --------------------------------------------------------------- |
 | Push         | Deploy on push                                                  |
+| Check suite  | Deploying a commit waiting for CI as soon as its checks finish  |
+| Status       | The same, for CI services that report commit statuses           |
 | Installation | Keeping the list of installed accounts and repositories current |
+
+The panel works out what each installation was granted from GitHub on **Sync**. Without Checks, Commit statuses or Deployments, the features that need them are skipped and everything else works.
+
+#### Apps made before these permissions
+
+GitHub does not let an App change its own permissions, so an App created before them needs them added by hand. **Settings → GitHub** lists what is missing and links to the App's permissions page:
+
+1. Set **Checks** to Read-only, and **Commit statuses** and **Deployments** to Read and write.
+2. Under **Subscribe to events**, tick **Check suite** and **Status**. Save.
+3. GitHub asks each account the App is installed on to accept the new permissions, by email and on the installation's settings page. Accept them.
+4. Press **Sync** in the panel. The warning goes away.
+
+Without step 2, waiting for CI still works: the scheduler looks at the checks every minute instead of being told.
 
 ## How the panel uses the App
 
@@ -69,7 +87,6 @@ Deploy on push is different: GitHub calls the panel, so the panel needs a public
 ## Not included
 
 - GitLab, Bitbucket or plain Git URLs
-- Writing back to GitHub (commit statuses, deployment records)
 - More than one GitHub App
 
 ## As built

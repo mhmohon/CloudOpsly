@@ -37,6 +37,16 @@ type Props = {
     webhookUrl: string;
     reachable: boolean;
     hasWebhook: boolean;
+    missingPermissions: string[];
+    permissionsUrl: string | null;
+};
+
+const permissionLabels: Record<string, string> = {
+    checks: 'Checks: Read-only',
+    statuses: 'Commit statuses: Read and write',
+    deployments: 'Deployments: Read and write',
+    contents: 'Contents: Read-only',
+    metadata: 'Metadata: Read-only',
 };
 
 export default function GitHubSettings({
@@ -48,6 +58,8 @@ export default function GitHubSettings({
     webhookUrl,
     reachable,
     hasWebhook,
+    missingPermissions,
+    permissionsUrl,
 }: Readonly<Props>) {
     const [organization, setOrganization] = useState('');
 
@@ -228,6 +240,52 @@ export default function GitHubSettings({
                                     )}
                                 </dd>
                             </dl>
+
+                            {missingPermissions.length > 0 &&
+                                permissionsUrl && (
+                                    <Alert>
+                                        <AlertTitle>
+                                            The app needs more permissions
+                                        </AlertTitle>
+                                        <AlertDescription>
+                                            <p>
+                                                Showing deploy results on GitHub
+                                                and waiting for CI checks need
+                                                permissions this app was made
+                                                without. On the{' '}
+                                                <a
+                                                    href={permissionsUrl}
+                                                    target="_blank"
+                                                    rel="noreferrer"
+                                                    className="underline underline-offset-2"
+                                                >
+                                                    app&apos;s permissions page
+                                                </a>
+                                                , set:
+                                            </p>
+                                            <ul className="list-disc pl-5">
+                                                {missingPermissions.map(
+                                                    (permission) => (
+                                                        <li key={permission}>
+                                                            {permissionLabels[
+                                                                permission
+                                                            ] ?? permission}
+                                                        </li>
+                                                    ),
+                                                )}
+                                            </ul>
+                                            <p>
+                                                Under Subscribe to events, also
+                                                tick{' '}
+                                                <strong>Check suite</strong> and{' '}
+                                                <strong>Status</strong>. Save,
+                                                accept the new permissions on
+                                                each account GitHub asks about,
+                                                then press Sync here.
+                                            </p>
+                                        </AlertDescription>
+                                    </Alert>
+                                )}
 
                             <div className="space-y-2">
                                 <h3 className="text-sm font-medium">

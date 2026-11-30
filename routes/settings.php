@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Settings\NotificationController;
 use App\Http\Controllers\Settings\ProfileController;
 use App\Http\Controllers\Settings\SecurityController;
 use App\Http\Controllers\Settings\SshKeyController;
@@ -33,6 +34,12 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::post('settings/ssh-keys', [SshKeyController::class, 'store'])->name('ssh-keys.store');
         Route::post('settings/ssh-keys/resend', [SshKeyController::class, 'resend'])->name('ssh-keys.resend');
         Route::delete('settings/ssh-keys/{sshKey}', [SshKeyController::class, 'destroy'])->name('ssh-keys.destroy');
+
+        Route::get('settings/notifications', [NotificationController::class, 'edit'])->name('notifications.edit');
+        Route::put('settings/notifications', [NotificationController::class, 'update'])->name('notifications.update');
+        Route::post('settings/notifications/test', [NotificationController::class, 'test'])
+            ->middleware('throttle:6,1')
+            ->name('notifications.test');
     });
 
     Route::get('settings/team', [TeamController::class, 'index'])->name('team.index');
