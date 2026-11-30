@@ -20,6 +20,9 @@ else
     as_site wp --path="$WP_PATH" config set FS_METHOD direct --quiet
     echo "WordPress $(as_site wp --path="$WP_PATH" core version) is installed."
 fi
+@if ($redis)
+@include('scripts.redis.partials.site-set')
+@endif
 chmod 640 "$WP_PATH/wp-config.php"
 setfacl -b "$WP_PATH/wp-config.php" 2>/dev/null || true
 fi

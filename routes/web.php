@@ -9,6 +9,7 @@ use App\Http\Controllers\ServerActionController;
 use App\Http\Controllers\ServerController;
 use App\Http\Controllers\SiteActionController;
 use App\Http\Controllers\SiteController;
+use App\Http\Controllers\SiteRedisController;
 use App\Http\Controllers\TaskController;
 use Illuminate\Support\Facades\Route;
 
@@ -63,6 +64,14 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::post('daemons', 'storeDaemon')->name('daemons.store');
         Route::delete('daemons/{daemon}', 'destroyDaemon')->name('daemons.destroy');
         Route::get('wordpress-password', 'wordpressPassword')->name('wordpress.password');
+    });
+
+    // Adding Redis and changing its password are for everyone, like databases; removing it is for admins.
+    Route::controller(SiteRedisController::class)->prefix('sites/{site}/redis')->name('sites.redis.')->group(function () {
+        Route::post('/', 'store')->name('store');
+        Route::get('credentials', 'credentials')->name('credentials');
+        Route::post('password', 'resetPassword')->name('password');
+        Route::delete('/', 'destroy')->middleware('can:admin')->name('destroy');
     });
 
     Route::get('databases', [DatabaseController::class, 'index'])->name('databases.index');

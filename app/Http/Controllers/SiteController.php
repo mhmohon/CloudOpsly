@@ -46,6 +46,7 @@ class SiteController extends Controller
                 'ip_address' => $server->ip_address,
                 'php' => $server->phpVersions(),
                 'node' => $server->hasSoftware('node'),
+                'redis' => $server->hasSoftware('redis'),
                 'databases' => array_values(array_filter(
                     array_map(fn (DatabaseEngine $e) => $server->hasSoftware($e->value) ? $e->value : null, DatabaseEngine::cases()),
                 )),
@@ -85,6 +86,7 @@ class SiteController extends Controller
             'auto_deploy' => $request->boolean('auto_deploy', true),
             'spa_fallback' => $request->boolean('spa_fallback'),
             'database' => DatabaseEngine::tryFrom((string) ($input['database'] ?? '')),
+            'redis' => $request->boolean('redis'),
             'wordpress' => $type === SiteType::WordPress ? $input['wordpress'] : null,
             'wordpress_target' => $input['wordpress_target'] ?? null,
         ], $request->user());
@@ -94,7 +96,7 @@ class SiteController extends Controller
 
     public function show(Site $site, Dns $dns): Response
     {
-        $site->load('server', 'database', 'daemons', 'setupTask');
+        $site->load('server', 'database', 'redisUser', 'daemons', 'setupTask');
         $deployments = $site->deployments()->with('task', 'user:id,name')->latest('id')->limit(20)->get();
         $retained = Deployer::retainedReleases($site);
         $active = $deployments->first(fn (Deployment $d) => $d->task !== null && ! $d->task->status->isFinished());
@@ -148,6 +150,12 @@ class SiteController extends Controller
             'database' => $site->database !== null
                 ? [...$site->database->only('id', 'name', 'username', 'status'), 'engine' => $site->database->engine->label()]
                 : null,
+            'redis' => $site->redisUser !== null
+                ? $site->redisUser->only('username', 'prefix', 'database', 'cache_database', 'status')
+                : null,
+            'redisAvailable' => $site->type->supportsRedis() && $site->server->hasSoftware('redis'),
+            // The first site to get Redis on a server turns on Redis passwords there.
+            'redisFirstOnServer' => ! $site->server->redisUsers()->exists(),
             'daemons' => $site->daemons->map->only('id', 'command', 'processes', 'status'),
             'commands' => $commands = SiteManager::recentCommands($site),
             // The newest command's output is shown on the Commands tab, live while it runs.

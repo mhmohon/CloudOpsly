@@ -58,6 +58,9 @@ class ServerActionController extends Controller
 
     /**
      * Provision after the user accepted a preflight warning, or retry after a failure.
+     *
+     * With "fresh", the software already on the server is removed first, with all its
+     * data, so it needs the same confirmation as a wipe.
      */
     public function provision(Request $request, Server $server, Provisioner $provisioner): RedirectResponse
     {
@@ -69,7 +72,26 @@ class ServerActionController extends Controller
 
         abort_unless($allowed, 409, 'This server cannot be provisioned right now.');
 
-        $provisioner->provision($server, $request->user());
+        $fresh = $request->boolean('fresh');
+
+        if ($fresh) {
+            abort_unless($server->status === ServerStatus::Connecting, 409, 'Only a server that has not been set up yet can be wiped this way.');
+
+            $request->validate([
+                'confirm_name' => ['required', 'string', 'in:'.$server->name],
+                'understood' => ['accepted'],
+            ], [
+                'confirm_name.in' => 'Type the server name exactly to confirm.',
+                'understood.accepted' => 'Tick the box to confirm that the data is deleted for good.',
+            ]);
+        }
+
+        // A retry repeats the removal only when the last fresh setup stopped before it finished.
+        if ($server->status === ServerStatus::Failed) {
+            $fresh = Provisioner::retryIsFresh($server->provisionTask);
+        }
+
+        $provisioner->provision($server, $request->user(), $fresh);
 
         return back();
     }

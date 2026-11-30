@@ -94,11 +94,12 @@ class ServerWiper
             'removeSites' => in_array(self::SITES, $parts, true),
             'removeDatabases' => in_array(self::DATABASES, $parts, true),
             'removeSoftware' => $software,
-            'sites' => $server->sites()->orderBy('id')->get()->map(fn (Site $site) => [
+            'sites' => $server->sites()->with('redisUser')->orderBy('id')->get()->map(fn (Site $site) => [
                 'domains' => SiteScripts::pastDomains($site),
                 'cert' => preg_match(SiteNaming::DOMAIN_PATTERN, $site->domain) === 1 ? $site->domain : null,
                 // Null when the site runs as an account that must stay, such as the login user.
                 'user' => in_array((string) $site->system_user, $removableUsers, true) ? (string) $site->system_user : null,
+                'redis' => $site->redisUser !== null ? SiteScripts::redis($site->redisUser) : null,
             ])->all(),
             // Dropped one by one only while the database software stays; otherwise it is uninstalled with all its data.
             'databases' => $software ? [] : $server->databases()->orderBy('id')->get()

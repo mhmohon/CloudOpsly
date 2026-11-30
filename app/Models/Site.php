@@ -148,6 +148,12 @@ class Site extends Model
         return $this->hasOne(Database::class);
     }
 
+    /** @return HasOne<RedisUser, $this> */
+    public function redisUser(): HasOne
+    {
+        return $this->hasOne(RedisUser::class);
+    }
+
     /** @return HasMany<Daemon, $this> */
     public function daemons(): HasMany
     {

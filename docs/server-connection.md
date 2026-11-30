@@ -56,6 +56,11 @@ The panel logs in again **with its key**, which also proves key access works, an
 
 When everything passes, provisioning starts immediately. When something stops it, the server page lists every check with the reason, and the server can be removed.
 
+**Existing software.** When the server already has a web server or database, the page offers two choices (admins only):
+
+- **Set up anyway** installs over what is there, changing those packages' configuration.
+- **Wipe and set up fresh** first removes the software and its data, then provisions as on a new server, in one task. It runs the same removal steps as **Wipe** (see below), plus Apache, Caddy and MariaDB, but keeps the panel's SSH key. It deletes every MySQL, MariaDB, PostgreSQL and Redis database, so it needs the server's name typed and a tick. Files in home folders and `/var/www`, Docker and its containers, and the login user are kept. A retry repeats the removal only when the last run stopped before it finished.
+
 **PHP packages.** Ubuntu 22.04 and 24.04 get PHP from the ondrej/php PPA on Launchpad. That PPA has nothing for 26.04, so 26.04 gets it from the same maintainer's repository at packages.sury.org, which has PHP 8.0–8.6 for amd64 and arm64. A server that already has either source keeps it. Releases newer than 26.04 are stopped until they have been tested.
 
 ### 3. Provision (about 3 minutes locally, as a queued task)

@@ -7,6 +7,7 @@ use App\Enums\SiteType;
 use App\Enums\TaskStatus;
 use App\Models\Database;
 use App\Models\Deployment;
+use App\Models\RedisUser;
 use App\Models\Site;
 use App\Models\Task;
 use App\Tasks\TaskCallback;
@@ -31,6 +32,12 @@ final class SiteSetupFinished implements TaskCallback
         if ($database !== null && $database->status === Database::STATUS_CREATING) {
             $created = $task->stepStatus('Creating the database') === Task::STEP_DONE;
             $database->update(['status' => $created ? Database::STATUS_ACTIVE : Database::STATUS_FAILED]);
+        }
+
+        $redis = $site->redisUser;
+        if ($redis !== null && $redis->status === RedisUser::STATUS_CREATING) {
+            $created = $task->stepStatus('Creating the Redis user') === Task::STEP_DONE;
+            $redis->update(['status' => $created ? RedisUser::STATUS_ACTIVE : RedisUser::STATUS_FAILED]);
         }
 
         $deployment = Deployment::query()->whereKey((int) ($task->meta['deployment_id'] ?? 0))->first();

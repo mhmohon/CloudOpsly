@@ -2,6 +2,7 @@ import { Link } from '@inertiajs/react';
 import {
     Activity,
     Database,
+    Gauge,
     Globe,
     KeyRound,
     LayoutGrid,
@@ -9,6 +10,7 @@ import {
     Users,
 } from 'lucide-react';
 import AppLogo from '@/components/app-logo';
+import { NavFooter } from '@/components/nav-footer';
 import { NavMain } from '@/components/nav-main';
 import { NavUser } from '@/components/nav-user';
 import {
@@ -69,9 +71,22 @@ const mainNavItems: NavItem[] = [
     },
 ];
 
+// Horizon's own dashboard, outside Inertia. Admin-only on the server too.
+const footerNavItems: NavItem[] = [
+    {
+        title: 'Queue',
+        href: '/horizon',
+        icon: Gauge,
+        adminOnly: true,
+    },
+];
+
 export function AppSidebar() {
     const isAdmin = useIsAdmin();
     const items = mainNavItems.filter((item) => isAdmin || !item.adminOnly);
+    const footerItems = footerNavItems.filter(
+        (item) => isAdmin || !item.adminOnly,
+    );
 
     return (
         <Sidebar collapsible="icon" variant="inset">
@@ -92,6 +107,9 @@ export function AppSidebar() {
             </SidebarContent>
 
             <SidebarFooter>
+                {footerItems.length > 0 && (
+                    <NavFooter items={footerItems} className="mt-auto" />
+                )}
                 <NavUser />
             </SidebarFooter>
         </Sidebar>

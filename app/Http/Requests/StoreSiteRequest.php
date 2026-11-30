@@ -73,6 +73,7 @@ class StoreSiteRequest extends FormRequest
             'auto_deploy' => ['boolean'],
             'spa_fallback' => ['boolean'],
             'database' => ['nullable', Rule::enum(DatabaseEngine::class)],
+            'redis' => ['boolean'],
             'wordpress_target' => ['nullable', 'string', 'regex:/^(theme|plugin):[A-Za-z0-9_.-]+$/'],
             'wordpress.title' => [Rule::requiredIf($type === SiteType::WordPress), 'nullable', 'string', 'max:100'],
             'wordpress.user' => [Rule::requiredIf($type === SiteType::WordPress), 'nullable', 'string', 'regex:/^[A-Za-z0-9_.@-]{3,60}$/', 'not_in:admin,administrator'],
@@ -117,6 +118,10 @@ class StoreSiteRequest extends FormRequest
 
                 if ($server !== null && $engine !== null && ! $server->hasSoftware($engine->value)) {
                     $validator->errors()->add($type === SiteType::WordPress ? 'type' : 'database', "{$engine->label()} is not installed on {$server->name}.");
+                }
+
+                if ($server !== null && $this->boolean('redis') && $type?->supportsRedis() && ! $server->hasSoftware('redis')) {
+                    $validator->errors()->add('redis', "Redis is not installed on {$server->name}.");
                 }
 
                 if ($server !== null && $type === SiteType::Node && ! $server->hasSoftware('node')) {

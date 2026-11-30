@@ -41,6 +41,13 @@ if step "Creating the database"; then
 fi
 @endif
 
+@if ($redis)
+if step "Creating the Redis user"; then
+@include('scripts.redis.partials.secure')
+@include('scripts.redis.partials.user')
+fi
+@endif
+
 @if ($phpVersion)
 if step "Creating the PHP pool"; then
 cat > /etc/php/{!! $phpVersion->value !!}/fpm/pool.d/$SITE_USER.conf <<PANEL_POOL

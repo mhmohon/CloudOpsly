@@ -4,11 +4,11 @@
 
 ## What is managed
 
-| Engine     | Installed during provisioning | Managed per database                                   |
-| ---------- | ----------------------------- | ------------------------------------------------------ |
-| MySQL      | Yes                           | Yes                                                    |
-| PostgreSQL | Yes                           | Yes                                                    |
-| Redis      | Yes                           | No. One instance per server, used for cache and queues |
+| Engine     | Installed during provisioning | Managed per database                             |
+| ---------- | ----------------------------- | ------------------------------------------------ |
+| MySQL      | Yes                           | Yes                                              |
+| PostgreSQL | Yes                           | Yes                                              |
+| Redis      | Yes                           | Per site: its own user, key prefix and databases |
 
 All three listen on localhost only. Nothing is reachable from the internet.
 
@@ -43,6 +43,61 @@ When a database is linked to a Laravel or WordPress site, the panel writes the c
 | View credentials | The password is hidden until revealed                                                                                                                                        |
 | Reset password   | Generates a new one and updates the linked site's `.env` (re-caching Laravel's config) or `wp-config.php`. The panel keeps the new password only once the server accepted it |
 | Delete           | Drops the database and its user. Requires typing the name. Not possible while a site is linked, until the link is removed                                                    |
+
+## Redis
+
+Each site can have its own Redis user: tick **Use Redis** when creating the site (on by default for Laravel), or click **Add Redis** in the site's **Database & Redis** panel. Static sites have no code that could use it, so they are not offered it.
+
+### What a site gets
+
+| Thing     | Value                                                                                               |
+| --------- | --------------------------------------------------------------------------------------------------- |
+| User      | Named after the site's Linux user, with a generated 40-character password, stored encrypted         |
+| Keys      | Only keys and pub/sub channels starting with `<user>:`                                              |
+| Databases | Two numbers no other site is given: one for queues and Horizon, one for the cache and sessions      |
+| Commands  | Everything except Redis's dangerous ones (`FLUSHALL`, `KEYS`, `CONFIG`, `ACL`, `MONITOR`, `DEBUG`…) |
+
+`FLUSHDB` is allowed, because `php artisan cache:clear` uses it. Since no two sites share a database, it only empties that site's own cache.
+
+### What is written where
+
+| Site type    | Settings                                                                                                                                                                                                       |
+| ------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Laravel      | `.env`: `REDIS_HOST`, `REDIS_PORT`, `REDIS_USERNAME`, `REDIS_PASSWORD`, `REDIS_DB`, `REDIS_CACHE_DB`, `REDIS_PREFIX`, `HORIZON_PREFIX`, and `CACHE_STORE`, `QUEUE_CONNECTION`, `SESSION_DRIVER` set to `redis` |
+| PHP, Node.js | `.env`: the same connection values, plus `REDIS_URL`                                                                                                                                                           |
+| WordPress    | `wp-config.php`: `WP_REDIS_HOST`, `WP_REDIS_PORT`, `WP_REDIS_DATABASE`, `WP_REDIS_PREFIX`, `WP_REDIS_PASSWORD`, for an object cache plugin such as Redis Object Cache                                          |
+
+Then Laravel's config is cached again, PHP-FPM is reloaded, and the Node.js service and the site's daemons (queue workers, Horizon) are restarted, so they pick up the change. `HORIZON_PREFIX` matters: Horizon otherwise uses its own prefix, which the site's user may not touch.
+
+Switching a live Laravel site to Redis signs everyone out once, and jobs still waiting in the old queue are not moved over.
+
+### The first site on a server
+
+Redis is installed without a password. The first time a site on a server gets Redis, the panel:
+
+1. Switches off the passwordless `default` user.
+2. Creates its own `panel` user, whose password is generated on the server and kept in `/etc/redis/panel-admin.pass` (root only). The panel never stores it, just as with MySQL and PostgreSQL.
+3. Keeps users in `/etc/redis/users.acl` and raises Redis to 256 databases (databases 0 and 1 are left for anything set up outside the panel, then two per site: room for 127 sites).
+4. Restarts Redis. If it does not start, the old configuration is put back.
+
+From then on, anything on that server that connects to Redis without a username and password is refused, such as an app set up by hand. The **Add Redis** dialog says so.
+
+If Redis already has passwords in `redis.conf`, or an ACL file the panel did not set up, the panel stops and changes nothing.
+
+### Actions
+
+| Action         | Who      | Notes                                                                                                                                                     |
+| -------------- | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Show password  | Everyone | Hidden until revealed                                                                                                                                     |
+| Reset password | Everyone | The new one is written into the site and kept only once Redis accepted it                                                                                 |
+| Remove Redis   | Admins   | Takes the settings out of the site first (Laravel's cache, queue and sessions go back to `database`), then deletes the user and empties its two databases |
+
+Deleting a site removes its Redis user and data with it. Wiping a server's sites does too.
+
+### Known limits
+
+- A site cannot read or change another site's keys, but Redis cannot stop it from choosing another site's database number and emptying it with `FLUSHDB` on purpose.
+- `INFO` is allowed, because Redis object cache plugins call it. It shows server-wide figures such as memory use and how many keys each database holds, but no keys or values.
 
 ## Connecting from a desktop client
 

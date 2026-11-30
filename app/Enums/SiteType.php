@@ -32,6 +32,12 @@ enum SiteType: string
         return $this !== self::WordPress;
     }
 
+    /** Whether the site runs code that can use Redis. A static site has none. */
+    public function supportsRedis(): bool
+    {
+        return $this !== self::Static;
+    }
+
     /** Whether the site has a shared .env file the panel can edit. */
     public function hasEnvironment(): bool
     {
