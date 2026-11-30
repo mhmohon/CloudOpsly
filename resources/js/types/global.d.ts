@@ -1,3 +1,4 @@
+import type { AppVersionInfo } from '@/components/app-version';
 import type { Auth } from '@/types/auth';
 
 declare module 'react' {
@@ -14,6 +15,7 @@ declare module '@inertiajs/core' {
             sidebarOpen: boolean;
             canRegister: boolean;
             openAlerts: number;
+            appVersion: AppVersionInfo | null;
             [key: string]: unknown;
         };
     }

@@ -52,3 +52,17 @@ Files are written to `<prefix>/<server>-<id>/plan-<id>/<date-time>/`. After a ru
 Limits: one file can be at most 5 GB, the most a single S3 upload allows. Backups are not encrypted by the panel, so use a bucket with encryption at rest. A restore replaces data: it asks for the database or site name to be typed.
 
 Creating, running, downloading and restoring backups are for owners and admins. Everyone can see the plans and how they went.
+
+## Updating the panel
+
+`public/build` is not in Git, so pulling new code updates the PHP side only. The pages in the browser change once they are built again:
+
+```bash
+git pull
+composer install --no-dev --optimize-autoloader
+npm ci && npm run build
+php artisan migrate --force
+php artisan optimize:clear
+```
+
+The foot of the sidebar shows the commit the panel runs, linked to it on GitHub. `npm run build` writes the commit it built from into `public/build/version.json`. When that differs from the code's commit, or a build predates this file, owners and admins see a notice in the corner of every page. It is plain HTML, so it shows even while the old pages are still loaded. The sidebar marks it **old build**.

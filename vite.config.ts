@@ -5,6 +5,7 @@ import react from '@vitejs/plugin-react';
 import laravel from 'laravel-vite-plugin';
 import { bunny } from 'laravel-vite-plugin/fonts';
 import { defineConfig, lazyPlugins } from 'vite-plus';
+import { buildVersion } from './resources/js/build-version';
 
 export default defineConfig({
     plugins: lazyPlugins(() => [
@@ -23,6 +24,7 @@ export default defineConfig({
         wayfinder({
             formVariants: true,
         }),
+        buildVersion(),
     ]),
     server: {
         watch: {

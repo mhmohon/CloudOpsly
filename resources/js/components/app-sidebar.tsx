@@ -12,6 +12,7 @@ import {
     Users,
 } from 'lucide-react';
 import AppLogo from '@/components/app-logo';
+import { AppVersion } from '@/components/app-version';
 import { NavFooter } from '@/components/nav-footer';
 import { NavMain } from '@/components/nav-main';
 import { NavUser } from '@/components/nav-user';
@@ -129,6 +130,7 @@ export function AppSidebar() {
                 {footerItems.length > 0 && (
                     <NavFooter items={footerItems} className="mt-auto" />
                 )}
+                <AppVersion />
                 <NavUser />
             </SidebarFooter>
         </Sidebar>

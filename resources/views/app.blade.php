@@ -43,6 +43,18 @@
         </x-inertia::head>
     </head>
     <body class="font-sans antialiased">
+        {{-- Plain HTML, not React: when the build is out of date, React is the old one too. --}}
+        @if (auth()->user()?->isAdmin() && ($appVersion = app(\App\Support\AppVersion::class))->stale())
+            @php($build = $appVersion->build())
+            <div role="status" style="position: fixed; right: 16px; bottom: 16px; z-index: 9999; max-width: 420px; padding: 12px 14px; border-radius: 10px; border: 1px solid #f59e0b; background: #fffbeb; color: #78350f; font: 13px/1.45 ui-sans-serif, system-ui, sans-serif; box-shadow: 0 4px 16px rgb(0 0 0 / 0.12);">
+                <strong style="display: block; margin-bottom: 2px;">These pages are older than the panel's code</strong>
+                The code is at {{ $appVersion->toArray()['short'] }}, but the pages were built
+                {{ $build !== null ? 'from '.$build['short'] : 'before builds recorded their commit' }}.
+                New features stay hidden until you run
+                <code style="font-family: ui-monospace, monospace; background: #fef3c7; padding: 0 3px; border-radius: 3px;">npm ci &amp;&amp; npm run build</code>
+                on the server.
+            </div>
+        @endif
         <x-inertia::app />
     </body>
 </html>
