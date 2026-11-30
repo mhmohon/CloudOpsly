@@ -1,0 +1,99 @@
+name: deploy
+
+# Every push to master: run the tests, build the pages here, then update the
+# panel on its host over SSH. See "Deploying automatically" in docs/operations.md.
+
+on:
+  push:
+    branches:
+      - master
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# One deploy at a time; a newer push waits for the running one to finish.
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+jobs:
+  tests:
+    uses: ./.github/workflows/tests.yml
+
+  deploy:
+    needs: tests
+    runs-on: ubuntu-latest
+    environment: production
+    timeout-minutes: 20
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup PHP
+        uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # v2
+        with:
+          php-version: '8.4'
+          tools: composer:v2
+          coverage: none
+
+      - name: Setup Node
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '22'
+
+      # The build runs artisan (Wayfinder), so it needs PHP dependencies and an .env.
+      - name: Build the pages
+        run: |
+          composer install --no-interaction --prefer-dist
+          cp .env.example .env
+          php artisan key:generate
+          npm ci
+          npm run build
+          tar -czf build.tar.gz public/build
+
+      - name: Set up SSH
+        env:
+          SSH_PRIVATE_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
+          SSH_KNOWN_HOSTS: ${{ secrets.SSH_KNOWN_HOSTS }}
+        run: |
+          mkdir -p ~/.ssh
+          chmod 700 ~/.ssh
+          printf '%s\n' "$SSH_PRIVATE_KEY" > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+          printf '%s\n' "$SSH_KNOWN_HOSTS" > ~/.ssh/known_hosts
+
+      - name: Deploy
+        env:
+          SSH_HOST: ${{ secrets.SSH_HOST }}
+          SSH_USER: ${{ secrets.SSH_USER }}
+          SSH_PORT: ${{ secrets.SSH_PORT || '22' }}
+          DEPLOY_PATH: ${{ secrets.DEPLOY_PATH }}
+          PHP_BIN: ${{ vars.PHP_BIN || 'php' }}
+          COMPOSER_BIN: ${{ vars.COMPOSER_BIN || 'composer' }}
+          SHA: ${{ github.sha }}
+        run: |
+          remote() {
+            ssh -i ~/.ssh/deploy_key -p "$SSH_PORT" -o BatchMode=yes "$SSH_USER@$SSH_HOST" "$1"
+          }
+          DIR=$(printf '%q' "$DEPLOY_PATH")
+
+          echo "::group::Move the code to $SHA (the commit that was tested and built)"
+          remote "set -e; cd $DIR; git fetch --quiet origin master; git merge --ff-only $SHA"
+          echo "::endgroup::"
+
+          echo "::group::Install PHP dependencies"
+          remote "set -e; cd $DIR; $COMPOSER_BIN install --no-dev --optimize-autoloader --no-interaction"
+          echo "::endgroup::"
+
+          echo "::group::Upload the built pages"
+          remote "set -e; cd $DIR; rm -rf public/build.new; mkdir public/build.new; tar -xzf - -C public/build.new --strip-components=2" < build.tar.gz
+          remote "set -e; cd $DIR; rm -rf public/build.old; if [ -d public/build ]; then mv public/build public/build.old; fi; mv public/build.new public/build; rm -rf public/build.old"
+          echo "::endgroup::"
+
+          echo "::group::Migrate, clear caches, restart queue workers"
+          remote "set -e; cd $DIR; $PHP_BIN artisan migrate --force; $PHP_BIN artisan optimize:clear; $PHP_BIN artisan horizon:terminate"
+          echo "::endgroup::"

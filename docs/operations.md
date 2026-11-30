@@ -67,4 +67,31 @@ php artisan optimize:clear
 
 On shared hosting, `npm run build` may stop with "Vite+ panicked … The global thread pool has not been initialized … Resource temporarily unavailable". The account may only start a few threads, and the build starts one per CPU core. Use `npm run build:server` instead: the same build, limited to a few threads. If that still fails, check the limit with `ulimit -u`. Or build on your own machine from the same commit and upload `public/build` to the server.
 
+### Deploying automatically
+
+Every push to `master` runs `.github/workflows/deploy.yml`. It runs the tests (the same `tests.yml` that checks pull requests), and only if they pass:
+
+1. builds the pages on GitHub's runner, so the host's thread limit does not matter
+2. over SSH, moves the host's code to the exact commit that was tested (`git fetch` + `git merge --ff-only`)
+3. runs `composer install --no-dev --optimize-autoloader`
+4. replaces `public/build` with the build from step 1
+5. runs `php artisan migrate --force`, `optimize:clear` and `horizon:terminate`
+
+Deploys run one at a time. It can also be started by hand from the **Actions** tab (**deploy → Run workflow**).
+
+Setup, once, under the GitHub repository's **Settings → Environments → production** (or **Secrets and variables → Actions**):
+
+| Secret            | Value                                                                                                                                 |
+| ----------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| `SSH_HOST`        | The host's address                                                                                                                    |
+| `SSH_USER`        | The account that owns the panel's folder                                                                                              |
+| `SSH_PORT`        | Optional, defaults to 22                                                                                                              |
+| `SSH_PRIVATE_KEY` | A private key made for this (`ssh-keygen -t ed25519 -N "" -f deploy_key`), its `.pub` added to the account's `~/.ssh/authorized_keys` |
+| `SSH_KNOWN_HOSTS` | The output of `ssh-keyscan -p <port> <host>`                                                                                          |
+| `DEPLOY_PATH`     | Absolute path of the panel's Git checkout on the host                                                                                 |
+
+If `php` or `composer` on the host are not on the SSH session's `PATH` (common on shared hosting), set the **variables** `PHP_BIN` and `COMPOSER_BIN` to their full paths, for example `/opt/cpanel/ea-php84/root/usr/bin/php`.
+
+The host's checkout must be able to `git fetch` from GitHub (a read-only deploy key on the host), and must not have local commits or changes to tracked files, or the fast-forward stops the deploy before anything changes.
+
 The foot of the sidebar shows the commit the panel runs, linked to it on GitHub. `npm run build` writes the commit it built from into `public/build/version.json`. When that differs from the code's commit, or a build predates this file, owners and admins see a notice in the corner of every page. It is plain HTML, so it shows even while the old pages are still loaded. The sidebar marks it **old build**.
