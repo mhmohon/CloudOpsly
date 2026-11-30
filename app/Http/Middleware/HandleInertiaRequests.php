@@ -3,6 +3,7 @@
 namespace App\Http\Middleware;
 
 use App\Models\Alert;
+use App\Support\AppVersion;
 use Illuminate\Http\Request;
 use Inertia\Middleware;
 
@@ -45,6 +46,8 @@ class HandleInertiaRequests extends Middleware
                 // deleting sites and databases, and the panel's settings and team.
                 'isAdmin' => (bool) $request->user()?->isAdmin(),
             ],
+            // The commit the panel runs, shown at the foot of the sidebar.
+            'appVersion' => fn () => $request->user() !== null ? app(AppVersion::class)->toArray() : null,
             // The sidebar shows how many alerts are open.
             'openAlerts' => fn () => $request->user() !== null ? Alert::query()->open()->count() : 0,
             'canRegister' => fn () => $request->user() === null && EnsureRegistrationIsOpen::isOpen(),

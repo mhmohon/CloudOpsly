@@ -5,6 +5,7 @@ namespace App\Providers;
 use App\Models\User;
 use App\Ssh\PhpseclibConnector;
 use App\Ssh\SshConnector;
+use App\Support\AppVersion;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\DevCommands;
 use Illuminate\Http\Request;
@@ -23,6 +24,7 @@ class AppServiceProvider extends ServiceProvider
     public function register(): void
     {
         $this->app->bind(SshConnector::class, PhpseclibConnector::class);
+        $this->app->singleton(AppVersion::class, fn () => AppVersion::make());
     }
 
     /**
