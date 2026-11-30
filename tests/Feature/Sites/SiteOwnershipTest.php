@@ -2,6 +2,7 @@
 
 use App\Models\Database;
 use App\Models\Deployment;
+use App\Models\RedisUser;
 use App\Models\Setting;
 use App\Models\Site;
 use App\Scripts\Script;
@@ -82,10 +83,26 @@ it('writes the database settings into an existing .env on the first deploy only'
     $setup = SiteScripts::create($this->site, $deployment, $database, null, false)->contents;
     $deploy = SiteScripts::deploy($this->site, $deployment, null)->contents;
 
-    $resync = "The database settings in .env match the site's database.";
+    $resync = "The database and Redis settings in .env match the site's own.";
     expect($setup)->toContain($resync)
         ->and(substr($setup, strpos($setup, 'a .env left from an earlier')))->toContain("set_env \"\$SITE_ROOT/shared/.env\" DB_PASSWORD '{$database->password}'")
         ->and($setup)->toContain('claim_site')
         ->and($deploy)->not->toContain($resync)
         ->and($deploy)->toContain('[ -f "$SITE_MARKER" ] || claim_site');
+});
+
+it('writes the Redis settings into an existing .env on the first deploy', function () {
+    $redis = RedisUser::factory()->create(['server_id' => $this->site->server_id, 'site_id' => $this->site->id, 'status' => RedisUser::STATUS_ACTIVE]);
+    $deployment = Deployment::factory()->create(['site_id' => $this->site->id]);
+
+    $setup = SiteScripts::create($this->site->fresh(), $deployment, null, null, false)->contents;
+    $resync = substr($setup, strpos($setup, 'already there (an earlier attempt'));
+
+    expect($resync)
+        ->toContain("set_env \"\$SITE_ROOT/shared/.env\" REDIS_USERNAME '{$redis->username}'")
+        ->toContain("set_env \"\$SITE_ROOT/shared/.env\" REDIS_PASSWORD '{$redis->password}'")
+        ->toContain("set_env \"\$SITE_ROOT/shared/.env\" CACHE_STORE 'redis'")
+        ->toContain('CACHE_DRIVER redis')
+        // Without a database of its own, a Laravel site keeps whatever database settings it has.
+        ->not->toContain('DB_PASSWORD');
 });

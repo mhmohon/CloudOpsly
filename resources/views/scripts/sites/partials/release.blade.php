@@ -106,13 +106,19 @@ if [ ! -s "$SITE_ROOT/shared/.env" ]; then
 @endforeach
 fi
 @endif
-@if (! empty($envDatabase))
-# The setup has just given the database user its password, so a .env left from an earlier
-# attempt or an earlier site with this name gets the current settings too.
-@foreach ($envDatabase as $key => $value)
+@if (! empty($envResync))
+# Setup has just given the database user and Redis user their passwords, so an .env that was
+# already there (an earlier attempt, or the app's own .env.example) gets the current settings.
+@foreach ($envResync as $key => $value)
 set_env "$SITE_ROOT/shared/.env" {{ $key }} {{ $value }}
 @endforeach
-echo "The database settings in .env match the site's database."
+@if (isset($envResync['CACHE_STORE']))
+# Laravel 10 and older read CACHE_DRIVER instead of CACHE_STORE.
+if grep -q '^CACHE_DRIVER=' "$SITE_ROOT/shared/.env"; then
+    set_env "$SITE_ROOT/shared/.env" CACHE_DRIVER redis
+fi
+@endif
+echo "The database and Redis settings in .env match the site's own."
 @endif
 if [ -f "$SITE_ROOT/shared/.env" ]; then
     ln -sfn "$SITE_ROOT/shared/.env" "$RELEASE_DIR/.env"

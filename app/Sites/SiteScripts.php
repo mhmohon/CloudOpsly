@@ -383,7 +383,7 @@ final class SiteScripts
             'staleReleases' => self::staleReleases($site, $deployment),
             'deployScript' => Script::raw(trim((string) $site->deploy_script) ?: 'true'),
             'envDefaults' => $firstDeploy ? self::envDefaults($site, $database) : ($site->type->hasEnvironment() ? [] : null),
-            'envDatabase' => $firstDeploy ? self::envDatabase($site, $database) : null,
+            'envResync' => $firstDeploy ? self::envResync($site, $database) : null,
         ];
 
         if ($site->type === SiteType::WordPress && $site->wordpress_target !== null) {
@@ -433,8 +433,24 @@ final class SiteScripts
     }
 
     /**
-     * The database settings a site's .env must have on its first deploy. They replace what
-     * an existing .env says, since the setup has just given the database user its password.
+     * Settings a site's .env must have after its first deploy, even when an .env was already
+     * there (from an earlier attempt, or the app's own defaults): setup has just given the
+     * database user and Redis user their passwords, so older values would lock the site out.
+     *
+     * @return array<string, string>
+     */
+    private static function envResync(Site $site, ?Database $database): array
+    {
+        $redis = self::setupRedis($site);
+
+        return [
+            ...(array) self::envDatabase($site, $database),
+            ...($redis !== null ? self::redisEnvironment($site, $redis) : []),
+        ];
+    }
+
+    /**
+     * The database settings a Laravel site's .env gets from the database made for it.
      *
      * @return array<string, string>|null
      */
