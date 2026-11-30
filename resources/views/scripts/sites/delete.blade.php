@@ -36,6 +36,11 @@ step "Deleting the database"
 @include('scripts.databases.partials.drop', $database)
 @endif
 
+@if ($redis)
+step "Removing the Redis user"
+@include('scripts.redis.partials.drop', ['optional' => true])
+@endif
+
 step "Removing log files"
 # Nginx keeps a site's logs outside its folder, and rotation adds numbered and gzipped copies.
 @foreach ($logNames as $logName)

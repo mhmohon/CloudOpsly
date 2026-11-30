@@ -76,6 +76,12 @@ import { logs as siteLogs } from '@/routes/sites';
 import { edit as editSshKeys } from '@/routes/ssh-keys';
 import { run as runCommand } from '@/routes/sites/commands';
 import { password as wordpressPassword } from '@/routes/sites/wordpress';
+import {
+    credentials as redisCredentials,
+    destroy as removeRedis,
+    password as resetRedisPassword,
+    store as addRedis,
+} from '@/routes/sites/redis';
 import { show as showTask } from '@/routes/tasks';
 import type {
     DaemonItem,
@@ -99,6 +105,9 @@ type Props = {
         status: string;
         engine: string;
     } | null;
+    redis: RedisDetails | null;
+    redisAvailable: boolean;
+    redisFirstOnServer: boolean;
     daemons: DaemonItem[];
     commands: CommandItem[];
     latestCommand: (TaskDetail & { command: string }) | null;
@@ -106,6 +115,14 @@ type Props = {
 };
 
 type CommandItem = TaskSummary & { command: string };
+
+type RedisDetails = {
+    username: string;
+    prefix: string;
+    database: number;
+    cache_database: number;
+    status: 'creating' | 'active' | 'failed' | 'removing';
+};
 
 type Tab =
     | 'deployments'
@@ -461,7 +478,8 @@ function FixDialog({
 
 /* Overview ----------------------------------------------------------------- */
 
-function Overview({ site, dns, database }: Readonly<Props>) {
+function Overview(props: Readonly<Props>) {
+    const { site, dns, database } = props;
     const [shown, setShown] = useState<string | null>(null);
     const [copied, copy] = useClipboard();
     // Where the code that is served lives: the live release, or the WordPress install.
@@ -626,7 +644,15 @@ function Overview({ site, dns, database }: Readonly<Props>) {
                 </dl>
             </Panel>
 
-            <Panel title={site.type === 'wordpress' ? 'WordPress' : 'Database'}>
+            <Panel
+                title={
+                    site.type === 'wordpress'
+                        ? 'WordPress'
+                        : site.type === 'static'
+                          ? 'Database'
+                          : 'Database & Redis'
+                }
+            >
                 {site.type === 'wordpress' && (
                     <dl className="mb-3 space-y-2 text-sm">
                         <Row label="Admin">
@@ -707,8 +733,291 @@ function Overview({ site, dns, database }: Readonly<Props>) {
                         site needs it.
                     </p>
                 )}
+                {(props.redis !== null || props.redisAvailable) && (
+                    <RedisSection
+                        site={site}
+                        redis={props.redis}
+                        firstOnServer={props.redisFirstOnServer}
+                    />
+                )}
             </Panel>
         </div>
+    );
+}
+
+/* Redis -------------------------------------------------------------------- */
+
+type RedisCredentials = {
+    host: string;
+    port: number;
+    username: string;
+    password: string;
+    prefix: string;
+    database: number;
+    cache_database: number;
+};
+
+function RedisSection({
+    site,
+    redis,
+    firstOnServer,
+}: Readonly<{
+    site: SiteDetail;
+    redis: RedisDetails | null;
+    firstOnServer: boolean;
+}>) {
+    const isAdmin = useIsAdmin();
+    const [credentials, setCredentials] = useState<RedisCredentials | null>(
+        null,
+    );
+    const [copied, copy] = useClipboard();
+    const where =
+        site.type === 'wordpress' ? 'wp-config.php' : "the site's .env";
+
+    async function reveal() {
+        const response = await fetch(redisCredentials(site.id).url, {
+            headers: { Accept: 'application/json' },
+        });
+        setCredentials(await response.json());
+    }
+
+    if (redis === null) {
+        return (
+            <div className="mt-4 border-t pt-4">
+                <p className="mb-3 text-sm text-muted-foreground">
+                    No Redis. The site gets its own Redis user, and the settings
+                    are written into {where}.
+                </p>
+                <AddRedis
+                    site={site}
+                    firstOnServer={firstOnServer}
+                    where={where}
+                />
+            </div>
+        );
+    }
+
+    const busy = redis.status === 'creating' || redis.status === 'removing';
+
+    return (
+        <div className="mt-4 border-t pt-4">
+            <dl className="space-y-2 text-sm">
+                <Row label="Redis">
+                    <span className="inline-flex flex-wrap items-center gap-2">
+                        <span className="font-mono text-xs">
+                            {redis.username}
+                        </span>
+                        {redis.status !== 'active' && (
+                            <Badge
+                                variant={
+                                    redis.status === 'failed'
+                                        ? 'destructive'
+                                        : 'secondary'
+                                }
+                            >
+                                {busy && <Spinner />}
+                                {redis.status === 'creating'
+                                    ? 'Setting up'
+                                    : redis.status === 'removing'
+                                      ? 'Removing'
+                                      : 'Failed'}
+                            </Badge>
+                        )}
+                    </span>
+                </Row>
+                <Row label="Keys">
+                    <span className="font-mono text-xs">{redis.prefix}*</span>
+                </Row>
+                <Row label="Databases">
+                    <span className="font-mono text-xs">
+                        {site.type === 'laravel'
+                            ? `${redis.database} (queues), ${redis.cache_database} (cache)`
+                            : redis.database}
+                    </span>
+                </Row>
+                <Row label="Password">
+                    {credentials ? (
+                        <span className="flex items-center gap-2">
+                            <code className="font-mono text-xs break-all">
+                                {credentials.password}
+                            </code>
+                            <button
+                                type="button"
+                                onClick={() => copy(credentials.password)}
+                                aria-label="Copy Redis password"
+                            >
+                                {copied === credentials.password ? (
+                                    <Check className="size-3.5" />
+                                ) : (
+                                    <Copy className="size-3.5" />
+                                )}
+                            </button>
+                        </span>
+                    ) : (
+                        <button
+                            type="button"
+                            onClick={reveal}
+                            className="inline-flex items-center gap-1 underline underline-offset-2"
+                        >
+                            <Eye className="size-3.5" aria-hidden /> Show
+                        </button>
+                    )}
+                </Row>
+            </dl>
+            {!busy && (
+                <div className="mt-3 flex flex-wrap gap-2">
+                    {redis.status === 'failed' && (
+                        <Form
+                            {...addRedis.form(site.id)}
+                            options={{ preserveScroll: true }}
+                        >
+                            {({ processing }) => (
+                                <Button
+                                    type="submit"
+                                    size="sm"
+                                    variant="outline"
+                                    disabled={processing}
+                                >
+                                    <RotateCw aria-hidden />
+                                    Try again
+                                </Button>
+                            )}
+                        </Form>
+                    )}
+                    {redis.status === 'active' && (
+                        <Form
+                            {...resetRedisPassword.form(site.id)}
+                            options={{ preserveScroll: true }}
+                            onBefore={() =>
+                                window.confirm(
+                                    `Give ${redis.username} a new Redis password? The panel writes it into ${where} and reloads the site.`,
+                                )
+                            }
+                            onSuccess={() => setCredentials(null)}
+                        >
+                            {({ processing }) => (
+                                <Button
+                                    type="submit"
+                                    size="sm"
+                                    variant="outline"
+                                    disabled={processing}
+                                >
+                                    <RotateCcw aria-hidden />
+                                    Reset password
+                                </Button>
+                            )}
+                        </Form>
+                    )}
+                    {isAdmin && (
+                        <Form
+                            {...removeRedis.form(site.id)}
+                            options={{ preserveScroll: true }}
+                            onBefore={() =>
+                                window.confirm(
+                                    site.type === 'laravel'
+                                        ? `Remove Redis from ${site.domain}? Its Redis user and data are deleted, and the cache, queue and sessions go back to the database driver.`
+                                        : `Remove Redis from ${site.domain}? Its Redis user and data are deleted, and the settings are taken out of ${where}.`,
+                                )
+                            }
+                        >
+                            {({ processing }) => (
+                                <Button
+                                    type="submit"
+                                    size="sm"
+                                    variant="ghost"
+                                    className="text-destructive"
+                                    disabled={processing}
+                                >
+                                    <Trash2 aria-hidden />
+                                    Remove Redis
+                                </Button>
+                            )}
+                        </Form>
+                    )}
+                </div>
+            )}
+        </div>
+    );
+}
+
+function AddRedis({
+    site,
+    firstOnServer,
+    where,
+}: Readonly<{ site: SiteDetail; firstOnServer: boolean; where: string }>) {
+    const [open, setOpen] = useState(false);
+
+    return (
+        <Dialog open={open} onOpenChange={setOpen}>
+            <DialogTrigger asChild>
+                <Button size="sm" variant="outline">
+                    <Plus aria-hidden />
+                    Add Redis
+                </Button>
+            </DialogTrigger>
+            <DialogContent>
+                <DialogHeader>
+                    <DialogTitle>Add Redis to {site.domain}?</DialogTitle>
+                    <DialogDescription>
+                        The site gets its own Redis user. It can only reach its
+                        own keys, and has its own databases, so clearing its
+                        cache leaves other sites alone.
+                    </DialogDescription>
+                </DialogHeader>
+                <ul className="list-disc space-y-1 pl-5 text-sm text-muted-foreground">
+                    <li>The username and password are written into {where}.</li>
+                    {site.type === 'laravel' && (
+                        <>
+                            <li>
+                                The cache, queue and sessions switch to Redis.
+                                People who are signed in are signed out once.
+                            </li>
+                            <li>
+                                Jobs still waiting in the old queue are not
+                                moved over.
+                            </li>
+                        </>
+                    )}
+                    {site.type === 'wordpress' && (
+                        <li>
+                            WordPress uses them once an object cache plugin,
+                            such as Redis Object Cache, is installed.
+                        </li>
+                    )}
+                </ul>
+                {firstOnServer && (
+                    <Alert>
+                        <AlertTriangle aria-hidden />
+                        <AlertTitle>
+                            First site with Redis on {site.server?.name}
+                        </AlertTitle>
+                        <AlertDescription>
+                            Redis on this server will require a username and
+                            password from now on. Anything that connects without
+                            one loses access, such as an app set up outside the
+                            panel.
+                        </AlertDescription>
+                    </Alert>
+                )}
+                <DialogFooter>
+                    <DialogClose asChild>
+                        <Button variant="outline">Cancel</Button>
+                    </DialogClose>
+                    <Form
+                        {...addRedis.form(site.id)}
+                        options={{ preserveScroll: true }}
+                        onSuccess={() => setOpen(false)}
+                    >
+                        {({ processing }) => (
+                            <Button type="submit" disabled={processing}>
+                                {processing && <Spinner />}
+                                Add Redis
+                            </Button>
+                        )}
+                    </Form>
+                </DialogFooter>
+            </DialogContent>
+        </Dialog>
     );
 }
 
@@ -1764,6 +2073,7 @@ function DeleteSite({
                             configuration, Nginx logs, background processes,
                             scheduler and SSL certificate
                         </li>
+                        <li>Its Redis user and Redis data, if it has them</li>
                     </ul>
                     {hasDatabase && (
                         <label className="flex items-start gap-3 text-sm">

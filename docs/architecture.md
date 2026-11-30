@@ -12,7 +12,7 @@
 ```
 
 - **Panel web app.** Laravel serves the React pages through Inertia. It never runs a slow operation inside a web request. It records what should happen and hands it to the queue.
-- **Queue worker.** A background process (`php artisan queue:work`) that does the real work: opening SSH connections, running scripts, calling GitHub. The queue uses the database driver, so no Redis is needed for the panel itself.
+- **Queue worker.** [Laravel Horizon](https://laravel.com/docs/horizon) (`php artisan horizon`), which does the real work: opening SSH connections, running scripts, calling GitHub. The queue runs on Redis on the panel's own machine. Admins see the workers, pending jobs and failures at `/horizon` (**Queue** in the sidebar). Settings are in `config/horizon.php`. The worker timeout (1950 s) and Redis `retry_after` (2000 s) sit above the longest task, 1800 s plus the job's 120 s margin, so a long deploy is never handed to a second worker while it is still running.
 - **Panel database.** SQLite. It holds servers, sites, databases, deployments, tasks and the GitHub App credentials.
 - **Managed servers.** Plain Ubuntu servers. The panel installs no agent on them. Everything happens through SSH connections that the panel opens, so a managed server never needs to reach the panel.
 - **GitHub.** The panel calls the GitHub API to list repositories and get short-lived tokens for cloning. GitHub calls the panel's webhook when code is pushed.

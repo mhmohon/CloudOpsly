@@ -42,6 +42,9 @@ if id -u {{ $site['user'] }} >/dev/null 2>&1 && [ "$(id -u {{ $site['user'] }})"
 fi
 rm -rf "/home/"{{ $site['user'] }}
 @endif
+@if ($site['redis'] && ! $removeSoftware)
+@include('scripts.redis.partials.drop', ['redis' => $site['redis'], 'optional' => true])
+@endif
 @endforeach
 @unless ($removeSoftware)
 # The software stays, so it is reloaded without the removed sites.

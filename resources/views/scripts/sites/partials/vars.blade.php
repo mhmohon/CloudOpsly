@@ -25,6 +25,15 @@ set_env() {
     fi
 }
 
+# Remove KEY=... from an env file, when it is there.
+unset_env() {
+    local file="$1" key="$2"
+    [ -f "$file" ] || return 0
+    KEY="$key" awk 'BEGIN { k = ENVIRON["KEY"] } index($0, k "=") != 1 { print }' "$file" > "$file.panel-tmp"
+    cat "$file.panel-tmp" > "$file"
+    rm -f "$file.panel-tmp"
+}
+
 # Clone one branch of a repository into a folder, without its history.
 #
 # A download that is cut off cannot be continued, so it is started again, up to three

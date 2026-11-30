@@ -2,6 +2,7 @@
 
 namespace App\Sites;
 
+use App\Databases\RedisManager;
 use App\Enums\DatabaseEngine;
 use App\Enums\DeploymentStatus;
 use App\Enums\SiteStatus;
@@ -24,14 +25,14 @@ use Illuminate\Support\Str;
  */
 class SiteCreator
 {
-    public function __construct(private GitHubClient $github, private Dns $dns) {}
+    public function __construct(private GitHubClient $github, private Dns $dns, private RedisManager $redis) {}
 
     /**
      * @param  array{
      *     domain: string, aliases?: list<string>, type: SiteType, repository?: string|null,
      *     installation?: GithubInstallation|null, branch?: string|null, php_version?: string|null,
      *     web_directory?: string, deploy_script?: string|null, auto_deploy?: bool, spa_fallback?: bool,
-     *     database?: DatabaseEngine|null, wordpress?: array{title: string, user: string, email: string}|null,
+     *     database?: DatabaseEngine|null, redis?: bool, wordpress?: array{title: string, user: string, email: string}|null,
      *     wordpress_target?: string|null,
      * }  $input
      */
@@ -83,6 +84,10 @@ class SiteCreator
                 ]);
             }
 
+            if (($input['redis'] ?? false) && $type->supportsRedis()) {
+                $this->redis->record($site);
+            }
+
             return $site;
         });
 
@@ -99,7 +104,7 @@ class SiteCreator
      */
     public function setup(Site $site, ?User $user = null, ?string $wordpressTitle = null, bool $resume = false): Task
     {
-        $site->load('server', 'database', 'installation', 'setupTask');
+        $site->load('server', 'database', 'redisUser', 'installation', 'setupTask');
         $usesReleases = $site->type->usesReleases();
         $fingerprint = SiteScripts::setupFingerprint($site, $site->database);
 
