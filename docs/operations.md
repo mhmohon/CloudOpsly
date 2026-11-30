@@ -65,4 +65,6 @@ php artisan migrate --force
 php artisan optimize:clear
 ```
 
+On shared hosting, `npm run build` may stop with "Vite+ panicked … The global thread pool has not been initialized … Resource temporarily unavailable". The account may only start a few threads, and the build starts one per CPU core. Use `npm run build:server` instead: the same build, limited to a few threads. If that still fails, check the limit with `ulimit -u`. Or build on your own machine from the same commit and upload `public/build` to the server.
+
 The foot of the sidebar shows the commit the panel runs, linked to it on GitHub. `npm run build` writes the commit it built from into `public/build/version.json`. When that differs from the code's commit, or a build predates this file, owners and admins see a notice in the corner of every page. It is plain HTML, so it shows even while the old pages are still loaded. The sidebar marks it **old build**.
