@@ -7,6 +7,29 @@ SITE_ROOT=$SITE_HOME/$SITE_DIR
 SITE_BIN=$SITE_HOME/.panel-bin
 SITE_PATH="$SITE_BIN:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
 
+# Which panel and site own this folder: "<panel id> site-<id> <panel address>". Setup and
+# deploys write it; every site script stops when another panel's site is in the same place,
+# so two panels managing one server cannot overwrite each other's site.
+SITE_OWNER={{ $owner ?? '' }}
+SITE_MARKER="$SITE_ROOT/.panel-site"
+if [ -n "$SITE_OWNER" ] && [ -f "$SITE_MARKER" ]; then
+    read -r marker_panel marker_site marker_address < "$SITE_MARKER" || true
+    read -r owner_panel owner_site _ <<< "$SITE_OWNER"
+    if [ "${marker_panel:-}" != "$owner_panel" ] || [ "${marker_site:-}" != "$owner_site" ]; then
+        echo "$SITE_ROOT belongs to another site, set up by ${marker_address:-another panel}."
+        echo "Two panels (or a site this panel no longer has) are using the same folder, database user and domain."
+        echo "Manage this site from the panel that set it up, or remove it there first. Nothing was changed."
+        exit 1
+    fi
+fi
+
+# Record this panel and site as the folder's owner.
+claim_site() {
+    [ -n "$SITE_OWNER" ] || return 0
+    printf '%s\n' "$SITE_OWNER" > "$SITE_MARKER"
+    chmod 644 "$SITE_MARKER"
+}
+
 # Run a command as the site user, with the site's PHP first on PATH.
 as_site() {
     sudo -u "$SITE_USER" -H env PATH="$SITE_PATH" HOME="$SITE_HOME" "$@"

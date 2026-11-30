@@ -29,6 +29,7 @@ setfacl -m u:www-data:x "$SITE_ROOT/shared"
 ln -sfn /usr/bin/php{{ $phpVersion }} "$SITE_BIN/php"
 @endif
 grep -qs 'panel-bin' "$SITE_HOME/.profile" || echo 'export PATH="$HOME/.panel-bin:$PATH"' >> "$SITE_HOME/.profile"
+claim_site
 @if (count($sshKeys ?? []) > 0)
 write_panel_keys "$SITE_USER"
 @endif

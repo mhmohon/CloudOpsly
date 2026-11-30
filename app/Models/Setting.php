@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Str;
 
 /**
  * Panel-wide settings, such as the public URL GitHub sends webhooks to.
@@ -37,6 +38,24 @@ class Setting extends Model
         $url = self::get(self::PUBLIC_URL);
 
         return $url === null || $url === '' ? null : rtrim($url, '/');
+    }
+
+    public const PANEL_ID = 'panel_id';
+
+    /**
+     * A random id for this panel, made once. Written next to every site the panel sets up,
+     * so a second panel managing the same server cannot take a site over by accident.
+     */
+    public static function panelId(): string
+    {
+        $id = self::get(self::PANEL_ID);
+
+        if ($id === null || $id === '') {
+            $id = Str::lower(Str::random(16));
+            self::put(self::PANEL_ID, $id);
+        }
+
+        return $id;
     }
 
     /**

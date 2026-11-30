@@ -326,6 +326,9 @@ function Header({ site }: Readonly<{ site: SiteDetail }>) {
                         Visit
                     </a>
                 </Button>
+                {site.status === 'active' && site.is_test_domain && (
+                    <ChangeDomain site={site} inHeader />
+                )}
                 {site.status === 'active' && site.repository && (
                     <Form
                         {...deploy.form(site.id)}
@@ -2079,7 +2082,10 @@ function Processes({
 
 /* Delete ------------------------------------------------------------------- */
 
-function ChangeDomain({ site }: Readonly<{ site: SiteDetail }>) {
+function ChangeDomain({
+    site,
+    inHeader = false,
+}: Readonly<{ site: SiteDetail; inHeader?: boolean }>) {
     const [open, setOpen] = useState(false);
     const form = useForm({ domain: '' });
     const title = site.is_test_domain ? 'Go live' : 'Change domain';
@@ -2095,8 +2101,10 @@ function ChangeDomain({ site }: Readonly<{ site: SiteDetail }>) {
         >
             <DialogTrigger asChild>
                 <Button
-                    size="sm"
-                    variant={site.is_test_domain ? 'default' : 'outline'}
+                    size={inHeader ? 'default' : 'sm'}
+                    variant={
+                        site.is_test_domain && !inHeader ? 'default' : 'outline'
+                    }
                 >
                     <Globe aria-hidden />
                     {title}

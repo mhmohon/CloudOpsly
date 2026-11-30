@@ -90,6 +90,8 @@ touch "$SITE_ROOT/shared/database.sqlite"
 setfacl -m u:www-data:x "$SITE_ROOT/shared/storage" "$SITE_ROOT/shared/storage/app"
 setfacl -R -m u:www-data:rX,d:u:www-data:rX "$SITE_ROOT/shared/storage/app/public"
 @endif
+# Sites set up before the panel marked its folders are claimed on their next deploy.
+[ -f "$SITE_MARKER" ] || claim_site
 @if ($envDefaults !== null)
 if [ ! -s "$SITE_ROOT/shared/.env" ]; then
     if [ -f "$RELEASE_DIR/.env.example" ]; then
@@ -103,6 +105,14 @@ if [ ! -s "$SITE_ROOT/shared/.env" ]; then
     set_env "$SITE_ROOT/shared/.env" {{ $key }} {{ $value }}
 @endforeach
 fi
+@endif
+@if (! empty($envDatabase))
+# The setup has just given the database user its password, so a .env left from an earlier
+# attempt or an earlier site with this name gets the current settings too.
+@foreach ($envDatabase as $key => $value)
+set_env "$SITE_ROOT/shared/.env" {{ $key }} {{ $value }}
+@endforeach
+echo "The database settings in .env match the site's database."
 @endif
 if [ -f "$SITE_ROOT/shared/.env" ]; then
     ln -sfn "$SITE_ROOT/shared/.env" "$RELEASE_DIR/.env"
