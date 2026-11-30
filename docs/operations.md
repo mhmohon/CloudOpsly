@@ -75,7 +75,7 @@ Every push to `master` runs `.github/workflows/deploy.yml`. It runs the tests (t
 2. over SSH, moves the host's code to the exact commit that was tested (`git fetch` + `git merge --ff-only`)
 3. runs `composer install --no-dev --optimize-autoloader`
 4. replaces `public/build` with the build from step 1
-5. runs `php artisan migrate --force`, `optimize:clear` and `horizon:terminate`
+5. runs `deploy/after-deploy.sh` on the host: `migrate --force`, `optimize:clear` and `horizon:terminate` (skipped when Redis is not reachable). Add any other commands that should run after each deploy to that file.
 
 Deploys run one at a time. It can also be started by hand from the **Actions** tab (**deploy → Run workflow**).
 
