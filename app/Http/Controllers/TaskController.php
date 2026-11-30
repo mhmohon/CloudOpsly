@@ -52,7 +52,7 @@ class TaskController extends Controller
                 'A newer provisioning run exists for this server.',
             );
 
-            $retry = $provisioner->provision($server, $request->user());
+            $retry = $provisioner->provision($server, $request->user(), Provisioner::retryIsFresh($task));
             abort_if($retry === null, 409, 'This server is already being provisioned.');
 
             return to_route('tasks.show', $retry);
