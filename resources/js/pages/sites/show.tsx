@@ -49,6 +49,7 @@ import { Spinner } from '@/components/ui/spinner';
 import { Textarea } from '@/components/ui/textarea';
 import { useClipboard } from '@/hooks/use-clipboard';
 import { duration, timeAgo } from '@/lib/format';
+import { requestJson } from '@/lib/json';
 import { cn, firstError } from '@/lib/utils';
 import {
     index as databasesIndex,
@@ -58,6 +59,7 @@ import { show as showServer } from '@/routes/servers';
 import {
     deploy,
     destroy,
+    dnsCheck,
     domain as changeDomain,
     environment,
     index,
@@ -2082,13 +2084,52 @@ function Processes({
 
 /* Delete ------------------------------------------------------------------- */
 
+type DnsCheck = {
+    domain: string;
+    server_ip: string;
+    taken: boolean;
+    status: 'here' | 'mixed' | 'proxied' | 'elsewhere' | 'none';
+    a: string[];
+    aaaa: string[];
+    cname: string | null;
+    others: string[];
+};
+
+/**
+ * Moves the site to another domain. The domain's DNS is looked up first, so the
+ * dialog can say whether visitors (and Let's Encrypt) will reach this server.
+ */
 function ChangeDomain({
     site,
     inHeader = false,
 }: Readonly<{ site: SiteDetail; inHeader?: boolean }>) {
     const [open, setOpen] = useState(false);
     const form = useForm({ domain: '' });
+    const [check, setCheck] = useState<DnsCheck | null>(null);
+    const [checking, setChecking] = useState(false);
+    const [checkError, setCheckError] = useState<string | null>(null);
     const title = site.is_test_domain ? 'Go live' : 'Change domain';
+    // A check only counts for the domain it was made for.
+    const checked = check !== null && check.domain === form.data.domain;
+    const ready = checked && check.status === 'here';
+
+    async function runCheck() {
+        setChecking(true);
+        setCheckError(null);
+        try {
+            setCheck(
+                await requestJson<DnsCheck>(
+                    dnsCheck(site.id, { query: { domain: form.data.domain } })
+                        .url,
+                ),
+            );
+        } catch (e) {
+            setCheck(null);
+            setCheckError((e as Error).message);
+        } finally {
+            setChecking(false);
+        }
+    }
 
     return (
         <Dialog
@@ -2097,6 +2138,8 @@ function ChangeDomain({
                 setOpen(next);
                 form.reset();
                 form.clearErrors();
+                setCheck(null);
+                setCheckError(null);
             }}
         >
             <DialogTrigger asChild>
@@ -2114,6 +2157,10 @@ function ChangeDomain({
                 <form
                     onSubmit={(e) => {
                         e.preventDefault();
+                        if (!checked) {
+                            void runCheck();
+                            return;
+                        }
                         form.put(changeDomain(site.id).url, {
                             preserveScroll: true,
                             onSuccess: () => setOpen(false),
@@ -2153,31 +2200,190 @@ function ChangeDomain({
                             autoFocus
                             required
                         />
-                        <p className="text-sm text-muted-foreground">
-                            Point its DNS A record to {site.server_ip}. SSL is
-                            issued automatically once it does.
-                        </p>
+                        {!checked && !checkError && (
+                            <p className="text-sm text-muted-foreground">
+                                Point its DNS A record to {site.server_ip}. The
+                                panel checks it before moving the site.
+                            </p>
+                        )}
+                        {checkError && <InputError message={checkError} />}
                         <InputError message={form.errors.domain} />
                     </div>
+
+                    {checked && <DnsResult check={check} />}
+
                     <DialogFooter>
                         <DialogClose asChild>
                             <Button type="button" variant="outline">
                                 Cancel
                             </Button>
                         </DialogClose>
+                        {checked && (
+                            <Button
+                                type="button"
+                                variant="ghost"
+                                onClick={() => void runCheck()}
+                                disabled={checking}
+                            >
+                                {checking ? (
+                                    <Spinner />
+                                ) : (
+                                    <RotateCw aria-hidden />
+                                )}
+                                Check again
+                            </Button>
+                        )}
                         <Button
                             type="submit"
+                            variant={!checked || ready ? 'default' : 'outline'}
                             disabled={
-                                form.processing || form.data.domain === ''
+                                form.processing ||
+                                checking ||
+                                form.data.domain === '' ||
+                                (checked && check.taken)
                             }
                         >
-                            {form.processing && <Spinner />}
-                            {title}
+                            {(form.processing || (checking && !checked)) && (
+                                <Spinner />
+                            )}
+                            {!checked
+                                ? 'Check DNS'
+                                : ready
+                                  ? title
+                                  : `${title} anyway`}
                         </Button>
                     </DialogFooter>
                 </form>
             </DialogContent>
         </Dialog>
+    );
+}
+
+/** What the domain's records mean, in words, with the records themselves. */
+function DnsResult({ check }: Readonly<{ check: DnsCheck }>) {
+    if (check.taken) {
+        return (
+            <Notice tone="bad" title="Another site already uses this domain">
+                Move or delete that site first.
+            </Notice>
+        );
+    }
+
+    const records = (
+        <dl className="mt-2 grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5 font-mono text-xs">
+            {check.cname && (
+                <>
+                    <dt className="text-muted-foreground">CNAME</dt>
+                    <dd className="break-all">{check.cname}</dd>
+                </>
+            )}
+            <dt className="text-muted-foreground">A</dt>
+            <dd className="break-all">
+                {check.a.length ? check.a.join(', ') : 'none'}
+            </dd>
+            {check.aaaa.length > 0 && (
+                <>
+                    <dt className="text-muted-foreground">AAAA</dt>
+                    <dd className="break-all">{check.aaaa.join(', ')}</dd>
+                </>
+            )}
+        </dl>
+    );
+
+    const ipv6 =
+        check.aaaa.length > 0 && check.status !== 'none' ? (
+            <p className="mt-2">
+                It also has IPv6 (AAAA) records. Let&apos;s Encrypt tries IPv6
+                first, so they must reach this server too, or SSL fails. Remove
+                them if the server has no IPv6.
+            </p>
+        ) : null;
+
+    switch (check.status) {
+        case 'here':
+            return (
+                <Notice
+                    tone={check.aaaa.length ? 'warn' : 'good'}
+                    title={`Points to this server (${check.server_ip})`}
+                >
+                    Visitors reach the site as soon as it moves, and SSL is
+                    issued right away.
+                    {ipv6}
+                    {records}
+                </Notice>
+            );
+        case 'mixed':
+            return (
+                <Notice tone="warn" title="Points here and somewhere else">
+                    Some visitors would reach {check.others.join(', ')} instead,
+                    and SSL can fail. Leave only {check.server_ip} in the A
+                    records.
+                    {ipv6}
+                    {records}
+                </Notice>
+            );
+        case 'proxied':
+            return (
+                <Notice tone="warn" title="Behind Cloudflare's proxy">
+                    Its records show Cloudflare, not where Cloudflare sends
+                    visitors. Make sure the A record in Cloudflare is{' '}
+                    {check.server_ip}, and switch the proxy off (grey cloud)
+                    until SSL is issued.
+                    {records}
+                </Notice>
+            );
+        case 'elsewhere':
+            return (
+                <Notice tone="bad" title="Points to another server">
+                    Visitors still reach {check.others.join(', ')}. Change the A
+                    record to {check.server_ip}. You can move the site now; it
+                    is reached, and SSL issued, once the change has spread
+                    (minutes to a few hours).
+                    {ipv6}
+                    {records}
+                </Notice>
+            );
+        default:
+            return (
+                <Notice tone="bad" title="No DNS record yet">
+                    Add an A record for {check.domain} pointing to{' '}
+                    {check.server_ip} at your domain&apos;s DNS provider. You
+                    can move the site now; SSL is issued once the record works.
+                </Notice>
+            );
+    }
+}
+
+function Notice({
+    tone,
+    title,
+    children,
+}: Readonly<{
+    tone: 'good' | 'warn' | 'bad';
+    title: string;
+    children: ReactNode;
+}>) {
+    const Icon = tone === 'good' ? Check : AlertTriangle;
+
+    return (
+        <div
+            role="status"
+            className={cn(
+                'flex gap-2.5 rounded-lg border px-3 py-2.5 text-sm',
+                tone === 'good' &&
+                    'border-emerald-500/30 bg-emerald-500/10 text-emerald-900 dark:text-emerald-200',
+                tone === 'warn' &&
+                    'border-amber-500/30 bg-amber-500/10 text-amber-900 dark:text-amber-200',
+                tone === 'bad' &&
+                    'border-red-500/30 bg-red-500/10 text-red-900 dark:text-red-200',
+            )}
+        >
+            <Icon className="mt-0.5 size-4 shrink-0" aria-hidden />
+            <div className="min-w-0">
+                <p className="font-medium">{title}</p>
+                <div className="opacity-90">{children}</div>
+            </div>
+        </div>
     );
 }
 

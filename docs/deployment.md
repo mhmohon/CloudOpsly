@@ -263,7 +263,7 @@ A site can start on a **live domain** (your real one) or a **test domain** that 
 - Test domains need a server with an IPv4 address.
 - On a public IP the panel issues an SSL certificate for the test domain during setup. On a private IP (such as a local VM) it skips SSL, since Let's Encrypt cannot reach it.
 
-**Go live** (shown as **Change domain** for sites already on a live domain) moves a site to another domain. It is in the page header and the Domain panel once the site's setup has finished:
+**Go live** (shown as **Change domain** for sites already on a live domain) moves a site to another domain. It is in the page header and the Domain panel once the site's setup has finished. Before it moves anything, **Check DNS** looks up the new domain's A, AAAA and CNAME records and says what they mean: it points to this server, to this server and another, to another server (such as the old host), only to Cloudflare's proxy, or nowhere yet. IPv6 records are flagged, since Let's Encrypt tries them first. **Go live** is the main button only when the domain points here; otherwise it reads **Go live anyway**, and SSL waits until DNS reaches the server. Then:
 
 1. Nginx is written for the new domain and the old config is removed. The old domain stops working.
 2. Laravel: `APP_URL` is updated in the shared `.env` and the config is cached again. WordPress: `wp search-replace` rewrites links in the database, then `home` and `siteurl` are set.
