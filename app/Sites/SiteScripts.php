@@ -89,11 +89,15 @@ final class SiteScripts
     /**
      * @param  string|null  $resumeFrom  the step a retry continues from, see resumeStep()
      */
-    public static function deploy(Site $site, Deployment $deployment, ?string $token, ?string $resumeFrom = null): Script
+    /**
+     * @param  string|null  $commit  Build from this exact commit rather than the branch's newest one.
+     */
+    public static function deploy(Site $site, Deployment $deployment, ?string $token, ?string $resumeFrom = null, ?string $commit = null): Script
     {
         return self::resumable('scripts.sites.deploy', [
             ...self::base($site),
             ...self::release($site, $deployment, $token, null, firstDeploy: false),
+            'commit' => $commit !== null && preg_match('/^[0-9a-f]{40}$/', $commit) === 1 ? $commit : null,
         ], $resumeFrom);
     }
 

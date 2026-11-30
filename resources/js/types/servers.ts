@@ -112,4 +112,58 @@ export type ServerDetail = {
     provisioned_at: string | null;
     host_key_fingerprint: string | null;
     services: string[];
+    update_settings: UpdateSettings;
+    last_seen_at: string | null;
+};
+
+export type UpdateSettings = {
+    enabled: boolean;
+    reboot: boolean;
+    reboot_time: string;
+    saved: boolean;
+};
+
+export type AlertSummary = {
+    id: number;
+    type: string;
+    severity: 'critical' | 'warning';
+    title: string;
+    message: string;
+    server: { id: number; name: string } | null;
+    site: { id: number; domain: string } | null;
+    opened_at: string;
+    last_seen_at: string;
+    resolved_at: string | null;
+};
+
+export type UpgradablePackage = {
+    name: string;
+    from: string;
+    to: string;
+    security: boolean;
+};
+
+export type MetricPoint = {
+    t: string;
+    cpu: number | null;
+    memory: number;
+    disk: number;
+    load: number;
+};
+
+export type BackupRun = {
+    id: number;
+    status: 'running' | 'succeeded' | 'failed';
+    files: {
+        type: 'database' | 'site';
+        name: string;
+        engine: string | null;
+        size: number | null;
+    }[];
+    size_bytes: number | null;
+    error: string | null;
+    task_id: number | null;
+    user: string | null;
+    created_at: string | null;
+    finished_at: string | null;
 };

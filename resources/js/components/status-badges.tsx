@@ -64,10 +64,12 @@ const deploymentStatus: Record<
     DeploymentStatus,
     { tone: Tone; label: string }
 > = {
+    waiting: { tone: 'busy', label: 'Waiting for checks' },
     queued: { tone: 'muted', label: 'Queued' },
     running: { tone: 'busy', label: 'Deploying' },
     succeeded: { tone: 'good', label: 'Deployed' },
     failed: { tone: 'bad', label: 'Failed' },
+    skipped: { tone: 'muted', label: 'Not deployed' },
 };
 
 export function DeploymentStatusBadge({

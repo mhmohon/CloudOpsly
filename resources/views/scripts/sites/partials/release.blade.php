@@ -57,6 +57,14 @@ fi
 if step "Fetching the code"; then
     mkdir -p "$SITE_ROOT/releases"
     clone_branch "$REPOSITORY_URL" {{ $branch }} "$RELEASE_DIR"
+@if (! empty($commit))
+    # This deploy waited for the checks on one commit, so it ships that commit even if the branch moved on.
+    if [ "$(git -C "$RELEASE_DIR" rev-parse HEAD)" != {{ $commit }} ]; then
+        echo "The branch has moved on since the checked commit, so that commit is fetched."
+        git -C "$RELEASE_DIR" fetch --quiet --depth 1 origin {{ $commit }}
+        git -C "$RELEASE_DIR" checkout --quiet --detach FETCH_HEAD
+    fi
+@endif
     chown -R "$SITE_USER:$SITE_USER" "$RELEASE_DIR"
     report_commit
     echo "Fetched $(release_commit '%h %s')"

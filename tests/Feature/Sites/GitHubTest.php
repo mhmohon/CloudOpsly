@@ -125,8 +125,10 @@ it('builds a manifest that points GitHub back at the panel', function () {
     expect($manifest['url'])->toBe('https://panel.example.com')
         ->and($manifest['hook_attributes'])->toBe(['url' => 'https://panel.example.com/webhooks/github', 'active' => true])
         ->and($manifest['redirect_url'])->toBe('https://panel.example.com/settings/github/callback')
-        ->and($manifest['default_permissions'])->toBe(['contents' => 'read', 'metadata' => 'read'])
-        ->and($manifest['default_events'])->toBe(['push'])
+        ->and($manifest['default_permissions'])->toBe([
+            'contents' => 'read', 'metadata' => 'read', 'checks' => 'read', 'statuses' => 'write', 'deployments' => 'write',
+        ])
+        ->and($manifest['default_events'])->toBe(['push', 'check_suite', 'status'])
         ->and($manifest['public'])->toBeFalse()
         ->and(strlen($manifest['name']))->toBeLessThanOrEqual(34);
 });

@@ -13,4 +13,6 @@ export type NavItem = {
     isActive?: boolean;
     /** Shown only to owners and admins. */
     adminOnly?: boolean;
+    /** A count shown beside the title, such as open alerts. */
+    badge?: number;
 };

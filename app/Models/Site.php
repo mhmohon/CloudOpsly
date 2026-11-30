@@ -5,6 +5,7 @@ namespace App\Models;
 use App\Enums\SiteStatus;
 use App\Enums\SiteType;
 use App\Sites\SiteNaming;
+use Carbon\CarbonImmutable;
 use Database\Factories\SiteFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -18,6 +19,9 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
  * @property SiteType $type
  * @property SiteStatus $status
  * @property list<string>|null $aliases
+ * @property CarbonImmutable|null $uptime_checked_at
+ * @property CarbonImmutable|null $ssl_expires_at
+ * @property CarbonImmutable|null $ssl_checked_at
  */
 class Site extends Model
 {
@@ -43,6 +47,8 @@ class Site extends Model
         'web_directory',
         'deploy_script',
         'auto_deploy',
+        'wait_for_checks',
+        'deploy_hook_token',
         'spa_fallback',
         'scheduler',
         'ssl_status',
@@ -55,7 +61,7 @@ class Site extends Model
         'setup_task_id',
     ];
 
-    protected $hidden = ['wordpress_admin_password'];
+    protected $hidden = ['wordpress_admin_password', 'deploy_hook_token'];
 
     protected function casts(): array
     {
@@ -64,10 +70,17 @@ class Site extends Model
             'status' => SiteStatus::class,
             'aliases' => 'array',
             'auto_deploy' => 'boolean',
+            'wait_for_checks' => 'boolean',
+            'deploy_hook_token' => 'encrypted',
             'spa_fallback' => 'boolean',
             'scheduler' => 'boolean',
             'node_port' => 'integer',
             'wordpress_admin_password' => 'encrypted',
+            'uptime_failures' => 'integer',
+            'uptime_response_ms' => 'integer',
+            'uptime_checked_at' => 'datetime',
+            'ssl_expires_at' => 'datetime',
+            'ssl_checked_at' => 'datetime',
         ];
     }
 
@@ -122,6 +135,18 @@ class Site extends Model
     public function url(): string
     {
         return ($this->ssl_status === 'issued' ? 'https://' : 'http://').$this->domain;
+    }
+
+    /**
+     * The secret address CI tools call to deploy the site, or null while it is turned off.
+     */
+    public function deployHookUrl(): ?string
+    {
+        if ($this->deploy_hook_token === null) {
+            return null;
+        }
+
+        return Setting::panelUrl().'/hooks/deploy/'.$this->id.'/'.$this->deploy_hook_token;
     }
 
     /** @return BelongsTo<Server, $this> */

@@ -12,6 +12,18 @@ use Illuminate\Support\Str;
  */
 class AppSetup
 {
+    /**
+     * What the App may do: read code to deploy it, read CI results to wait for them,
+     * and write commit statuses and deployments to show each deploy's result on GitHub.
+     */
+    public const PERMISSIONS = [
+        'contents' => 'read',
+        'metadata' => 'read',
+        'checks' => 'read',
+        'statuses' => 'write',
+        'deployments' => 'write',
+    ];
+
     public function __construct(private GitHubClient $github) {}
 
     /**
@@ -31,17 +43,14 @@ class AppSetup
             'redirect_url' => $panel.'/settings/github/callback',
             'setup_url' => $panel.'/settings/github/installed',
             'setup_on_update' => true,
-            'default_permissions' => [
-                'contents' => 'read',
-                'metadata' => 'read',
-            ],
+            'default_permissions' => self::PERMISSIONS,
         ];
 
         // GitHub refuses a webhook it cannot reach, even an inactive one, so a panel on
         // localhost gets an app without one. Deploy buttons still work; pushes do not.
         if (self::reachable($panel)) {
             $manifest['hook_attributes'] = ['url' => $panel.'/webhooks/github', 'active' => true];
-            $manifest['default_events'] = ['push'];
+            $manifest['default_events'] = ['push', 'check_suite', 'status'];
         }
 
         return $manifest;
@@ -96,6 +105,39 @@ class AppSetup
         ]);
     }
 
+    /**
+     * Permissions the App asks for that an installation has not been granted, by name.
+     *
+     * @return list<string>
+     */
+    public static function missingPermissions(GithubInstallation $installation): array
+    {
+        $missing = [];
+
+        foreach (self::PERMISSIONS as $permission => $level) {
+            if (! $installation->can($permission, $level)) {
+                $missing[] = $permission;
+            }
+        }
+
+        return $missing;
+    }
+
+    /**
+     * The App's permissions page on GitHub, where new permissions are added to an App made before them.
+     */
+    public static function permissionsUrl(GithubApp $app): string
+    {
+        $ownedByOrganization = GithubInstallation::query()
+            ->where('account_login', $app->owner_login)
+            ->where('account_type', 'Organization')
+            ->exists();
+
+        return $ownedByOrganization
+            ? 'https://github.com/organizations/'.rawurlencode($app->owner_login).'/settings/apps/'.rawurlencode($app->slug).'/permissions'
+            : 'https://github.com/settings/apps/'.rawurlencode($app->slug).'/permissions';
+    }
+
     public static function installUrl(GithubApp $app): string
     {
         return 'https://github.com/apps/'.rawurlencode($app->slug).'/installations/new';
@@ -118,8 +160,12 @@ class AppSetup
                     'account_type' => (string) ($installation['account']['type'] ?? 'User'),
                     'avatar_url' => $installation['account']['avatar_url'] ?? null,
                     'repository_selection' => $installation['repository_selection'] ?? null,
+                    'permissions' => is_array($installation['permissions'] ?? null) ? $installation['permissions'] : null,
                 ],
             );
+
+            // A token made before new permissions were accepted does not carry them.
+            GitHubClient::forgetInstallationToken((int) $installation['id']);
         }
 
         GithubInstallation::query()->whereNotIn('installation_id', $seen)->delete();

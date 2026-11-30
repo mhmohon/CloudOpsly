@@ -38,4 +38,12 @@ class Setting extends Model
 
         return $url === null || $url === '' ? null : rtrim($url, '/');
     }
+
+    /**
+     * The panel's own address for links in messages and on GitHub: the public URL when set.
+     */
+    public static function panelUrl(): string
+    {
+        return self::publicUrl() ?? rtrim((string) config('app.url'), '/');
+    }
 }

@@ -18,7 +18,10 @@ import InputError from '@/components/input-error';
 import { ServerStatusBadge } from '@/components/server-status-badge';
 import { TaskProgress } from '@/components/task-progress';
 import { useIsAdmin } from '@/hooks/use-is-admin';
+import { AlertList } from '@/components/alert-list';
+import { ServerMetrics } from '@/components/server-metrics';
 import { ServerStorage } from '@/components/server-storage';
+import { ServerUpdates } from '@/components/server-updates';
 import { TaskStatusBadge } from '@/components/task-status-badge';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
@@ -51,6 +54,7 @@ import {
 import { restart } from '@/routes/servers/services';
 import { show as showTask } from '@/routes/tasks';
 import type {
+    AlertSummary,
     Preflight,
     ServerDetail,
     ServerStats,
@@ -68,6 +72,7 @@ type Props = {
     siteCount: number;
     databaseCount: number;
     recentTasks: TaskSummary[];
+    alerts: AlertSummary[];
 };
 
 type RestartInfo = {
@@ -85,6 +90,7 @@ export default function ServerShow({
     siteCount,
     databaseCount,
     recentTasks,
+    alerts,
 }: Readonly<Props>) {
     const isAdmin = useIsAdmin();
     const busy =
@@ -103,6 +109,7 @@ export default function ServerShow({
                 'databaseCount',
                 'recentTasks',
                 'pasteCommand',
+                'alerts',
             ],
         },
         { autoStart: false },
@@ -181,7 +188,15 @@ export default function ServerShow({
                     <RestartProgress server={server} restart={restart} />
                 )}
 
-                {server.status === 'active' && <ActiveServer server={server} />}
+                {server.status === 'active' && (
+                    <ActiveServer
+                        server={server}
+                        alerts={alerts}
+                        busy={recentTasks.some(
+                            (task) => !isFinished(task.status),
+                        )}
+                    />
+                )}
 
                 {recentTasks.length > 0 && <RecentTasks tasks={recentTasks} />}
             </div>
@@ -620,7 +635,11 @@ const softwareLabels: Record<string, string> = {
     certbot: 'Certbot',
 };
 
-function ActiveServer({ server }: Readonly<{ server: ServerDetail }>) {
+function ActiveServer({
+    server,
+    alerts,
+    busy,
+}: Readonly<{ server: ServerDetail; alerts: AlertSummary[]; busy: boolean }>) {
     const php = server.software.php ?? {};
     const others = Object.entries(server.software).filter(
         (entry): entry is [string, string] =>
@@ -634,9 +653,19 @@ function ActiveServer({ server }: Readonly<{ server: ServerDetail }>) {
 
     return (
         <div className="grid gap-6 lg:grid-cols-2">
-            <Notices stats={stats} />
+            {alerts.length > 0 && (
+                <div className="lg:col-span-2">
+                    <AlertList alerts={alerts} showSubject={false} />
+                </div>
+            )}
+
+            <Notices server={server} />
 
             <Stats server={server} />
+
+            <ServerUpdates server={server} busy={busy} />
+
+            <ServerMetrics serverId={server.id} />
 
             <SystemInfo server={server} />
 
@@ -777,24 +806,34 @@ function ActiveServer({ server }: Readonly<{ server: ServerDetail }>) {
     );
 }
 
-function Notices({ stats }: Readonly<{ stats: ServerStats | null }>) {
+function Notices({ server }: Readonly<{ server: ServerDetail }>) {
+    const isAdmin = useIsAdmin();
+    const stats = server.stats;
+
     if (!stats) {
         return null;
     }
 
-    const notices: { tone: 'warn' | 'info'; text: string }[] = [];
+    const notices: {
+        tone: 'warn' | 'info';
+        text: string;
+        action?: ReactNode;
+    }[] = [];
 
     if (stats.reboot_required) {
         notices.push({
             tone: 'warn',
             text: 'A restart is needed to finish installing updates (usually a new kernel). Sites are offline for about a minute while it restarts.',
+            action: isAdmin ? (
+                <RestartServer server={server} label="Restart now" />
+            ) : undefined,
         });
     }
 
     if ((stats.security_updates ?? 0) > 0) {
         notices.push({
             tone: 'warn',
-            text: `${stats.security_updates} security ${stats.security_updates === 1 ? 'update is' : 'updates are'} waiting. Ubuntu installs these by itself each day.`,
+            text: `${stats.security_updates} security ${stats.security_updates === 1 ? 'update is' : 'updates are'} waiting. ${server.update_settings.enabled ? 'They install by themselves each day, or install them now under Updates.' : 'Automatic updates are off: install them under Updates.'}`,
         });
     }
 
@@ -812,7 +851,7 @@ function Notices({ stats }: Readonly<{ stats: ServerStats | null }>) {
     return (
         <div className="space-y-2 lg:col-span-2">
             {notices.map((notice) => (
-                <p
+                <div
                     key={notice.text}
                     className="flex items-start gap-2 rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-sm text-amber-900 dark:text-amber-200"
                 >
@@ -820,8 +859,9 @@ function Notices({ stats }: Readonly<{ stats: ServerStats | null }>) {
                         className="mt-0.5 size-4 shrink-0"
                         aria-hidden
                     />
-                    {notice.text}
-                </p>
+                    <p className="flex-1">{notice.text}</p>
+                    {notice.action}
+                </div>
             ))}
         </div>
     );
@@ -1279,7 +1319,10 @@ function Processes({ stats }: Readonly<{ stats: ServerStats }>) {
     );
 }
 
-function RestartServer({ server }: Readonly<{ server: ServerDetail }>) {
+function RestartServer({
+    server,
+    label = 'Restart',
+}: Readonly<{ server: ServerDetail; label?: string }>) {
     const [open, setOpen] = useState(false);
     const form = useForm({ confirm_name: '' });
 
@@ -1303,7 +1346,7 @@ function RestartServer({ server }: Readonly<{ server: ServerDetail }>) {
             <DialogTrigger asChild>
                 <Button variant="outline" size="sm">
                     <Power aria-hidden />
-                    Restart
+                    {label}
                 </Button>
             </DialogTrigger>
             <DialogContent>

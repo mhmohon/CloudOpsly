@@ -6,7 +6,10 @@ import { Separator } from '@/components/ui/separator';
 import { useCurrentUrl } from '@/hooks/use-current-url';
 import { cn, toUrl } from '@/lib/utils';
 import { edit as editAppearance } from '@/routes/appearance';
+import { index as backupStorage } from '@/routes/backup-storage';
 import { show as github } from '@/routes/github';
+import { edit as editMonitoring } from '@/routes/monitoring';
+import { edit as editNotifications } from '@/routes/notifications';
 import { edit } from '@/routes/profile';
 import { edit as editSecurity } from '@/routes/security';
 import { edit as editSshKeys } from '@/routes/ssh-keys';
@@ -47,6 +50,24 @@ const sidebarNavItems: NavItem[] = [
         icon: null,
         adminOnly: true,
     },
+    {
+        title: 'Notifications',
+        href: editNotifications(),
+        icon: null,
+        adminOnly: true,
+    },
+    {
+        title: 'Monitoring',
+        href: editMonitoring(),
+        icon: null,
+        adminOnly: true,
+    },
+    {
+        title: 'Backup storage',
+        href: backupStorage(),
+        icon: null,
+        adminOnly: true,
+    },
 ];
 
 export default function SettingsLayout({ children }: PropsWithChildren) {
@@ -57,7 +78,7 @@ export default function SettingsLayout({ children }: PropsWithChildren) {
         <div className="px-4 py-6">
             <Heading
                 title="Settings"
-                description="Your account, your team, and how the panel connects to GitHub"
+                description="Your account, your team, how the panel connects to GitHub, and where alerts and backups go"
             />
 
             <div className="flex flex-col lg:flex-row lg:space-x-12">

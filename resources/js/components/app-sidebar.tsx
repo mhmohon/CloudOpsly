@@ -1,6 +1,8 @@
-import { Link } from '@inertiajs/react';
+import { Link, usePage } from '@inertiajs/react';
 import {
     Activity,
+    Archive,
+    Bell,
     Database,
     Gauge,
     Globe,
@@ -23,6 +25,8 @@ import {
     SidebarMenuItem,
 } from '@/components/ui/sidebar';
 import { dashboard } from '@/routes';
+import { index as alerts } from '@/routes/alerts';
+import { index as backups } from '@/routes/backups';
 import { index as databases } from '@/routes/databases';
 import { index as servers } from '@/routes/servers';
 import { index as sites } from '@/routes/sites';
@@ -54,6 +58,16 @@ const mainNavItems: NavItem[] = [
         icon: Database,
     },
     {
+        title: 'Backups',
+        href: backups(),
+        icon: Archive,
+    },
+    {
+        title: 'Alerts',
+        href: alerts(),
+        icon: Bell,
+    },
+    {
         title: 'SSH keys',
         href: sshKeys(),
         icon: KeyRound,
@@ -83,7 +97,12 @@ const footerNavItems: NavItem[] = [
 
 export function AppSidebar() {
     const isAdmin = useIsAdmin();
-    const items = mainNavItems.filter((item) => isAdmin || !item.adminOnly);
+    const { openAlerts } = usePage().props;
+    const items = mainNavItems
+        .filter((item) => isAdmin || !item.adminOnly)
+        .map((item) =>
+            item.title === 'Alerts' ? { ...item, badge: openAlerts } : item,
+        );
     const footerItems = footerNavItems.filter(
         (item) => isAdmin || !item.adminOnly,
     );

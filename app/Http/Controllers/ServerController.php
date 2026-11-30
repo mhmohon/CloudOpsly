@@ -4,10 +4,12 @@ namespace App\Http\Controllers;
 
 use App\Enums\ServerStatus;
 use App\Http\Requests\StoreServerRequest;
+use App\Models\Alert;
 use App\Models\Server;
 use App\Models\Task;
 use App\Servers\AuthorizedKeys;
 use App\Servers\Provisioner;
+use App\Servers\ServerUpdates;
 use App\Servers\ServerWiper;
 use App\Ssh\SshConnector;
 use App\Ssh\SshException;
@@ -112,7 +114,11 @@ class ServerController extends Controller
                 'provisioned_at' => $server->provisioned_at?->toIso8601String(),
                 'host_key_fingerprint' => $server->host_key_fingerprint,
                 'services' => $server->status === ServerStatus::Active ? $server->restartableServices() : [],
+                'update_settings' => ServerUpdates::settings($server),
+                'last_seen_at' => $server->last_seen_at?->toIso8601String(),
             ],
+            'alerts' => $server->alerts()->open()->with('server:id,name', 'site:id,domain')->latest('opened_at')->get()
+                ->map(fn (Alert $alert) => $alert->toSummary()),
             'pasteCommand' => $server->status === ServerStatus::Connecting && $server->preflight === null
                 ? AuthorizedKeys::pasteCommand($server)
                 : null,

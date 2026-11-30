@@ -4,6 +4,7 @@ namespace App\Sites;
 
 use App\Enums\DeploymentStatus;
 use App\Enums\TaskStatus;
+use App\Jobs\ReportDeployment;
 use App\Models\Deployment;
 use App\Models\Task;
 use App\Tasks\TaskCallback;
@@ -38,5 +39,7 @@ final class DeploymentFinished implements TaskCallback
         if (isset($facts['release'])) {
             $deployment->site->update(['current_release' => $facts['release']]);
         }
+
+        ReportDeployment::dispatch($deployment->id);
     }
 }
