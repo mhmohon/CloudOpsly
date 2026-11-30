@@ -7,6 +7,7 @@ use App\Enums\SiteType;
 use App\Models\Database;
 use App\Models\Deployment;
 use App\Models\RedisUser;
+use App\Models\Setting;
 use App\Models\Site;
 use App\Models\SshKey;
 use App\Models\Task;
@@ -36,6 +37,7 @@ final class SiteScripts
             'user' => $site->system_user,
             'domain' => $site->domain,
             'directory' => $site->directoryName(),
+            'owner' => self::owner($site),
             'type' => $site->type->value,
             'phpVersion' => $site->type->usesPhp() ? $site->php_version : null,
             'daemons' => $site->daemons()->get()->map(fn ($daemon) => $daemon->programName())->all(),
@@ -381,6 +383,7 @@ final class SiteScripts
             'staleReleases' => self::staleReleases($site, $deployment),
             'deployScript' => Script::raw(trim((string) $site->deploy_script) ?: 'true'),
             'envDefaults' => $firstDeploy ? self::envDefaults($site, $database) : ($site->type->hasEnvironment() ? [] : null),
+            'envDatabase' => $firstDeploy ? self::envDatabase($site, $database) : null,
         ];
 
         if ($site->type === SiteType::WordPress && $site->wordpress_target !== null) {
@@ -421,6 +424,37 @@ final class SiteScripts
     }
 
     /**
+     * Who owns the site's folder: this panel's id and the site's id, then the panel's
+     * address for people reading the marker. Only the first two words are compared.
+     */
+    public static function owner(Site $site): string
+    {
+        return Setting::panelId().' site-'.$site->id.' '.Setting::panelUrl();
+    }
+
+    /**
+     * The database settings a site's .env must have on its first deploy. They replace what
+     * an existing .env says, since the setup has just given the database user its password.
+     *
+     * @return array<string, string>|null
+     */
+    private static function envDatabase(Site $site, ?Database $database): ?array
+    {
+        if ($database === null || $site->type !== SiteType::Laravel) {
+            return null;
+        }
+
+        return [
+            'DB_CONNECTION' => $database->engine->laravelDriver(),
+            'DB_HOST' => '127.0.0.1',
+            'DB_PORT' => (string) $database->engine->port(),
+            'DB_DATABASE' => $database->name,
+            'DB_USERNAME' => $database->username,
+            'DB_PASSWORD' => $database->password,
+        ];
+    }
+
+    /**
      * Values written into a new .env on the first deploy.
      *
      * @return array<string, string>|null
@@ -450,15 +484,7 @@ final class SiteScripts
             return [...$values, 'DB_CONNECTION' => 'sqlite', 'DB_DATABASE' => $site->rootPath().'/shared/database.sqlite'];
         }
 
-        return [
-            ...$values,
-            'DB_CONNECTION' => $database->engine->laravelDriver(),
-            'DB_HOST' => '127.0.0.1',
-            'DB_PORT' => (string) $database->engine->port(),
-            'DB_DATABASE' => $database->name,
-            'DB_USERNAME' => $database->username,
-            'DB_PASSWORD' => $database->password,
-        ];
+        return [...$values, ...(array) self::envDatabase($site, $database)];
     }
 
     /**

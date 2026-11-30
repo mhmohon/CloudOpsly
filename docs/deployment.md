@@ -263,7 +263,7 @@ A site can start on a **live domain** (your real one) or a **test domain** that 
 - Test domains need a server with an IPv4 address.
 - On a public IP the panel issues an SSL certificate for the test domain during setup. On a private IP (such as a local VM) it skips SSL, since Let's Encrypt cannot reach it.
 
-**Go live** (shown as **Change domain** for sites already on a live domain) moves a site to another domain:
+**Go live** (shown as **Change domain** for sites already on a live domain) moves a site to another domain. It is in the page header and the Domain panel once the site's setup has finished:
 
 1. Nginx is written for the new domain and the old config is removed. The old domain stops working.
 2. Laravel: `APP_URL` is updated in the shared `.env` and the config is cached again. WordPress: `wp search-replace` rewrites links in the database, then `home` and `siteurl` are set.
@@ -271,6 +271,12 @@ A site can start on a **live domain** (your real one) or a **test domain** that 
 4. The panel saves the new domain only after the server has switched. If DNS already points at the server, SSL is issued right away; otherwise use **Issue SSL** later.
 
 The site's folder keeps its first name (the `directory` column), so releases, symlinks, the PHP pool, daemons and the scheduler are untouched.
+
+## One panel per site
+
+Setup writes `.panel-site` in the site's folder: this panel's id (`panel_id` setting, made once), the site's id, and the panel's address. Every site script (deploys, environment, domain, delete and the rest) stops before changing anything when the marker names another panel or another site, and says which panel set it up. Two panels managing the same server would otherwise share the site user, folder and database user, and each setup would give the database user a new password the other's `.env` does not have. Sites made before the marker are claimed by their next deploy.
+
+On the first deploy the database settings (`DB_HOST` to `DB_PASSWORD`) are written into the site's `.env` even when one exists, since setup has just set the database user's password. Later deploys leave the `.env` alone.
 
 ## Deleting a site
 
