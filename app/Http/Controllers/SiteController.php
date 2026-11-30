@@ -122,6 +122,14 @@ class SiteController extends Controller
                 'scheduler' => $site->scheduler,
                 'ssl_status' => $site->ssl_status,
                 'ssl_error' => $site->ssl_error,
+                'ssl_expires_at' => $site->ssl_expires_at?->toIso8601String(),
+                // The monitor's last look at the site, every five minutes.
+                'uptime' => $site->uptime_checked_at !== null ? [
+                    'status' => $site->uptime_status,
+                    'response_ms' => $site->uptime_response_ms,
+                    'error' => $site->uptime_error,
+                    'checked_at' => $site->uptime_checked_at->toIso8601String(),
+                ] : null,
                 'current_release' => $site->current_release,
                 'system_user' => $site->system_user,
                 'root_path' => $site->rootPath(),

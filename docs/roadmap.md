@@ -17,6 +17,12 @@ Each phase ends with something usable and tested against a local Ubuntu machine 
 | 8   | Laravel extras        | Daemons, scheduler                                                                                                | Done       | —                                                                                        |
 | 9   | Dashboard and polish  | Overview, server stats, delete flows, empty and error states                                                      | Done       | —                                                                                        |
 
+Built since: teams and roles, deploy notifications and checks, and phase 10 below.
+
+| #   | Phase                        | Delivers                                                                                                                    | Status |
+| --- | ---------------------------- | --------------------------------------------------------------------------------------------------------------------------- | ------ |
+| 10  | Updates, monitoring, backups | OS updates and automatic restarts, readings and charts, alerts, S3 backups with restore. See [operations.md](operations.md) | Done   |
+
 Phases 2 and 4 are where most of the effort goes. Together with phase 1 they make up roughly two thirds of the project.
 
 ## Order of dependencies
@@ -37,16 +43,13 @@ Roughly 80–100 files and 7–9 thousand lines, split about evenly between the 
 
 ## Left out on purpose
 
-| Feature                                | Why it waits                                                                                                    |
-| -------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
-| Database and file backups              | Most valuable missing feature. Needs storage (S3 or similar) and restore testing. First candidate after phase 9 |
-| Monitoring and alerts                  | Server stats are shown on demand. Alerting when a disk fills or a site goes down is a separate system           |
-| Creating servers through provider APIs | Connecting by IP already works for every provider                                                               |
-| Teams and roles                        | Every panel user is a full administrator                                                                        |
-| Cron jobs beyond the Laravel scheduler | Can be added as a small feature later                                                                           |
-| Firewall rule editor, SSH key manager  | Rarely needed for internal use                                                                                  |
-| Email sending, DNS management          | Outside the scope of servers, sites and databases                                                               |
-| GitLab and Bitbucket                   | We use GitHub                                                                                                   |
+| Feature                                | Why it waits                                      |
+| -------------------------------------- | ------------------------------------------------- |
+| Creating servers through provider APIs | Connecting by IP already works for every provider |
+| Cron jobs beyond the Laravel scheduler | Can be added as a small feature later             |
+| Firewall rule editor, SSH key manager  | Rarely needed for internal use                    |
+| Email sending, DNS management          | Outside the scope of servers, sites and databases |
+| GitLab and Bitbucket                   | We use GitHub                                     |
 
 ## Not yet confirmed
 
@@ -57,6 +60,8 @@ Everything was tested end to end against Ubuntu 22.04 and 24.04 machines in OrbS
 | Creating the GitHub App from the panel, and installing it | Needs a click on github.com. The API details were checked against GitHub's documentation, except the address GitHub returns to after installing; the panel syncs installations through the API so it does not depend on it |
 | Deploy on push from GitHub                                | Needs the App and a public URL. The webhook handler, signature check and deploy queueing are covered by tests                                                                                                              |
 | Let's Encrypt certificates                                | Needs a public domain pointing at the server. The Nginx HTTPS config is generated and syntax-checked in tests                                                                                                              |
+| Backups to real S3-compatible storage                     | The link signing matches AWS's published example and is covered by tests; uploads, restores and pruning against a real bucket (R2, B2, S3) need a first run                                                                |
+| Installing updates and automatic restarts                 | The scripts are covered by tests; apt and unattended-upgrades need a first run on a real server                                                                                                                            |
 | Swap file creation                                        | OrbStack machines already have swap                                                                                                                                                                                        |
 
 ## Open questions

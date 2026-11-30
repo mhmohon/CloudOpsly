@@ -1,5 +1,7 @@
 <?php
 
+use App\Http\Controllers\Settings\BackupStorageController;
+use App\Http\Controllers\Settings\MonitoringController;
 use App\Http\Controllers\Settings\NotificationController;
 use App\Http\Controllers\Settings\ProfileController;
 use App\Http\Controllers\Settings\SecurityController;
@@ -40,6 +42,15 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::post('settings/notifications/test', [NotificationController::class, 'test'])
             ->middleware('throttle:6,1')
             ->name('notifications.test');
+
+        Route::get('settings/monitoring', [MonitoringController::class, 'edit'])->name('monitoring.edit');
+        Route::put('settings/monitoring', [MonitoringController::class, 'update'])->name('monitoring.update');
+
+        // Each change is tried against the bucket before it is saved.
+        Route::get('settings/backup-storage', [BackupStorageController::class, 'index'])->name('backup-storage.index');
+        Route::post('settings/backup-storage', [BackupStorageController::class, 'store'])->middleware('throttle:10,1')->name('backup-storage.store');
+        Route::put('settings/backup-storage/{storage}', [BackupStorageController::class, 'update'])->middleware('throttle:10,1')->name('backup-storage.update');
+        Route::delete('settings/backup-storage/{storage}', [BackupStorageController::class, 'destroy'])->name('backup-storage.destroy');
     });
 
     Route::get('settings/team', [TeamController::class, 'index'])->name('team.index');

@@ -57,6 +57,13 @@ export type SiteDetail = SiteSummary & {
     scheduler: boolean;
     ssl_status: 'none' | 'pending' | 'issued' | 'failed';
     ssl_error: string | null;
+    ssl_expires_at: string | null;
+    uptime: {
+        status: 'up' | 'down' | null;
+        response_ms: number | null;
+        error: string | null;
+        checked_at: string;
+    } | null;
     current_release: string | null;
     system_user: string;
     root_path: string;

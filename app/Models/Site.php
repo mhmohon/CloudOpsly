@@ -5,6 +5,7 @@ namespace App\Models;
 use App\Enums\SiteStatus;
 use App\Enums\SiteType;
 use App\Sites\SiteNaming;
+use Carbon\CarbonImmutable;
 use Database\Factories\SiteFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -18,6 +19,9 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
  * @property SiteType $type
  * @property SiteStatus $status
  * @property list<string>|null $aliases
+ * @property CarbonImmutable|null $uptime_checked_at
+ * @property CarbonImmutable|null $ssl_expires_at
+ * @property CarbonImmutable|null $ssl_checked_at
  */
 class Site extends Model
 {
@@ -72,6 +76,11 @@ class Site extends Model
             'scheduler' => 'boolean',
             'node_port' => 'integer',
             'wordpress_admin_password' => 'encrypted',
+            'uptime_failures' => 'integer',
+            'uptime_response_ms' => 'integer',
+            'uptime_checked_at' => 'datetime',
+            'ssl_expires_at' => 'datetime',
+            'ssl_checked_at' => 'datetime',
         ];
     }
 

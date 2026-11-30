@@ -538,6 +538,8 @@ function Overview(props: Readonly<Props>) {
                             <span className="inline-flex items-center gap-1 text-emerald-700 dark:text-emerald-400">
                                 <ShieldCheck className="size-4" aria-hidden />{' '}
                                 On, renews automatically
+                                {site.ssl_expires_at &&
+                                    `, valid until ${new Date(site.ssl_expires_at).toLocaleDateString()}`}
                             </span>
                         ) : site.ssl_status === 'pending' ? (
                             <span className="inline-flex items-center gap-2">
@@ -548,6 +550,30 @@ function Overview(props: Readonly<Props>) {
                                 {site.ssl_status === 'failed'
                                     ? (site.ssl_error ?? 'Failed')
                                     : 'Off'}
+                            </span>
+                        )}
+                    </Row>
+                    <Row label="Uptime">
+                        {site.uptime === null ? (
+                            <span className="text-muted-foreground">
+                                Not checked yet. The monitor asks for the home
+                                page every five minutes.
+                            </span>
+                        ) : site.uptime.status === 'up' ? (
+                            <span className="text-emerald-700 dark:text-emerald-400">
+                                Up
+                                <span className="text-muted-foreground">
+                                    {site.uptime.response_ms !== null &&
+                                        `, answered in ${site.uptime.response_ms} ms`}
+                                    , {timeAgo(site.uptime.checked_at)}
+                                </span>
+                            </span>
+                        ) : (
+                            <span className="text-red-600 dark:text-red-400">
+                                Down: {site.uptime.error}{' '}
+                                <span className="text-muted-foreground">
+                                    ({timeAgo(site.uptime.checked_at)})
+                                </span>
                             </span>
                         )}
                     </Row>

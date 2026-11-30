@@ -1,0 +1,54 @@
+# Updates, monitoring and backups
+
+Three things that keep servers healthy after they are set up. All three need the scheduler running (`php artisan schedule:run` every minute), as deploys that wait for CI already do.
+
+## Operating system updates
+
+The server page's **Updates** panel shows how many updates are waiting (from Ubuntu's daily count) and can list the packages (`apt list --upgradable`).
+
+- **Install security updates** runs `unattended-upgrade`, which installs only what comes from the security pocket.
+- **Install all updates** runs `apt-get upgrade --with-new-pkgs`, keeping config files that were changed (`--force-confold`). `needrestart` restarts the services that use updated libraries.
+- Both are refused while another task runs on the server, because updating PHP or Nginx restarts them in the middle of a deploy.
+- **Automatic updates** writes `/etc/apt/apt.conf.d/20auto-upgrades` and the panel's own `52panel-unattended-upgrades`: security updates every day, and optionally a restart at a set time when one is needed. Ubuntu's defaults stay untouched beneath it.
+- When Ubuntu asks for a restart (`/var/run/reboot-required`), the notice on the server page has a **Restart now** button.
+
+Installing and the automatic settings are for owners and admins. Everyone can see what is waiting.
+
+## Monitoring and alerts
+
+`panel:monitor` runs every five minutes. It queues one job per active server and one for all sites.
+
+| Check            | Raises an alert when                                                                                                                                                      |
+| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Server reachable | SSH fails twice in a row (skipped for ten minutes after a restart from the panel)                                                                                         |
+| Disk             | Any disk is at or above the limit (default 90%). Critical at 98%                                                                                                          |
+| Memory, CPU      | Above the limit (default 90%) for three readings in a row, so 15 minutes                                                                                                  |
+| Services         | A service the panel installed (Nginx, PHP-FPM, MySQL, PostgreSQL, Redis, Supervisor) is not active. Skipped while a task runs, since deploys and updates restart services |
+| Site uptime      | The home page fails twice in a row: no answer within 15 seconds, or HTTP 5xx. A 4xx still counts as up                                                                    |
+| Certificates     | A site with SSL has fewer days left than the limit (default 14). Read every six hours                                                                                     |
+| Backups          | A backup run fails or cannot start                                                                                                                                        |
+
+An alert opens once and is updated while it lasts. People are told when it opens, when it gets worse (warning to critical), and when it resolves, on the channels under **Settings → Notifications** (Slack, Discord, email), which are shared with deploy results. **Settings → Monitoring** has the limits and a switch to keep alerts in the panel only.
+
+Every reading is kept for 30 days (`server_metrics`) and feeds the charts on the server page. Ranges longer than a day are averaged into 30 or 120 minute points; the disk shows the fullest it got. Resolved alerts are kept for 90 days.
+
+## Backups
+
+Backups go to an S3-compatible bucket (AWS S3, Cloudflare R2, Backblaze B2, DigitalOcean Spaces, Wasabi, MinIO), added under **Settings → Backup storage**. The panel writes, reads back and deletes a test file before it saves a bucket.
+
+**The storage keys never leave the panel.** For each run the panel signs one upload link per file (AWS Signature Version 4, in the query string, valid for 12 hours), and the server uploads with `curl`. A restore gets a download link the same way. Downloads from the panel are links that last ten minutes.
+
+A **backup plan** picks a server, its databases and sites, a schedule (hourly, daily or weekly, in the panel's time zone) and how many backups to keep. `panel:backups` runs every minute and starts the plans that are due.
+
+| What                            | How it is backed up                                                   | How it is restored                                                                 |
+| ------------------------------- | --------------------------------------------------------------------- | ---------------------------------------------------------------------------------- |
+| MySQL database                  | `mysqldump --single-transaction`, gzipped                             | Loaded into the database: tables in the backup are replaced, others are left alone |
+| PostgreSQL database             | `pg_dump --clean --if-exists`, gzipped                                | Loaded with `psql`, which drops each object first                                  |
+| Site deployed from Git          | Its `shared` folder (.env, storage, uploads): the code comes from Git | Unpacked over the site's folder, owned by the site user                            |
+| Other sites (WordPress, static) | The whole site folder except `acme`                                   | The same                                                                           |
+
+Files are written to `<prefix>/<server>-<id>/plan-<id>/<date-time>/`. After a run works, older backups beyond the plan's count are removed from the bucket. A failed run raises an alert that the next working run resolves.
+
+Limits: one file can be at most 5 GB, the most a single S3 upload allows. Backups are not encrypted by the panel, so use a bucket with encryption at rest. A restore replaces data: it asks for the database or site name to be typed.
+
+Creating, running, downloading and restoring backups are for owners and admins. Everyone can see the plans and how they went.

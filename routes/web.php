@@ -1,5 +1,8 @@
 <?php
 
+use App\Http\Controllers\AlertController;
+use App\Http\Controllers\BackupController;
+use App\Http\Controllers\BackupFileController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\DatabaseController;
 use App\Http\Controllers\DeployHookController;
@@ -8,6 +11,7 @@ use App\Http\Controllers\GitHubWebhookController;
 use App\Http\Controllers\InvitationController;
 use App\Http\Controllers\ServerActionController;
 use App\Http\Controllers\ServerController;
+use App\Http\Controllers\ServerUpdateController;
 use App\Http\Controllers\SiteActionController;
 use App\Http\Controllers\SiteController;
 use App\Http\Controllers\SiteRedisController;
@@ -51,6 +55,33 @@ Route::middleware(['auth', 'verified'])->group(function () {
             Route::post('storage/files', 'removeFile')->name('storage.remove');
             Route::post('storage/clean', 'clean')->name('storage.clean');
         });
+    });
+
+    // Operating system updates. Anyone may see what is waiting; installing is for admins.
+    Route::controller(ServerUpdateController::class)->prefix('servers/{server}/updates')->name('servers.updates.')->group(function () {
+        Route::get('/', 'packages')->name('packages');
+
+        Route::middleware('can:admin')->group(function () {
+            Route::post('/', 'install')->name('install');
+            Route::put('automatic', 'automatic')->name('automatic');
+        });
+    });
+
+    // Monitoring: a server's readings over time, and the alerts raised from them.
+    Route::get('servers/{server}/metrics', [AlertController::class, 'metrics'])->name('servers.metrics');
+    Route::get('alerts', [AlertController::class, 'index'])->name('alerts.index');
+
+    // Backups hold every database's data, so only owners and admins change, download or restore them.
+    Route::get('backups', [BackupController::class, 'index'])->name('backups.index');
+    Route::get('backups/{plan}', [BackupController::class, 'show'])->name('backups.show');
+    Route::middleware('can:admin')->group(function () {
+        Route::post('backups', [BackupController::class, 'store'])->name('backups.store');
+        Route::put('backups/{plan}', [BackupController::class, 'update'])->name('backups.update');
+        Route::delete('backups/{plan}', [BackupController::class, 'destroy'])->name('backups.destroy');
+        Route::post('backups/{plan}/run', [BackupController::class, 'run'])->name('backups.run');
+        Route::get('backup-runs/{backup}/files/{file}', [BackupFileController::class, 'download'])->whereNumber('file')->name('backups.files.download');
+        Route::post('backup-runs/{backup}/files/{file}/restore', [BackupFileController::class, 'restore'])->whereNumber('file')->name('backups.files.restore');
+        Route::delete('backup-runs/{backup}', [BackupFileController::class, 'destroy'])->name('backups.runs.destroy');
     });
 
     Route::resource('sites', SiteController::class)->except(['edit', 'update', 'destroy']);

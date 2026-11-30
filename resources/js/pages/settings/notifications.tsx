@@ -55,7 +55,7 @@ export default function NotificationSettings({
                 <Heading
                     variant="small"
                     title="Deploy notifications"
-                    description="Where the panel reports a deploy that failed, or was not deployed because its checks failed. Successful deploys too, if you like."
+                    description="Where the panel reports a deploy that failed, or was not deployed because its checks failed. Successful deploys too, if you like. Monitoring alerts and failed backups are sent here as well."
                 />
 
                 <form onSubmit={submit} className="max-w-xl space-y-6">

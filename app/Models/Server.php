@@ -19,9 +19,11 @@ use Illuminate\Support\Str;
  * @property array{php: list<string>, node: bool, mysql: bool, postgresql: bool, redis: bool}|null $options software requested at connection
  * @property array{passed: bool, needs_confirmation: bool, checks: list<array{name: string, status: string, message: string}>}|null $preflight
  * @property array<string, mixed>|null $software installed versions, recorded after provisioning
+ * @property array{enabled: bool, reboot: bool, reboot_time: string}|null $update_settings automatic updates, as last saved from the panel
  * @property array<string, mixed>|null $stats
  * @property CarbonImmutable|null $stats_updated_at
  * @property CarbonImmutable|null $provisioned_at
+ * @property CarbonImmutable|null $last_seen_at when the monitor last reached it
  */
 class Server extends Model
 {
@@ -37,6 +39,7 @@ class Server extends Model
         'options',
         'preflight',
         'software',
+        'update_settings',
         'stats',
         'stats_updated_at',
         'provision_task_id',
@@ -61,9 +64,12 @@ class Server extends Model
             'options' => 'array',
             'preflight' => 'array',
             'software' => 'array',
+            'update_settings' => 'array',
             'stats' => 'array',
             'stats_updated_at' => 'datetime',
             'provisioned_at' => 'datetime',
+            'monitor_failures' => 'integer',
+            'last_seen_at' => 'datetime',
         ];
     }
 
@@ -127,6 +133,18 @@ class Server extends Model
     public function tasks(): HasMany
     {
         return $this->hasMany(Task::class);
+    }
+
+    /** @return HasMany<ServerMetric, $this> */
+    public function metrics(): HasMany
+    {
+        return $this->hasMany(ServerMetric::class);
+    }
+
+    /** @return HasMany<Alert, $this> */
+    public function alerts(): HasMany
+    {
+        return $this->hasMany(Alert::class);
     }
 
     /** @return HasMany<Site, $this> */
