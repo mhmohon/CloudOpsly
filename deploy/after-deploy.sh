@@ -3,6 +3,9 @@
 # Runs on the server after every deploy, from the panel's folder (DEPLOY_PATH),
 # once the new code, PHP dependencies and built pages are in place.
 #
+# The pages (npm ci && npm run build) are built on GitHub's runner before this,
+# and the result is uploaded to public/build, so there is no build to run here.
+#
 # Add the commands you want to run after each deploy here. Use "$PHP" for php
 # and "$COMPOSER" for composer: they are the PHP_BIN / COMPOSER_BIN Actions
 # variables, or plain php / composer.
