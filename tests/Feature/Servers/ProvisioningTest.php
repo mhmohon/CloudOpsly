@@ -8,6 +8,7 @@ use App\Models\User;
 use App\Servers\Preflight;
 use App\Servers\Provisioner;
 use App\Servers\ProvisioningFinished;
+use App\Servers\ServerWiper;
 use App\Ssh\SshConnector;
 use Illuminate\Support\Facades\Queue;
 use Tests\Support\FakeSshConnector;
@@ -153,3 +154,95 @@ it('evaluates preflight facts', function (array $facts, bool $passed, bool $conf
     'small disk only warns' => [['disk_free_gb' => '5'], true, false],
     'existing nginx asks' => [['installed.nginx' => 'yes'], true, true],
 ]);
+
+function preflightWithSoftware(): array
+{
+    return [
+        'passed' => true,
+        'needs_confirmation' => true,
+        'checks' => [['name' => 'Fresh server', 'status' => 'warn', 'message' => 'Already installed: nginx, postgresql.']],
+    ];
+}
+
+it('wipes the software already on a server before setting it up, once confirmed', function () {
+    Queue::fake();
+    $server = Server::factory()->create(['name' => 'Contabo', 'status' => ServerStatus::Connecting, 'preflight' => preflightWithSoftware(), 'options' => Provisioner::defaultOptions()]);
+    $this->actingAs(User::factory()->create());
+
+    $this->post(route('servers.provision', $server), ['fresh' => true, 'confirm_name' => 'nope'])
+        ->assertSessionHasErrors(['confirm_name', 'understood']);
+    expect(Task::count())->toBe(0);
+
+    $this->post(route('servers.provision', $server), ['fresh' => true, 'confirm_name' => 'Contabo', 'understood' => true])
+        ->assertRedirect();
+
+    $task = Task::sole();
+    expect($server->fresh()->status)->toBe(ServerStatus::Provisioning)
+        ->and($task->name)->toBe('Wipe and provision server')
+        ->and($task->meta['fresh'])->toBeTrue()
+        ->and(array_slice(array_column($task->steps, 'name'), 0, 4))->toBe(Provisioner::REMOVAL_STEPS)
+        ->and($task->script)
+        ->toContain('|mariadb-.+)$')
+        ->toContain("installed_packages '^(apache2(-.+)?|libapache2-.+|caddy)$'")
+        // The panel keeps its access: that step belongs to the wipe only.
+        ->not->toContain("Removing the panel's access");
+});
+
+it('sets up without removing anything unless asked', function () {
+    Queue::fake();
+    $server = Server::factory()->create(['status' => ServerStatus::Connecting, 'preflight' => preflightWithSoftware(), 'options' => Provisioner::defaultOptions()]);
+
+    $this->actingAs(User::factory()->create())->post(route('servers.provision', $server))->assertRedirect();
+
+    $task = Task::sole();
+    expect($task->name)->toBe('Provision server')
+        ->and($task->script)->not->toContain('Removing databases and their data');
+});
+
+it('lets only admins wipe and set up a server', function () {
+    Queue::fake();
+    $server = Server::factory()->create(['name' => 'Contabo', 'status' => ServerStatus::Connecting, 'preflight' => preflightWithSoftware(), 'options' => Provisioner::defaultOptions()]);
+
+    $this->actingAs(User::factory()->member()->create())
+        ->post(route('servers.provision', $server), ['fresh' => true, 'confirm_name' => 'Contabo', 'understood' => true])
+        ->assertForbidden();
+
+    expect(Task::count())->toBe(0);
+});
+
+it('removes the old software again on retry only when the removal had not finished', function (array $steps, bool $fresh) {
+    Queue::fake();
+    $server = Server::factory()->create(['status' => ServerStatus::Failed, 'options' => Provisioner::defaultOptions()]);
+    $failed = Task::factory()->create([
+        'server_id' => $server->id,
+        'status' => TaskStatus::Failed,
+        'meta' => ['kind' => 'provision', 'fresh' => true],
+        'steps' => $steps,
+    ]);
+    $server->update(['provision_task_id' => $failed->id]);
+
+    $this->actingAs(User::factory()->create())->post(route('servers.provision', $server))->assertRedirect();
+
+    expect(Task::latest('id')->first()->meta['fresh'])->toBe($fresh);
+})->with([
+    'stopped while removing' => [[['name' => 'Removing databases and their data', 'status' => Task::STEP_DONE], ['name' => 'Uninstalling software', 'status' => Task::STEP_FAILED]], true],
+    'stopped while installing' => [[...array_map(fn ($s) => ['name' => $s, 'status' => Task::STEP_DONE], Provisioner::REMOVAL_STEPS), ['name' => 'Installing PHP', 'status' => Task::STEP_FAILED]], false],
+]);
+
+it('renders a fresh setup as valid bash, and keeps the wipe working', function () {
+    $server = Server::factory()->create(['options' => Provisioner::defaultOptions()]);
+
+    foreach ([app(Provisioner::class)->script($server, fresh: true), ServerWiper::script($server)] as $i => $script) {
+        $path = tempnam(sys_get_temp_dir(), 'fresh');
+        file_put_contents($path, $script->contents);
+        exec('bash -n '.escapeshellarg($path).' 2>&1', $output, $code);
+        unlink($path);
+
+        expect($code)->toBe(0, "script {$i}: ".implode("\n", $output));
+    }
+
+    $wipe = ServerWiper::script($server)->contents;
+    expect($wipe)->toContain("Removing the panel's access")
+        ->toContain("redis-server|redis-tools)$'")
+        ->not->toContain('apache2');
+});

@@ -375,19 +375,169 @@ function PreflightResult({
             )}
 
             {preflight.passed && preflight.needs_confirmation && (
-                <Form
-                    {...provision.form(server.id)}
-                    options={{ preserveScroll: true }}
-                >
-                    {({ processing }) => (
-                        <Button type="submit" disabled={processing}>
-                            {processing && <Spinner />}
-                            Set up anyway
-                        </Button>
-                    )}
-                </Form>
+                <div className="flex flex-wrap items-center gap-3">
+                    <Form
+                        {...provision.form(server.id)}
+                        options={{ preserveScroll: true }}
+                    >
+                        {({ processing }) => (
+                            <Button type="submit" disabled={processing}>
+                                {processing && <Spinner />}
+                                Set up anyway
+                            </Button>
+                        )}
+                    </Form>
+                    {preflight.checks.some(
+                        (item) =>
+                            item.name === 'Fresh server' &&
+                            item.status === 'warn',
+                    ) && <FreshSetup server={server} />}
+                </div>
             )}
         </section>
+    );
+}
+
+/**
+ * Set up after removing the web and database software already on the server, with its data.
+ */
+function FreshSetup({ server }: Readonly<{ server: ServerDetail }>) {
+    const [open, setOpen] = useState(false);
+    const form = useForm({ fresh: true, confirm_name: '', understood: false });
+    const missing = !form.data.understood
+        ? 'Tick the box to confirm.'
+        : form.data.confirm_name !== server.name
+          ? `Type ${server.name} to confirm.`
+          : null;
+
+    function submit(event: FormEvent) {
+        event.preventDefault();
+        form.post(provision(server.id).url, {
+            preserveScroll: true,
+            onSuccess: () => setOpen(false),
+        });
+    }
+
+    return (
+        <Dialog
+            open={open}
+            onOpenChange={(next) => {
+                setOpen(next);
+                form.reset();
+                form.clearErrors();
+            }}
+        >
+            <DialogTrigger asChild>
+                <Button variant="outline" className="text-destructive">
+                    <Eraser aria-hidden />
+                    Wipe and set up fresh
+                </Button>
+            </DialogTrigger>
+            <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-xl">
+                <form onSubmit={submit} className="space-y-4">
+                    <DialogHeader>
+                        <DialogTitle>
+                            Wipe {server.name} and set it up
+                        </DialogTitle>
+                        <DialogDescription>
+                            The software already on the server is removed with
+                            its data, then the panel installs everything as on a
+                            new server. It cannot be undone.
+                        </DialogDescription>
+                    </DialogHeader>
+
+                    <div className="space-y-1.5 rounded-lg border border-destructive/40 p-3 text-sm">
+                        <p className="font-medium">Deleted</p>
+                        <ul className="list-disc space-y-1 pl-5 text-muted-foreground">
+                            <li className="text-destructive">
+                                All MySQL, MariaDB, PostgreSQL and Redis data
+                            </li>
+                            <li>
+                                Nginx, Apache, Caddy, PHP, Node.js, Certbot,
+                                Supervisor and fail2ban, with their settings and
+                                logs
+                            </li>
+                            <li>
+                                The PHP and Node.js package sources and the
+                                firewall rules
+                            </li>
+                        </ul>
+                        <p className="pt-2 font-medium">Kept</p>
+                        <ul className="list-disc space-y-1 pl-5 text-muted-foreground">
+                            <li>
+                                Ubuntu, the{' '}
+                                <code className="font-mono text-xs">
+                                    {server.ssh_user}
+                                </code>{' '}
+                                login and your SSH keys
+                            </li>
+                            <li>
+                                Files in home folders and{' '}
+                                <code className="font-mono text-xs">
+                                    /var/www
+                                </code>
+                                , Docker and its containers
+                            </li>
+                        </ul>
+                        <p className="pt-2 text-muted-foreground">
+                            For a completely fresh system, your provider&apos;s
+                            &ldquo;Reinstall&rdquo; option is more thorough.
+                        </p>
+                    </div>
+
+                    <label className="flex items-start gap-3 text-sm">
+                        <Checkbox
+                            className="mt-0.5"
+                            checked={form.data.understood}
+                            onCheckedChange={(on) =>
+                                form.setData('understood', on === true)
+                            }
+                        />
+                        <span>
+                            I understand that the databases and software on{' '}
+                            {server.name} are deleted for good.
+                            <InputError message={form.errors.understood} />
+                        </span>
+                    </label>
+
+                    <div className="space-y-2">
+                        <Label htmlFor="fresh_confirm_name">
+                            Type <strong>{server.name}</strong> to confirm
+                        </Label>
+                        <Input
+                            id="fresh_confirm_name"
+                            value={form.data.confirm_name}
+                            onChange={(e) =>
+                                form.setData('confirm_name', e.target.value)
+                            }
+                            autoComplete="off"
+                        />
+                        <InputError message={form.errors.confirm_name} />
+                    </div>
+
+                    <DialogFooter className="items-center gap-2">
+                        {missing && (
+                            <p className="text-sm text-muted-foreground sm:mr-auto">
+                                {missing}
+                            </p>
+                        )}
+                        <DialogClose asChild>
+                            <Button type="button" variant="outline">
+                                Cancel
+                            </Button>
+                        </DialogClose>
+                        <Button
+                            type="submit"
+                            variant="destructive"
+                            disabled={form.processing || missing !== null}
+                        >
+                            {form.processing && <Spinner />}
+                            Wipe and set up
+                        </Button>
+                    </DialogFooter>
+                </form>
+            </DialogContent>
+        </Dialog>
     );
 }
 

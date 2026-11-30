@@ -7,6 +7,12 @@ export NEEDRESTART_SUSPEND=1
 export COMPOSER_ALLOW_SUPERUSER=1
 APT=(apt-get -y -q -o DPkg::Lock::Timeout=600 -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold)
 
+@if ($fresh)
+# Chosen when the server already had software on it: remove it with its data first,
+# so what follows installs onto a clean system.
+@include('scripts.partials.remove-software', ['others' => true])
+
+@endif
 step "Preparing the system"
 if command -v cloud-init >/dev/null 2>&1; then
     echo "Waiting for first-boot setup (cloud-init) to finish..."

@@ -25,6 +25,14 @@ final class Provisioner
 
     public const TIMEOUT = 3600;
 
+    /** The steps a fresh setup runs before provisioning, removing what was on the server. */
+    public const REMOVAL_STEPS = [
+        'Removing databases and their data',
+        'Uninstalling software',
+        'Removing package sources',
+        'Removing swap and firewall rules',
+    ];
+
     public function __construct(private SshConnector $ssh) {}
 
     /**
@@ -71,10 +79,12 @@ final class Provisioner
 
     /**
      * Queue the provisioning task. Safe to call twice: only the first call starts one.
+     *
+     * With $fresh, the software already on the server is uninstalled first, with its data.
      */
-    public function provision(Server $server, ?User $user = null): ?Task
+    public function provision(Server $server, ?User $user = null, bool $fresh = false): ?Task
     {
-        return DB::transaction(function () use ($server, $user) {
+        return DB::transaction(function () use ($server, $user, $fresh) {
             $claimed = Server::query()
                 ->whereKey($server->id)
                 ->whereIn('status', [ServerStatus::Connecting, ServerStatus::Failed])
@@ -86,10 +96,10 @@ final class Provisioner
 
             $task = Task::queue(
                 server: $server,
-                name: 'Provision server',
-                script: $this->script($server),
+                name: $fresh ? 'Wipe and provision server' : 'Provision server',
+                script: $this->script($server, $fresh),
                 onFinish: ProvisioningFinished::class,
-                meta: ['kind' => 'provision'],
+                meta: ['kind' => 'provision', 'fresh' => $fresh],
                 timeout: self::TIMEOUT,
                 user: $user,
             );
@@ -100,12 +110,32 @@ final class Provisioner
         });
     }
 
-    public function script(Server $server): Script
+    /**
+     * Whether a retry after $failed must remove the old software again: only when that
+     * was a fresh setup that stopped before the removal had finished.
+     */
+    public static function retryIsFresh(?Task $failed): bool
+    {
+        if ($failed === null || ($failed->meta['fresh'] ?? false) !== true) {
+            return false;
+        }
+
+        foreach (self::REMOVAL_STEPS as $step) {
+            if ($failed->stepStatus($step) !== Task::STEP_DONE) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    public function script(Server $server, bool $fresh = false): Script
     {
         $options = $server->options ?? self::defaultOptions();
         $php = array_values(array_intersect(self::PHP_VERSIONS, $options['php']));
 
         return Script::render('scripts.provision', [
+            'fresh' => $fresh,
             'sshPort' => $server->ssh_port,
             'php' => $php,
             'defaultPhp' => $php === [] ? null : end($php),
