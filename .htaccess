@@ -1,4 +1,3 @@
-cat > .htaccess <<'EOF'
 <IfModule mod_rewrite.c>
     RewriteEngine On
 
@@ -9,4 +8,3 @@ cat > .htaccess <<'EOF'
     RewriteRule ^public/ - [L]
     RewriteRule ^(.*)$ public/$1 [L]
 </IfModule>
-EOF
