@@ -417,3 +417,22 @@ it('uses the HTTP/2 syntax the server\'s Nginx version expects', function (strin
     'Ubuntu 24.04 (1.24)' => ['1.24.0', 'listen 443 ssl http2;'],
     'Ubuntu 26.04 (1.28)' => ['1.28.3', 'http2 on;'],
 ]);
+
+it('gives PHP and Node sites header buffers large enough for Laravel pages', function (SiteType $type, string $expected) {
+    $site = Site::factory()->create(['type' => $type]);
+
+    expect(SiteScripts::nginx($site)->contents)->toContain($expected);
+})->with([
+    'PHP' => [SiteType::Laravel, 'fastcgi_buffer_size 32k;'],
+    'Node' => [SiteType::Node, 'proxy_buffer_size 32k;'],
+]);
+
+it('queues an Nginx rewrite for live sites from the console', function () {
+    $site = Site::factory()->create();
+    $other = Site::factory()->create();
+
+    $this->artisan('panel:update-nginx', ['domains' => [$site->domain]])->assertSuccessful();
+
+    expect(Task::query()->where('name', 'Update Nginx for '.$site->domain)->exists())->toBeTrue()
+        ->and(Task::query()->where('name', 'Update Nginx for '.$other->domain)->exists())->toBeFalse();
+});

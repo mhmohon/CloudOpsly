@@ -58,6 +58,8 @@ server {
         proxy_set_header Upgrade $http_upgrade;
         proxy_set_header Connection "upgrade";
         proxy_read_timeout 60s;
+        proxy_buffer_size 32k;
+        proxy_buffers 16 16k;
     }
 @else
     root {!! $webRoot !!};
@@ -77,6 +79,9 @@ server {
         fastcgi_param SCRIPT_FILENAME $realpath_root$fastcgi_script_name;
         fastcgi_param DOCUMENT_ROOT $realpath_root;
         fastcgi_read_timeout 60s;
+        {{-- Nginx's default 4-8k header buffer is too small for Laravel's Vite preload Link header plus its cookies: pages answer 502. --}}
+        fastcgi_buffer_size 32k;
+        fastcgi_buffers 16 16k;
     }
 @elseif ($spa)
     location / {
