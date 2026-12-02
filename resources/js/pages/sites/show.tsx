@@ -57,6 +57,7 @@ import {
 } from '@/routes/databases';
 import { show as showServer } from '@/routes/servers';
 import {
+    autoDeployCheck,
     deploy,
     destroy,
     dnsCheck,
@@ -90,6 +91,7 @@ import {
 } from '@/routes/sites/redis';
 import { show as showTask } from '@/routes/tasks';
 import type {
+    AutoDeployCheckResult,
     DaemonItem,
     DeploymentItem,
     SiteDetail,
@@ -1401,8 +1403,107 @@ function Settings({
                 {form.processing && <Spinner />}
                 Save settings
             </Button>
+            {site.repository && site.via_github_app && (
+                <AutoDeployStatus site={site} />
+            )}
             {site.repository && <DeployHook site={site} />}
         </form>
+    );
+}
+
+function AutoDeployStatus({ site }: Readonly<{ site: SiteDetail }>) {
+    const [result, setResult] = useState(site.auto_deploy_check);
+    const [checking, setChecking] = useState(false);
+    const [error, setError] = useState<string | null>(null);
+
+    // A check run in the background, after setup or a settings change, arrives with the page.
+    useEffect(
+        () => setResult(site.auto_deploy_check),
+        [site.auto_deploy_check],
+    );
+
+    function check() {
+        setChecking(true);
+        setError(null);
+        requestJson<AutoDeployCheckResult>(autoDeployCheck(site.id).url, {
+            method: 'POST',
+        })
+            .then(setResult)
+            .catch((e: Error) => setError(e.message))
+            .finally(() => setChecking(false));
+    }
+
+    return (
+        <section className="space-y-3 border-t pt-5">
+            <div className="flex flex-wrap items-start justify-between gap-3">
+                <div>
+                    <h3 className="text-sm font-medium">Auto-deploy check</h3>
+                    <p className="text-sm text-muted-foreground">
+                        Whether a push to{' '}
+                        <span className="font-mono">{site.branch}</span> would
+                        reach the panel and deploy. It runs when the site is
+                        connected and when auto deploy is turned on, and a
+                        problem opens an alert. A push that was not deployed
+                        within 10 minutes opens one too.
+                    </p>
+                </div>
+                <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={check}
+                    disabled={checking}
+                >
+                    {checking ? <Spinner /> : <ShieldCheck aria-hidden />}
+                    Check now
+                </Button>
+            </div>
+            {error && <p className="text-sm text-destructive">{error}</p>}
+            {result ? (
+                <>
+                    <ul className="space-y-2">
+                        {result.items.map((item) => (
+                            <li key={item.label} className="flex gap-2 text-sm">
+                                {item.status === 'ok' ? (
+                                    <Check
+                                        className="mt-0.5 size-4 shrink-0 text-emerald-600 dark:text-emerald-400"
+                                        aria-label="Working"
+                                    />
+                                ) : item.status === 'warning' ? (
+                                    <AlertTriangle
+                                        className="mt-0.5 size-4 shrink-0 text-amber-600 dark:text-amber-400"
+                                        aria-label="Warning"
+                                    />
+                                ) : (
+                                    <X
+                                        className="mt-0.5 size-4 shrink-0 text-destructive"
+                                        aria-label="Not working"
+                                    />
+                                )}
+                                <span>
+                                    <span className="font-medium">
+                                        {item.label}
+                                    </span>{' '}
+                                    <span className="text-muted-foreground">
+                                        {item.detail}
+                                    </span>
+                                </span>
+                            </li>
+                        ))}
+                    </ul>
+                    <p className="text-xs text-muted-foreground">
+                        {result.passed
+                            ? 'Pushes should deploy.'
+                            : 'Pushes will not deploy until this is fixed.'}{' '}
+                        Checked {timeAgo(result.checked_at)}.
+                    </p>
+                </>
+            ) : (
+                <p className="text-sm text-muted-foreground">
+                    Not checked yet.
+                </p>
+            )}
+        </section>
     );
 }
 

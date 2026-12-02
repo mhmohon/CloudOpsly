@@ -10,6 +10,9 @@ use App\Jobs\EvaluateChecks;
 use App\Models\Deployment;
 use App\Models\GithubApp;
 use App\Models\Site;
+use App\Monitoring\Alerts;
+use App\Monitoring\MissedPushes;
+use App\Sites\AutoDeployCheck;
 use App\Sites\Deployer;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -21,7 +24,7 @@ use Illuminate\Support\Facades\Log;
  */
 class GitHubWebhookController extends Controller
 {
-    public function __invoke(Request $request, Deployer $deployer, AppSetup $setup): JsonResponse
+    public function __invoke(Request $request, Deployer $deployer, AppSetup $setup, Alerts $alerts): JsonResponse
     {
         $app = GithubApp::current();
         $signature = (string) $request->header('X-Hub-Signature-256');
@@ -35,7 +38,7 @@ class GitHubWebhookController extends Controller
 
         return match ($event) {
             'ping' => response()->json(['message' => 'pong']),
-            'push' => $this->push($payload, $deployer),
+            'push' => $this->push($payload, $deployer, $alerts),
             'installation', 'installation_repositories' => $this->installation($app, $setup),
             'check_suite', 'status' => $this->checks($event, $payload),
             default => response()->json(['message' => "Ignored {$event}."]),
@@ -67,7 +70,7 @@ class GitHubWebhookController extends Controller
     /**
      * @param  array<string, mixed>  $payload
      */
-    private function push(array $payload, Deployer $deployer): JsonResponse
+    private function push(array $payload, Deployer $deployer, Alerts $alerts): JsonResponse
     {
         $ref = (string) data_get($payload, 'ref');
 
@@ -93,6 +96,10 @@ class GitHubWebhookController extends Controller
 
         foreach ($sites as $site) {
             $deployer->push($site, $commit);
+
+            // The push got here, which is all the auto-deploy alerts were about.
+            $alerts->resolve(AutoDeployCheck::alertKey($site));
+            $alerts->resolve(MissedPushes::alertKey($site));
         }
 
         return response()->json(['message' => "Deploying {$sites->count()} site(s).", 'deployments' => $sites->count()], 202);

@@ -71,6 +71,41 @@ class GitHubClient
     }
 
     /**
+     * Where the App's webhook sends events.
+     */
+    public function webhookUrl(GithubApp $app): string
+    {
+        return (string) ($this->json($this->asApp($app)->get(self::API.'/app/hook/config'))['url'] ?? '');
+    }
+
+    /**
+     * The events the App is subscribed to, such as push.
+     *
+     * @return list<string>
+     */
+    public function appEvents(GithubApp $app): array
+    {
+        return array_values(array_map('strval', (array) ($this->json($this->asApp($app)->get(self::API.'/app'))['events'] ?? [])));
+    }
+
+    /**
+     * The App's newest webhook deliveries, newest first.
+     *
+     * @return list<array{event: string, status: string, status_code: int, delivered_at: string}>
+     */
+    public function webhookDeliveries(GithubApp $app, int $count = 10): array
+    {
+        $deliveries = $this->json($this->asApp($app)->get(self::API.'/app/hook/deliveries', ['per_page' => $count]));
+
+        return array_values(array_map(fn (array $delivery) => [
+            'event' => (string) ($delivery['event'] ?? ''),
+            'status' => (string) ($delivery['status'] ?? ''),
+            'status_code' => (int) ($delivery['status_code'] ?? 0),
+            'delivered_at' => (string) ($delivery['delivered_at'] ?? ''),
+        ], array_filter($deliveries, 'is_array')));
+    }
+
+    /**
      * A one-hour token for cloning and reading this installation's repositories.
      */
     public function installationToken(GithubInstallation $installation): string
