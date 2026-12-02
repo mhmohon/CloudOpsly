@@ -1,8 +1,8 @@
-import { AlertTriangle, Check, Circle, LoaderCircle, X } from "lucide-react";
-import { useLayoutEffect, useRef } from "react";
-import { cn } from "@/lib/utils";
-import type { StepStatus, TaskDetail } from "@/types";
-import { isFinished } from "@/types/tasks";
+import { AlertTriangle, Check, Circle, LoaderCircle, X } from 'lucide-react';
+import { useLayoutEffect, useRef } from 'react';
+import { cn } from '@/lib/utils';
+import type { StepStatus, TaskDetail } from '@/types';
+import { isFinished } from '@/types/tasks';
 
 const stepIcons: Record<
     StepStatus,
@@ -10,34 +10,34 @@ const stepIcons: Record<
 > = {
     pending: {
         icon: Circle,
-        className: "text-muted-foreground/50",
-        label: "Not started",
+        className: 'text-muted-foreground/50',
+        label: 'Not started',
     },
     running: {
         icon: LoaderCircle,
-        className: "animate-spin text-blue-600 dark:text-blue-400",
-        label: "In progress",
+        className: 'animate-spin text-blue-600 dark:text-blue-400',
+        label: 'In progress',
     },
     done: {
         icon: Check,
-        className: "text-emerald-600 dark:text-emerald-400",
-        label: "Done",
+        className: 'text-emerald-600 dark:text-emerald-400',
+        label: 'Done',
     },
     warning: {
         icon: AlertTriangle,
-        className: "text-amber-600 dark:text-amber-400",
-        label: "Finished with a warning",
+        className: 'text-amber-600 dark:text-amber-400',
+        label: 'Finished with a warning',
     },
     failed: {
         icon: X,
-        className: "text-red-600 dark:text-red-400",
-        label: "Failed",
+        className: 'text-red-600 dark:text-red-400',
+        label: 'Failed',
     },
     // A retry continues from the step that failed. The steps before it are not run again.
     skipped: {
         icon: Check,
-        className: "text-muted-foreground/70",
-        label: "Done in the last run",
+        className: 'text-muted-foreground/70',
+        label: 'Done in the last run',
     },
 };
 
@@ -51,18 +51,18 @@ export function TaskProgress({ task }: Readonly<{ task: TaskDetail }>) {
             <TaskOutput
                 text={task.output}
                 live={!isFinished(task.status)}
-                className={cn(task.steps.length === 0 && "lg:col-span-2")}
+                className={cn(task.steps.length === 0 && 'lg:col-span-2')}
             />
         </div>
     );
 }
 
-export function StepList({ steps }: Readonly<{ steps: TaskDetail["steps"] }>) {
+export function StepList({ steps }: Readonly<{ steps: TaskDetail['steps'] }>) {
     const done = steps.filter(
         (step) =>
-            step.status === "done" ||
-            step.status === "warning" ||
-            step.status === "skipped",
+            step.status === 'done' ||
+            step.status === 'warning' ||
+            step.status === 'skipped',
     ).length;
 
     return (
@@ -88,25 +88,25 @@ export function StepList({ steps }: Readonly<{ steps: TaskDetail["steps"] }>) {
                         >
                             <Icon
                                 className={cn(
-                                    "mt-0.5 size-4 shrink-0",
+                                    'mt-0.5 size-4 shrink-0',
                                     className,
                                 )}
                                 aria-label={label}
                             />
                             <span
                                 className={cn(
-                                    (step.status === "pending" ||
-                                        step.status === "skipped") &&
-                                        "text-muted-foreground",
+                                    (step.status === 'pending' ||
+                                        step.status === 'skipped') &&
+                                        'text-muted-foreground',
                                 )}
                             >
                                 {step.name}
-                                {step.status === "skipped" && (
+                                {step.status === 'skipped' && (
                                     <span className="block text-xs text-muted-foreground">
                                         Done in the last run
                                     </span>
                                 )}
-                                {step.status === "warning" && (
+                                {step.status === 'warning' && (
                                     <span className="block text-xs text-amber-700 dark:text-amber-400">
                                         Didn&apos;t work; see the output
                                     </span>
@@ -143,10 +143,10 @@ export function TaskOutput({
         }
     }, [text]);
 
-    const lines = text.split("\n");
+    const lines = text.split('\n');
 
     return (
-        <section aria-label="Output" className={cn("min-w-0", className)}>
+        <section aria-label="Output" className={cn('min-w-0', className)}>
             <pre
                 ref={ref}
                 onScroll={(event) => {
@@ -157,9 +157,9 @@ export function TaskOutput({
                 }}
                 className="max-h-[70vh] min-h-64 overflow-auto rounded-xl bg-zinc-950 p-4 font-mono text-xs leading-relaxed text-zinc-200"
             >
-                {text === "" ? (
+                {text === '' ? (
                     <span className="text-zinc-500">
-                        {live ? "Waiting for output…" : "No output."}
+                        {live ? 'Waiting for output…' : 'No output.'}
                     </span>
                 ) : (
                     lines.map((line, i) => <OutputLine key={i} line={line} />)
@@ -170,7 +170,7 @@ export function TaskOutput({
 }
 
 function OutputLine({ line }: Readonly<{ line: string }>) {
-    if (line.startsWith("::step:: ")) {
+    if (line.startsWith('::step:: ')) {
         return (
             <div className="mt-3 font-semibold text-sky-300 first:mt-0">
                 ▸ {line.slice(9)}
@@ -178,13 +178,13 @@ function OutputLine({ line }: Readonly<{ line: string }>) {
         );
     }
 
-    if (line.startsWith("::error:: ")) {
+    if (line.startsWith('::error:: ')) {
         return <div className="text-red-400">✕ {line.slice(10)}</div>;
     }
 
-    if (line.startsWith("::fact:: ")) {
+    if (line.startsWith('::fact:: ')) {
         return <div className="text-zinc-500">{line.slice(9)}</div>;
     }
 
-    return <div className="break-all whitespace-pre-wrap">{line || " "}</div>;
+    return <div className="break-all whitespace-pre-wrap">{line || ' '}</div>;
 }
