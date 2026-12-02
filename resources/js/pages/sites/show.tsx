@@ -1,4 +1,4 @@
-import { Form, Head, Link, router, useForm, usePoll } from '@inertiajs/react';
+import { Form, Head, Link, router, useForm, usePoll } from "@inertiajs/react";
 import {
     AlertTriangle,
     Check,
@@ -17,21 +17,21 @@ import {
     Terminal,
     Trash2,
     X,
-} from 'lucide-react';
-import type { FormEvent, ReactNode } from 'react';
-import { useEffect, useState } from 'react';
-import InputError from '@/components/input-error';
-import { useIsAdmin } from '@/hooks/use-is-admin';
+} from "lucide-react";
+import type { FormEvent, ReactNode } from "react";
+import { useEffect, useState } from "react";
+import InputError from "@/components/input-error";
+import { useIsAdmin } from "@/hooks/use-is-admin";
 import {
     DeploymentStatusBadge,
     SiteStatusBadge,
-} from '@/components/status-badges';
-import { TaskOutput, TaskProgress } from '@/components/task-progress';
-import { TaskStatusBadge } from '@/components/task-status-badge';
-import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
-import { Badge } from '@/components/ui/badge';
-import { Button } from '@/components/ui/button';
-import { Checkbox } from '@/components/ui/checkbox';
+} from "@/components/status-badges";
+import { TaskOutput, TaskProgress } from "@/components/task-progress";
+import { TaskStatusBadge } from "@/components/task-status-badge";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import {
     Dialog,
     DialogClose,
@@ -41,21 +41,21 @@ import {
     DialogHeader,
     DialogTitle,
     DialogTrigger,
-} from '@/components/ui/dialog';
-import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
-import { NativeSelect } from '@/components/ui/native-select';
-import { Spinner } from '@/components/ui/spinner';
-import { Textarea } from '@/components/ui/textarea';
-import { useClipboard } from '@/hooks/use-clipboard';
-import { duration, timeAgo } from '@/lib/format';
-import { requestJson } from '@/lib/json';
-import { cn, firstError } from '@/lib/utils';
+} from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { NativeSelect } from "@/components/ui/native-select";
+import { Spinner } from "@/components/ui/spinner";
+import { Textarea } from "@/components/ui/textarea";
+import { useClipboard } from "@/hooks/use-clipboard";
+import { duration, timeAgo } from "@/lib/format";
+import { requestJson } from "@/lib/json";
+import { cn, firstError } from "@/lib/utils";
 import {
     index as databasesIndex,
     show as showDatabase,
-} from '@/routes/databases';
-import { show as showServer } from '@/routes/servers';
+} from "@/routes/databases";
+import { show as showServer } from "@/routes/servers";
 import {
     deploy,
     destroy,
@@ -68,35 +68,35 @@ import {
     settings,
     setup,
     ssl,
-} from '@/routes/sites';
+} from "@/routes/sites";
 import {
     destroy as destroyDaemon,
     store as storeDaemon,
-} from '@/routes/sites/daemons';
+} from "@/routes/sites/daemons";
 import {
     destroy as destroyDeployHook,
     store as storeDeployHook,
-} from '@/routes/sites/deploy-hook';
-import { update as updateEnvironment } from '@/routes/sites/environment';
-import { logs as siteLogs } from '@/routes/sites';
-import { edit as editSshKeys } from '@/routes/ssh-keys';
-import { run as runCommand } from '@/routes/sites/commands';
-import { password as wordpressPassword } from '@/routes/sites/wordpress';
+} from "@/routes/sites/deploy-hook";
+import { update as updateEnvironment } from "@/routes/sites/environment";
+import { logs as siteLogs } from "@/routes/sites";
+import { edit as editSshKeys } from "@/routes/ssh-keys";
+import { run as runCommand } from "@/routes/sites/commands";
+import { password as wordpressPassword } from "@/routes/sites/wordpress";
 import {
     credentials as redisCredentials,
     destroy as removeRedis,
     password as resetRedisPassword,
     store as addRedis,
-} from '@/routes/sites/redis';
-import { show as showTask } from '@/routes/tasks';
+} from "@/routes/sites/redis";
+import { show as showTask } from "@/routes/tasks";
 import type {
     DaemonItem,
     DeploymentItem,
     SiteDetail,
     TaskDetail,
     TaskSummary,
-} from '@/types';
-import { isFinished } from '@/types/tasks';
+} from "@/types";
+import { isFinished } from "@/types/tasks";
 
 type Props = {
     site: SiteDetail;
@@ -127,16 +127,16 @@ type RedisDetails = {
     prefix: string;
     database: number;
     cache_database: number;
-    status: 'creating' | 'active' | 'failed' | 'removing';
+    status: "creating" | "active" | "failed" | "removing";
 };
 
 type Tab =
-    | 'deployments'
-    | 'settings'
-    | 'environment'
-    | 'processes'
-    | 'commands'
-    | 'logs';
+    | "deployments"
+    | "settings"
+    | "environment"
+    | "processes"
+    | "commands"
+    | "logs";
 
 export default function SiteShow(props: Readonly<Props>) {
     const isAdmin = useIsAdmin();
@@ -147,20 +147,20 @@ export default function SiteShow(props: Readonly<Props>) {
         deployments,
         recentTasks,
     } = props;
-    const [tab, setTab] = useState<Tab>('deployments');
+    const [tab, setTab] = useState<Tab>("deployments");
 
     const busy =
-        site.status === 'creating' ||
-        site.status === 'deleting' ||
+        site.status === "creating" ||
+        site.status === "deleting" ||
         activeDeployment !== null ||
         deployments.some(
             (d) =>
-                d.status === 'waiting' ||
-                d.status === 'queued' ||
-                d.status === 'running',
+                d.status === "waiting" ||
+                d.status === "queued" ||
+                d.status === "running",
         ) ||
         recentTasks.some((t) => !isFinished(t.status)) ||
-        site.ssl_status === 'pending';
+        site.ssl_status === "pending";
     const { start, stop } = usePoll(2500, {}, { autoStart: false });
 
     useEffect(() => {
@@ -172,23 +172,23 @@ export default function SiteShow(props: Readonly<Props>) {
     }, [busy, start, stop]);
 
     const tabs: [Tab, string][] = [
-        ['deployments', site.uses_releases ? 'Deployments' : 'Activity'],
-        ['settings', 'Settings'],
+        ["deployments", site.uses_releases ? "Deployments" : "Activity"],
+        ["settings", "Settings"],
         ...(site.has_environment
-            ? ([['environment', 'Environment']] as [Tab, string][])
+            ? ([["environment", "Environment"]] as [Tab, string][])
             : []),
         ...(site.uses_releases
             ? ([
                   [
-                      'processes',
-                      site.type === 'laravel'
-                          ? 'Queues & scheduler'
-                          : 'Background processes',
+                      "processes",
+                      site.type === "laravel"
+                          ? "Queues & scheduler"
+                          : "Background processes",
                   ],
               ] as [Tab, string][])
             : []),
-        ['commands', 'Commands'],
-        ['logs', 'Logs'],
+        ["commands", "Commands"],
+        ["logs", "Logs"],
     ];
 
     return (
@@ -197,11 +197,11 @@ export default function SiteShow(props: Readonly<Props>) {
             <div className="flex flex-1 flex-col gap-6 p-4 md:p-6">
                 <Header site={site} />
 
-                {setupTask && site.status !== 'active' && (
+                {setupTask && site.status !== "active" && (
                     <SetupProgress site={site} task={setupTask} />
                 )}
 
-                {site.status === 'active' && (
+                {site.status === "active" && (
                     <>
                         {activeDeployment && (
                             <section className="space-y-3">
@@ -232,13 +232,13 @@ export default function SiteShow(props: Readonly<Props>) {
                                     type="button"
                                     onClick={() => setTab(value)}
                                     aria-current={
-                                        tab === value ? 'page' : undefined
+                                        tab === value ? "page" : undefined
                                     }
                                     className={cn(
-                                        '-mb-px border-b-2 px-3 py-2 text-sm whitespace-nowrap transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none',
+                                        "-mb-px border-b-2 px-3 py-2 text-sm whitespace-nowrap transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
                                         tab === value
-                                            ? 'border-primary font-medium'
-                                            : 'border-transparent text-muted-foreground hover:text-foreground',
+                                            ? "border-primary font-medium"
+                                            : "border-transparent text-muted-foreground hover:text-foreground",
                                     )}
                                 >
                                     {label}
@@ -246,24 +246,24 @@ export default function SiteShow(props: Readonly<Props>) {
                             ))}
                         </nav>
 
-                        {tab === 'deployments' && (
+                        {tab === "deployments" && (
                             <Deployments
                                 site={site}
                                 deployments={deployments}
                                 recentTasks={recentTasks}
                             />
                         )}
-                        {tab === 'settings' && <Settings site={site} />}
-                        {tab === 'environment' && <Environment site={site} />}
-                        {tab === 'commands' && (
+                        {tab === "settings" && <Settings site={site} />}
+                        {tab === "environment" && <Environment site={site} />}
+                        {tab === "commands" && (
                             <Commands
                                 site={site}
                                 commands={props.commands}
                                 latest={props.latestCommand}
                             />
                         )}
-                        {tab === 'logs' && <Logs site={site} />}
-                        {tab === 'processes' && (
+                        {tab === "logs" && <Logs site={site} />}
+                        {tab === "processes" && (
                             <Processes site={site} daemons={props.daemons} />
                         )}
                     </>
@@ -278,7 +278,7 @@ export default function SiteShow(props: Readonly<Props>) {
 }
 
 SiteShow.layout = {
-    breadcrumbs: [{ title: 'Sites', href: index() }],
+    breadcrumbs: [{ title: "Sites", href: index() }],
 };
 
 /* Header ------------------------------------------------------------------- */
@@ -328,10 +328,10 @@ function Header({ site }: Readonly<{ site: SiteDetail }>) {
                         Visit
                     </a>
                 </Button>
-                {site.status === 'active' && site.is_test_domain && (
+                {site.status === "active" && site.is_test_domain && (
                     <ChangeDomain site={site} inHeader />
                 )}
-                {site.status === 'active' && site.repository && (
+                {site.status === "active" && site.repository && (
                     <Form
                         {...deploy.form(site.id)}
                         options={{ preserveScroll: true }}
@@ -357,7 +357,7 @@ function SetupProgress({
     site,
     task,
 }: Readonly<{ site: SiteDetail; task: TaskDetail }>) {
-    const failed = site.status === 'failed';
+    const failed = site.status === "failed";
 
     return (
         <section className="space-y-4">
@@ -391,14 +391,14 @@ function SetupProgress({
                             <FixDialog
                                 label={
                                     site.repository
-                                        ? 'Edit deploy script'
-                                        : 'Edit settings'
+                                        ? "Edit deploy script"
+                                        : "Edit settings"
                                 }
                                 icon={<Terminal aria-hidden />}
                                 title={
                                     site.repository
-                                        ? 'Deploy script and settings'
-                                        : 'Settings'
+                                        ? "Deploy script and settings"
+                                        : "Settings"
                                 }
                                 description="Saved now, used when you try again. Nothing runs on the server until then."
                             >
@@ -420,7 +420,7 @@ function SetupProgress({
                                     >
                                         <RotateCw
                                             className={cn(
-                                                processing && 'animate-spin',
+                                                processing && "animate-spin",
                                             )}
                                             aria-hidden
                                         />
@@ -497,14 +497,14 @@ function Overview(props: Readonly<Props>) {
     // Where the code that is served lives: the live release, or the WordPress install.
     const liveFolder = site.uses_releases
         ? `${site.root_path}/current`
-        : site.type === 'wordpress'
+        : site.type === "wordpress"
           ? `${site.root_path}/public`
           : site.root_path;
     const sshLogin = `ssh ${site.system_user}@${site.server_ip}`;
 
     async function revealWordPress() {
         const response = await fetch(wordpressPassword(site.id).url, {
-            headers: { Accept: 'application/json' },
+            headers: { Accept: "application/json" },
         });
         setShown((await response.json()).password);
     }
@@ -532,29 +532,29 @@ function Overview(props: Readonly<Props>) {
                         ) : (
                             <span className="text-muted-foreground">
                                 {dns.addresses.length > 0
-                                    ? `Points to ${dns.addresses.join(', ')}`
-                                    : 'Not set up yet'}
+                                    ? `Points to ${dns.addresses.join(", ")}`
+                                    : "Not set up yet"}
                                 . Add an A record for {site.server_ip}.
                             </span>
                         )}
                     </Row>
                     <Row label="HTTPS">
-                        {site.ssl_status === 'issued' ? (
+                        {site.ssl_status === "issued" ? (
                             <span className="inline-flex items-center gap-1 text-emerald-700 dark:text-emerald-400">
-                                <ShieldCheck className="size-4" aria-hidden />{' '}
+                                <ShieldCheck className="size-4" aria-hidden />{" "}
                                 On, renews automatically
                                 {site.ssl_expires_at &&
                                     `, valid until ${new Date(site.ssl_expires_at).toLocaleDateString()}`}
                             </span>
-                        ) : site.ssl_status === 'pending' ? (
+                        ) : site.ssl_status === "pending" ? (
                             <span className="inline-flex items-center gap-2">
                                 <Spinner /> Issuing…
                             </span>
                         ) : (
                             <span className="text-muted-foreground">
-                                {site.ssl_status === 'failed'
-                                    ? (site.ssl_error ?? 'Failed')
-                                    : 'Off'}
+                                {site.ssl_status === "failed"
+                                    ? (site.ssl_error ?? "Failed")
+                                    : "Off"}
                             </span>
                         )}
                     </Row>
@@ -564,7 +564,7 @@ function Overview(props: Readonly<Props>) {
                                 Not checked yet. The monitor asks for the home
                                 page every five minutes.
                             </span>
-                        ) : site.uptime.status === 'up' ? (
+                        ) : site.uptime.status === "up" ? (
                             <span className="text-emerald-700 dark:text-emerald-400">
                                 Up
                                 <span className="text-muted-foreground">
@@ -575,7 +575,7 @@ function Overview(props: Readonly<Props>) {
                             </span>
                         ) : (
                             <span className="text-red-600 dark:text-red-400">
-                                Down: {site.uptime.error}{' '}
+                                Down: {site.uptime.error}{" "}
                                 <span className="text-muted-foreground">
                                     ({timeAgo(site.uptime.checked_at)})
                                 </span>
@@ -584,8 +584,8 @@ function Overview(props: Readonly<Props>) {
                     </Row>
                 </dl>
                 <div className="mt-3 flex flex-wrap gap-2">
-                    {site.ssl_status !== 'issued' &&
-                        site.ssl_status !== 'pending' && (
+                    {site.ssl_status !== "issued" &&
+                        site.ssl_status !== "pending" && (
                             <Form
                                 {...ssl.form(site.id)}
                                 options={{ preserveScroll: true }}
@@ -601,7 +601,7 @@ function Overview(props: Readonly<Props>) {
                                         title={
                                             dns.points_here
                                                 ? undefined
-                                                : 'Point the domain to this server first'
+                                                : "Point the domain to this server first"
                                         }
                                     >
                                         <Lock aria-hidden />
@@ -610,7 +610,7 @@ function Overview(props: Readonly<Props>) {
                                 )}
                             </Form>
                         )}
-                    {site.status === 'active' && <ChangeDomain site={site} />}
+                    {site.status === "active" && <ChangeDomain site={site} />}
                 </div>
             </Panel>
 
@@ -618,7 +618,7 @@ function Overview(props: Readonly<Props>) {
                 <dl className="space-y-2 text-sm">
                     <Row label="Release">
                         <span className="font-mono text-xs">
-                            {site.current_release ?? '—'}
+                            {site.current_release ?? "—"}
                         </span>
                     </Row>
                     <Row label="Folder">
@@ -684,14 +684,14 @@ function Overview(props: Readonly<Props>) {
 
             <Panel
                 title={
-                    site.type === 'wordpress'
-                        ? 'WordPress'
-                        : site.type === 'static'
-                          ? 'Database'
-                          : 'Database & Redis'
+                    site.type === "wordpress"
+                        ? "WordPress"
+                        : site.type === "static"
+                          ? "Database"
+                          : "Database & Redis"
                 }
             >
-                {site.type === 'wordpress' && (
+                {site.type === "wordpress" && (
                     <dl className="mb-3 space-y-2 text-sm">
                         <Row label="Admin">
                             <a
@@ -727,7 +727,7 @@ function Overview(props: Readonly<Props>) {
                                     onClick={revealWordPress}
                                     className="inline-flex items-center gap-1 underline underline-offset-2"
                                 >
-                                    <Eye className="size-3.5" aria-hidden />{' '}
+                                    <Eye className="size-3.5" aria-hidden />{" "}
                                     Show
                                 </button>
                             )}
@@ -748,7 +748,7 @@ function Overview(props: Readonly<Props>) {
                         </Row>
                         <Row label="Manage">
                             <span className="flex flex-wrap gap-x-3">
-                                {database.status === 'active' && (
+                                {database.status === "active" && (
                                     <Link
                                         href={showDatabase(database.id)}
                                         className="underline underline-offset-2"
@@ -810,11 +810,11 @@ function RedisSection({
     );
     const [copied, copy] = useClipboard();
     const where =
-        site.type === 'wordpress' ? 'wp-config.php' : "the site's .env";
+        site.type === "wordpress" ? "wp-config.php" : "the site's .env";
 
     async function reveal() {
         const response = await fetch(redisCredentials(site.id).url, {
-            headers: { Accept: 'application/json' },
+            headers: { Accept: "application/json" },
         });
         setCredentials(await response.json());
     }
@@ -835,7 +835,7 @@ function RedisSection({
         );
     }
 
-    const busy = redis.status === 'creating' || redis.status === 'removing';
+    const busy = redis.status === "creating" || redis.status === "removing";
 
     return (
         <div className="mt-4 border-t pt-4">
@@ -845,20 +845,20 @@ function RedisSection({
                         <span className="font-mono text-xs">
                             {redis.username}
                         </span>
-                        {redis.status !== 'active' && (
+                        {redis.status !== "active" && (
                             <Badge
                                 variant={
-                                    redis.status === 'failed'
-                                        ? 'destructive'
-                                        : 'secondary'
+                                    redis.status === "failed"
+                                        ? "destructive"
+                                        : "secondary"
                                 }
                             >
                                 {busy && <Spinner />}
-                                {redis.status === 'creating'
-                                    ? 'Setting up'
-                                    : redis.status === 'removing'
-                                      ? 'Removing'
-                                      : 'Failed'}
+                                {redis.status === "creating"
+                                    ? "Setting up"
+                                    : redis.status === "removing"
+                                      ? "Removing"
+                                      : "Failed"}
                             </Badge>
                         )}
                     </span>
@@ -868,7 +868,7 @@ function RedisSection({
                 </Row>
                 <Row label="Databases">
                     <span className="font-mono text-xs">
-                        {site.type === 'laravel'
+                        {site.type === "laravel"
                             ? `${redis.database} (queues), ${redis.cache_database} (cache)`
                             : redis.database}
                     </span>
@@ -904,7 +904,7 @@ function RedisSection({
             </dl>
             {!busy && (
                 <div className="mt-3 flex flex-wrap gap-2">
-                    {redis.status === 'failed' && (
+                    {redis.status === "failed" && (
                         <Form
                             {...addRedis.form(site.id)}
                             options={{ preserveScroll: true }}
@@ -922,7 +922,7 @@ function RedisSection({
                             )}
                         </Form>
                     )}
-                    {redis.status === 'active' && (
+                    {redis.status === "active" && (
                         <Form
                             {...resetRedisPassword.form(site.id)}
                             options={{ preserveScroll: true }}
@@ -952,7 +952,7 @@ function RedisSection({
                             options={{ preserveScroll: true }}
                             onBefore={() =>
                                 window.confirm(
-                                    site.type === 'laravel'
+                                    site.type === "laravel"
                                         ? `Remove Redis from ${site.domain}? Its Redis user and data are deleted, and the cache, queue and sessions go back to the database driver.`
                                         : `Remove Redis from ${site.domain}? Its Redis user and data are deleted, and the settings are taken out of ${where}.`,
                                 )
@@ -1004,7 +1004,7 @@ function AddRedis({
                 </DialogHeader>
                 <ul className="list-disc space-y-1 pl-5 text-sm text-muted-foreground">
                     <li>The username and password are written into {where}.</li>
-                    {site.type === 'laravel' && (
+                    {site.type === "laravel" && (
                         <>
                             <li>
                                 The cache, queue and sessions switch to Redis.
@@ -1016,7 +1016,7 @@ function AddRedis({
                             </li>
                         </>
                     )}
-                    {site.type === 'wordpress' && (
+                    {site.type === "wordpress" && (
                         <li>
                             WordPress uses them once an object cache plugin,
                             such as Redis Object Cache, is installed.
@@ -1061,12 +1061,12 @@ function AddRedis({
 
 /* Deployments -------------------------------------------------------------- */
 
-const triggerLabels: Record<DeploymentItem['trigger'], string> = {
-    create: 'First deploy',
-    manual: 'Deploy button',
-    push: 'Push',
-    rollback: 'Rollback',
-    hook: 'Deploy hook',
+const triggerLabels: Record<DeploymentItem["trigger"], string> = {
+    create: "First deploy",
+    manual: "Deploy button",
+    push: "Push",
+    rollback: "Rollback",
+    hook: "Deploy hook",
 };
 
 function Deployments({
@@ -1124,14 +1124,14 @@ function Deployments({
                                 {d.commit_author &&
                                     !d.user &&
                                     ` · ${d.commit_author}`}
-                                {' · '}
+                                {" · "}
                                 {timeAgo(d.created_at)}
                                 {d.finished_at &&
                                     ` · took ${duration(d.started_at, d.finished_at)}`}
                             </p>
                             {d.note &&
-                                (d.status === 'waiting' ||
-                                    d.status === 'skipped') && (
+                                (d.status === "waiting" ||
+                                    d.status === "skipped") && (
                                     <p className="text-xs text-muted-foreground">
                                         {d.note}
                                     </p>
@@ -1183,8 +1183,8 @@ function Deployments({
                 <TaskList
                     tasks={recentTasks.filter(
                         (t) =>
-                            !t.name.startsWith('Deploy') &&
-                            !t.name.startsWith('Roll back'),
+                            !t.name.startsWith("Deploy") &&
+                            !t.name.startsWith("Roll back"),
                     )}
                     empty="None yet."
                 />
@@ -1233,12 +1233,12 @@ function Settings({
     onSaved,
 }: Readonly<{ site: SiteDetail; onSaved?: () => void }>) {
     const form = useForm({
-        branch: site.branch ?? '',
+        branch: site.branch ?? "",
         auto_deploy: site.auto_deploy,
         wait_for_checks: site.wait_for_checks,
-        deploy_script: site.deploy_script ?? '',
-        aliases: site.aliases.join(', '),
-        php_version: site.php_version ?? '',
+        deploy_script: site.deploy_script ?? "",
+        aliases: site.aliases.join(", "),
+        php_version: site.php_version ?? "",
         web_directory: site.web_directory,
         spa_fallback: site.spa_fallback,
     });
@@ -1272,7 +1272,7 @@ function Settings({
                             id="branch"
                             value={form.data.branch}
                             onChange={(e) =>
-                                form.setData('branch', e.target.value)
+                                form.setData("branch", e.target.value)
                             }
                             className="font-mono"
                         />
@@ -1288,7 +1288,7 @@ function Settings({
                             id="php_version"
                             value={form.data.php_version}
                             onChange={(e) =>
-                                form.setData('php_version', e.target.value)
+                                form.setData("php_version", e.target.value)
                             }
                         >
                             {site.server_php.map((v) => (
@@ -1299,7 +1299,7 @@ function Settings({
                         </NativeSelect>
                     </SettingField>
                 )}
-                {site.type !== 'node' && site.uses_releases && (
+                {site.type !== "node" && site.uses_releases && (
                     <SettingField
                         label="Web folder"
                         htmlFor="web_directory"
@@ -1309,7 +1309,7 @@ function Settings({
                             id="web_directory"
                             value={form.data.web_directory}
                             onChange={(e) =>
-                                form.setData('web_directory', e.target.value)
+                                form.setData("web_directory", e.target.value)
                             }
                             className="font-mono"
                         />
@@ -1318,20 +1318,20 @@ function Settings({
                 <SettingField
                     label="Aliases"
                     htmlFor="aliases"
-                    error={firstError(form.errors, 'aliases')}
+                    error={firstError(form.errors, "aliases")}
                 >
                     <Input
                         id="aliases"
                         value={form.data.aliases}
                         onChange={(e) =>
-                            form.setData('aliases', e.target.value)
+                            form.setData("aliases", e.target.value)
                         }
                         className="font-mono"
                         placeholder="www.example.com"
                     />
                 </SettingField>
             </div>
-            {phpChanged && site.status === 'active' && (
+            {phpChanged && site.status === "active" && (
                 <p className="flex items-center gap-2 text-sm text-amber-700 dark:text-amber-400">
                     <AlertTriangle className="size-4" aria-hidden /> Changing
                     PHP sets the site up again and redeploys it.
@@ -1342,10 +1342,10 @@ function Settings({
                     <Checkbox
                         checked={form.data.auto_deploy}
                         onCheckedChange={(on) =>
-                            form.setData('auto_deploy', on === true)
+                            form.setData("auto_deploy", on === true)
                         }
                     />
-                    Deploy on every push to{' '}
+                    Deploy on every push to{" "}
                     <span className="font-mono">{form.data.branch}</span>
                 </label>
             )}
@@ -1356,7 +1356,7 @@ function Settings({
                             checked={form.data.wait_for_checks}
                             disabled={!form.data.auto_deploy}
                             onCheckedChange={(on) =>
-                                form.setData('wait_for_checks', on === true)
+                                form.setData("wait_for_checks", on === true)
                             }
                         />
                         Wait for GitHub checks to pass before deploying a push
@@ -1368,12 +1368,12 @@ function Settings({
                     </p>
                 </div>
             )}
-            {site.type === 'static' && (
+            {site.type === "static" && (
                 <label className="flex items-center gap-3 text-sm">
                     <Checkbox
                         checked={form.data.spa_fallback}
                         onCheckedChange={(on) =>
-                            form.setData('spa_fallback', on === true)
+                            form.setData("spa_fallback", on === true)
                         }
                     />
                     Single-page app: send unknown paths to index.html
@@ -1390,7 +1390,7 @@ function Settings({
                         id="deploy_script"
                         value={form.data.deploy_script}
                         onChange={(e) =>
-                            form.setData('deploy_script', e.target.value)
+                            form.setData("deploy_script", e.target.value)
                         }
                         className="min-h-40 font-mono text-xs"
                         spellCheck={false}
@@ -1415,7 +1415,7 @@ function DeployHook({ site }: Readonly<{ site: SiteDetail }>) {
             <div>
                 <h3 className="text-sm font-medium">Deploy hook</h3>
                 <p className="text-sm text-muted-foreground">
-                    A secret URL that deploys the newest commit on{' '}
+                    A secret URL that deploys the newest commit on{" "}
                     <span className="font-mono">{site.branch}</span> when
                     something posts to it, such as the last step of a CI job.
                     Anyone with the URL can deploy, so keep it in your CI
@@ -1457,7 +1457,7 @@ function DeployHook({ site }: Readonly<{ site: SiteDetail }>) {
                             onClick={() => {
                                 if (
                                     window.confirm(
-                                        'Make a new URL? The current one stops working, so update it wherever it is used.',
+                                        "Make a new URL? The current one stops working, so update it wherever it is used.",
                                     )
                                 ) {
                                     router.post(
@@ -1478,7 +1478,7 @@ function DeployHook({ site }: Readonly<{ site: SiteDetail }>) {
                             onClick={() => {
                                 if (
                                     window.confirm(
-                                        'Turn off the deploy hook? Calls to its URL stop deploying.',
+                                        "Turn off the deploy hook? Calls to its URL stop deploying.",
                                     )
                                 ) {
                                     router.delete(
@@ -1519,19 +1519,19 @@ function Environment({
     onSaved,
 }: Readonly<{ site: SiteDetail; onSaved?: () => void }>) {
     const [contents, setContents] = useState<string | null>(null);
-    const [original, setOriginal] = useState('');
+    const [original, setOriginal] = useState("");
     const [error, setError] = useState<string | null>(null);
     const [saving, setSaving] = useState(false);
 
     useEffect(() => {
         fetch(environment(site.id).url, {
-            headers: { Accept: 'application/json' },
+            headers: { Accept: "application/json" },
         })
             .then(async (response) => {
                 const body = await response.json();
 
                 if (!response.ok) {
-                    throw new Error(body.message ?? 'Could not read the file.');
+                    throw new Error(body.message ?? "Could not read the file.");
                 }
 
                 setContents(body.contents);
@@ -1544,13 +1544,13 @@ function Environment({
         event.preventDefault();
         router.put(
             updateEnvironment(site.id).url,
-            { contents: contents ?? '' },
+            { contents: contents ?? "" },
             {
                 preserveScroll: true,
                 onStart: () => setSaving(true),
                 onFinish: () => setSaving(false),
                 onSuccess: () => {
-                    setOriginal(contents ?? '');
+                    setOriginal(contents ?? "");
                     onSaved?.();
                 },
             },
@@ -1569,14 +1569,14 @@ function Environment({
         );
     }
 
-    const notLive = site.status !== 'active';
+    const notLive = site.status !== "active";
 
     // The setup writes .env (from .env.example, plus the database and app key)
     // once it has the code. Saving one before that would make it skip those values.
-    if (notLive && original.trim() === '') {
+    if (notLive && original.trim() === "") {
         return (
             <p className="text-sm text-muted-foreground">
-                The setup stopped before it created the{' '}
+                The setup stopped before it created the{" "}
                 <code className="font-mono text-xs">.env</code> file, so there
                 is nothing to edit yet.
             </p>
@@ -1587,12 +1587,12 @@ function Environment({
         <form onSubmit={save} className="space-y-3">
             {!notLive && (
                 <p className="text-sm text-muted-foreground">
-                    The site&apos;s{' '}
+                    The site&apos;s{" "}
                     <code className="font-mono text-xs">.env</code>, read live
                     from the server. It is shared by every release.
-                    {site.type === 'laravel'
-                        ? ' Saving re-caches the configuration.'
-                        : ' Saving restarts the app.'}
+                    {site.type === "laravel"
+                        ? " Saving re-caches the configuration."
+                        : " Saving restarts the app."}
                 </p>
             )}
             <Label htmlFor="env" className="sr-only">
@@ -1617,15 +1617,15 @@ function Environment({
 
 const suggestedCommands: Record<string, string[]> = {
     laravel: [
-        'php artisan migrate:status',
-        'php artisan optimize:clear',
-        'php artisan queue:restart',
-        'php artisan about',
+        "php artisan migrate:status",
+        "php artisan optimize:clear",
+        "php artisan queue:restart",
+        "php artisan about",
     ],
-    php: ['composer install --no-dev', 'php -v'],
-    node: ['npm ls --depth=0', 'node -v'],
-    static: ['ls -la'],
-    wordpress: ['wp plugin list', 'wp cache flush', 'wp core version'],
+    php: ["composer install --no-dev", "php -v"],
+    node: ["npm ls --depth=0", "node -v"],
+    static: ["ls -la"],
+    wordpress: ["wp plugin list", "wp cache flush", "wp core version"],
 };
 
 function Commands({
@@ -1637,13 +1637,13 @@ function Commands({
     commands: CommandItem[];
     latest: (TaskDetail & { command: string }) | null;
 }>) {
-    const form = useForm({ command: '' });
+    const form = useForm({ command: "" });
     const running = latest !== null && !isFinished(latest.status);
     const where = site.uses_releases
-        ? 'current'
-        : site.type === 'wordpress'
-          ? 'public'
-          : '';
+        ? "current"
+        : site.type === "wordpress"
+          ? "public"
+          : "";
 
     function submit(event: FormEvent) {
         event.preventDefault();
@@ -1658,11 +1658,11 @@ function Commands({
             <form onSubmit={submit} className="space-y-2">
                 <Label htmlFor="command">Command</Label>
                 <p className="text-sm text-muted-foreground">
-                    Runs as{' '}
+                    Runs as{" "}
                     <code className="font-mono text-xs">
                         {site.system_user}
-                    </code>{' '}
-                    in{' '}
+                    </code>{" "}
+                    in{" "}
                     <code className="font-mono text-xs">
                         {site.root_path}
                         {where && `/${where}`}
@@ -1675,10 +1675,10 @@ function Commands({
                         id="command"
                         value={form.data.command}
                         onChange={(e) =>
-                            form.setData('command', e.target.value)
+                            form.setData("command", e.target.value)
                         }
                         placeholder={
-                            suggestedCommands[site.type]?.[0] ?? 'ls -la'
+                            suggestedCommands[site.type]?.[0] ?? "ls -la"
                         }
                         className="font-mono text-sm"
                         autoComplete="off"
@@ -1687,7 +1687,7 @@ function Commands({
                     <Button
                         type="submit"
                         disabled={
-                            form.processing || form.data.command.trim() === ''
+                            form.processing || form.data.command.trim() === ""
                         }
                     >
                         {form.processing && <Spinner />}
@@ -1700,7 +1700,7 @@ function Commands({
                         <button
                             key={command}
                             type="button"
-                            onClick={() => form.setData('command', command)}
+                            onClick={() => form.setData("command", command)}
                             className="rounded-md border px-2 py-0.5 font-mono text-xs text-muted-foreground transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
                         >
                             {command}
@@ -1751,7 +1751,7 @@ function Commands({
                                     size="sm"
                                     variant="ghost"
                                     onClick={() =>
-                                        form.setData('command', item.command)
+                                        form.setData("command", item.command)
                                     }
                                 >
                                     Use again
@@ -1782,7 +1782,7 @@ type LogResult = {
 };
 
 function Logs({ site }: Readonly<{ site: SiteDetail }>) {
-    const [source, setSource] = useState(site.log_sources[0]?.key ?? 'nginx');
+    const [source, setSource] = useState(site.log_sources[0]?.key ?? "nginx");
     const [log, setLog] = useState<LogResult | null>(null);
     const [error, setError] = useState<string | null>(null);
     const [loading, setLoading] = useState(true);
@@ -1794,20 +1794,20 @@ function Logs({ site }: Readonly<{ site: SiteDetail }>) {
         setError(null);
 
         fetch(siteLogs(site.id, { query: { source } }).url, {
-            headers: { Accept: 'application/json' },
+            headers: { Accept: "application/json" },
             signal: controller.signal,
         })
             .then(async (response) => {
                 const body = await response.json();
 
                 if (!response.ok) {
-                    throw new Error(body.message ?? 'Could not read the log.');
+                    throw new Error(body.message ?? "Could not read the log.");
                 }
 
                 setLog(body);
             })
             .catch((e: Error) => {
-                if (e.name !== 'AbortError') {
+                if (e.name !== "AbortError") {
                     setError(e.message);
                 }
             })
@@ -1831,10 +1831,10 @@ function Logs({ site }: Readonly<{ site: SiteDetail }>) {
                             onClick={() => setSource(item.key)}
                             aria-pressed={source === item.key}
                             className={cn(
-                                'rounded-md px-3 py-1 text-sm transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none',
+                                "rounded-md px-3 py-1 text-sm transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
                                 source === item.key
-                                    ? 'bg-muted font-medium'
-                                    : 'text-muted-foreground hover:text-foreground',
+                                    ? "bg-muted font-medium"
+                                    : "text-muted-foreground hover:text-foreground",
                             )}
                         >
                             {item.label}
@@ -1849,7 +1849,7 @@ function Logs({ site }: Readonly<{ site: SiteDetail }>) {
                     disabled={loading}
                 >
                     <RotateCw
-                        className={cn(loading && 'animate-spin')}
+                        className={cn(loading && "animate-spin")}
                         aria-hidden
                     />
                     Refresh
@@ -1868,19 +1868,19 @@ function Logs({ site }: Readonly<{ site: SiteDetail }>) {
                         <>
                             <code className="font-mono text-xs">
                                 {log.path}
-                            </code>{' '}
+                            </code>{" "}
                             does not exist yet. Nothing has been logged.
                         </>
                     ) : (
-                        'Nothing has been logged yet.'
+                        "Nothing has been logged yet."
                     )}
-                    {source === 'app' && site.type === 'wordpress' && (
+                    {source === "app" && site.type === "wordpress" && (
                         <>
-                            {' '}
-                            WordPress only writes it when{' '}
+                            {" "}
+                            WordPress only writes it when{" "}
                             <code className="font-mono text-xs">
                                 WP_DEBUG_LOG
-                            </code>{' '}
+                            </code>{" "}
                             is on in wp-config.php.
                         </>
                     )}
@@ -1910,21 +1910,47 @@ function Logs({ site }: Readonly<{ site: SiteDetail }>) {
                         </Alert>
                     )}
                     <p className="text-sm text-muted-foreground">
-                        The last 300 lines of{' '}
+                        The last 300 lines of{" "}
                         <code className="font-mono text-xs">{log.path}</code>,
-                        newest at the bottom.
+                        newest first.
                     </p>
-                    {log.contents === '' ? (
+                    {log.contents === "" ? (
                         <p className="text-sm text-muted-foreground">
                             The log is empty.
                         </p>
                     ) : (
-                        <TaskOutput text={log.contents} live={false} />
+                        <TaskOutput
+                            text={newestFirst(log.contents)}
+                            live={false}
+                            pinToBottom={false}
+                        />
                     )}
                 </>
             )}
         </div>
     );
+}
+
+/**
+ * Put a log's newest entry first. An entry starts at a line that opens with a timestamp
+ * (Laravel and WordPress "[2026-…" or "[02-Dec-…", Nginx "2026/…", journalctl "2026-…"),
+ * so a stack trace stays under the line that logged it.
+ */
+function newestFirst(contents: string): string {
+    const entries: string[][] = [];
+
+    for (const line of contents.split("\n")) {
+        if (entries.length === 0 || /^(\[\d|\d{4}[-/])/.test(line)) {
+            entries.push([line]);
+        } else {
+            entries[entries.length - 1].push(line);
+        }
+    }
+
+    return entries
+        .reverse()
+        .map((entry) => entry.join("\n"))
+        .join("\n");
 }
 
 /* Daemons & scheduler ------------------------------------------------------ */
@@ -1935,9 +1961,9 @@ function Processes({
 }: Readonly<{ site: SiteDetail; daemons: DaemonItem[] }>) {
     const form = useForm({
         command:
-            site.type === 'laravel'
-                ? 'php artisan queue:work --sleep=3 --tries=3 --max-time=3600'
-                : '',
+            site.type === "laravel"
+                ? "php artisan queue:work --sleep=3 --tries=3 --max-time=3600"
+                : "",
         processes: 1,
     });
 
@@ -1951,20 +1977,20 @@ function Processes({
 
     return (
         <div className="max-w-3xl space-y-8">
-            {site.type === 'laravel' && (
+            {site.type === "laravel" && (
                 <section className="flex flex-wrap items-center justify-between gap-4 rounded-xl border p-4">
                     <div>
                         <h3 className="font-medium">Scheduler</h3>
                         <p className="text-sm text-muted-foreground">
-                            Runs{' '}
+                            Runs{" "}
                             <code className="font-mono text-xs">
                                 php artisan schedule:run
-                            </code>{' '}
+                            </code>{" "}
                             every minute.
                         </p>
                     </div>
                     <Button
-                        variant={site.scheduler ? 'outline' : 'default'}
+                        variant={site.scheduler ? "outline" : "default"}
                         onClick={() =>
                             router.put(
                                 scheduler(site.id).url,
@@ -1973,7 +1999,7 @@ function Processes({
                             )
                         }
                     >
-                        {site.scheduler ? 'Turn off' : 'Turn on'}
+                        {site.scheduler ? "Turn off" : "Turn on"}
                     </Button>
                 </section>
             )}
@@ -2002,12 +2028,12 @@ function Processes({
                                 </span>
                                 <span
                                     className={cn(
-                                        'text-xs',
-                                        daemon.status === 'running'
-                                            ? 'text-emerald-700 dark:text-emerald-400'
-                                            : daemon.status === 'failed'
-                                              ? 'text-destructive'
-                                              : 'text-muted-foreground',
+                                        "text-xs",
+                                        daemon.status === "running"
+                                            ? "text-emerald-700 dark:text-emerald-400"
+                                            : daemon.status === "failed"
+                                              ? "text-destructive"
+                                              : "text-muted-foreground",
                                     )}
                                 >
                                     {daemon.status}
@@ -2045,7 +2071,7 @@ function Processes({
                             id="command"
                             value={form.data.command}
                             onChange={(e) =>
-                                form.setData('command', e.target.value)
+                                form.setData("command", e.target.value)
                             }
                             className="font-mono text-xs"
                         />
@@ -2063,7 +2089,7 @@ function Processes({
                             value={form.data.processes}
                             onChange={(e) =>
                                 form.setData(
-                                    'processes',
+                                    "processes",
                                     Number(e.target.value),
                                 )
                             }
@@ -2071,7 +2097,7 @@ function Processes({
                     </SettingField>
                     <Button
                         type="submit"
-                        disabled={form.processing || form.data.command === ''}
+                        disabled={form.processing || form.data.command === ""}
                     >
                         <Plus aria-hidden />
                         Add
@@ -2088,7 +2114,7 @@ type DnsCheck = {
     domain: string;
     server_ip: string;
     taken: boolean;
-    status: 'here' | 'mixed' | 'proxied' | 'elsewhere' | 'none';
+    status: "here" | "mixed" | "proxied" | "elsewhere" | "none";
     a: string[];
     aaaa: string[];
     cname: string | null;
@@ -2104,14 +2130,14 @@ function ChangeDomain({
     inHeader = false,
 }: Readonly<{ site: SiteDetail; inHeader?: boolean }>) {
     const [open, setOpen] = useState(false);
-    const form = useForm({ domain: '' });
+    const form = useForm({ domain: "" });
     const [check, setCheck] = useState<DnsCheck | null>(null);
     const [checking, setChecking] = useState(false);
     const [checkError, setCheckError] = useState<string | null>(null);
-    const title = site.is_test_domain ? 'Go live' : 'Change domain';
+    const title = site.is_test_domain ? "Go live" : "Change domain";
     // A check only counts for the domain it was made for.
     const checked = check !== null && check.domain === form.data.domain;
-    const ready = checked && check.status === 'here';
+    const ready = checked && check.status === "here";
 
     async function runCheck() {
         setChecking(true);
@@ -2144,9 +2170,9 @@ function ChangeDomain({
         >
             <DialogTrigger asChild>
                 <Button
-                    size={inHeader ? 'default' : 'sm'}
+                    size={inHeader ? "default" : "sm"}
                     variant={
-                        site.is_test_domain && !inHeader ? 'default' : 'outline'
+                        site.is_test_domain && !inHeader ? "default" : "outline"
                     }
                 >
                     <Globe aria-hidden />
@@ -2171,15 +2197,15 @@ function ChangeDomain({
                     <DialogHeader>
                         <DialogTitle>{title}</DialogTitle>
                         <DialogDescription>
-                            Move this site from{' '}
+                            Move this site from{" "}
                             <span className="font-mono">{site.domain}</span> to
                             its real domain. Files, database and releases stay
                             as they are
-                            {site.type === 'wordpress'
-                                ? ', and links inside WordPress are updated'
-                                : site.type === 'laravel'
-                                  ? ', and APP_URL is updated'
-                                  : ''}
+                            {site.type === "wordpress"
+                                ? ", and links inside WordPress are updated"
+                                : site.type === "laravel"
+                                  ? ", and APP_URL is updated"
+                                  : ""}
                             . The old domain stops working.
                         </DialogDescription>
                     </DialogHeader>
@@ -2190,7 +2216,7 @@ function ChangeDomain({
                             value={form.data.domain}
                             onChange={(e) =>
                                 form.setData(
-                                    'domain',
+                                    "domain",
                                     e.target.value.toLowerCase().trim(),
                                 )
                             }
@@ -2235,11 +2261,11 @@ function ChangeDomain({
                         )}
                         <Button
                             type="submit"
-                            variant={!checked || ready ? 'default' : 'outline'}
+                            variant={!checked || ready ? "default" : "outline"}
                             disabled={
                                 form.processing ||
                                 checking ||
-                                form.data.domain === '' ||
+                                form.data.domain === "" ||
                                 (checked && check.taken)
                             }
                         >
@@ -2247,7 +2273,7 @@ function ChangeDomain({
                                 <Spinner />
                             )}
                             {!checked
-                                ? 'Check DNS'
+                                ? "Check DNS"
                                 : ready
                                   ? title
                                   : `${title} anyway`}
@@ -2279,19 +2305,19 @@ function DnsResult({ check }: Readonly<{ check: DnsCheck }>) {
             )}
             <dt className="text-muted-foreground">A</dt>
             <dd className="break-all">
-                {check.a.length ? check.a.join(', ') : 'none'}
+                {check.a.length ? check.a.join(", ") : "none"}
             </dd>
             {check.aaaa.length > 0 && (
                 <>
                     <dt className="text-muted-foreground">AAAA</dt>
-                    <dd className="break-all">{check.aaaa.join(', ')}</dd>
+                    <dd className="break-all">{check.aaaa.join(", ")}</dd>
                 </>
             )}
         </dl>
     );
 
     const ipv6 =
-        check.aaaa.length > 0 && check.status !== 'none' ? (
+        check.aaaa.length > 0 && check.status !== "none" ? (
             <p className="mt-2">
                 It also has IPv6 (AAAA) records. Let&apos;s Encrypt tries IPv6
                 first, so they must reach this server too, or SSL fails. Remove
@@ -2300,10 +2326,10 @@ function DnsResult({ check }: Readonly<{ check: DnsCheck }>) {
         ) : null;
 
     switch (check.status) {
-        case 'here':
+        case "here":
             return (
                 <Notice
-                    tone={check.aaaa.length ? 'warn' : 'good'}
+                    tone={check.aaaa.length ? "warn" : "good"}
                     title={`Points to this server (${check.server_ip})`}
                 >
                     Visitors reach the site as soon as it moves, and SSL is
@@ -2312,30 +2338,30 @@ function DnsResult({ check }: Readonly<{ check: DnsCheck }>) {
                     {records}
                 </Notice>
             );
-        case 'mixed':
+        case "mixed":
             return (
                 <Notice tone="warn" title="Points here and somewhere else">
-                    Some visitors would reach {check.others.join(', ')} instead,
+                    Some visitors would reach {check.others.join(", ")} instead,
                     and SSL can fail. Leave only {check.server_ip} in the A
                     records.
                     {ipv6}
                     {records}
                 </Notice>
             );
-        case 'proxied':
+        case "proxied":
             return (
                 <Notice tone="warn" title="Behind Cloudflare's proxy">
                     Its records show Cloudflare, not where Cloudflare sends
-                    visitors. Make sure the A record in Cloudflare is{' '}
+                    visitors. Make sure the A record in Cloudflare is{" "}
                     {check.server_ip}, and switch the proxy off (grey cloud)
                     until SSL is issued.
                     {records}
                 </Notice>
             );
-        case 'elsewhere':
+        case "elsewhere":
             return (
                 <Notice tone="bad" title="Points to another server">
-                    Visitors still reach {check.others.join(', ')}. Change the A
+                    Visitors still reach {check.others.join(", ")}. Change the A
                     record to {check.server_ip}. You can move the site now; it
                     is reached, and SSL issued, once the change has spread
                     (minutes to a few hours).
@@ -2346,7 +2372,7 @@ function DnsResult({ check }: Readonly<{ check: DnsCheck }>) {
         default:
             return (
                 <Notice tone="bad" title="No DNS record yet">
-                    Add an A record for {check.domain} pointing to{' '}
+                    Add an A record for {check.domain} pointing to{" "}
                     {check.server_ip} at your domain&apos;s DNS provider. You
                     can move the site now; SSL is issued once the record works.
                 </Notice>
@@ -2359,23 +2385,23 @@ function Notice({
     title,
     children,
 }: Readonly<{
-    tone: 'good' | 'warn' | 'bad';
+    tone: "good" | "warn" | "bad";
     title: string;
     children: ReactNode;
 }>) {
-    const Icon = tone === 'good' ? Check : AlertTriangle;
+    const Icon = tone === "good" ? Check : AlertTriangle;
 
     return (
         <div
             role="status"
             className={cn(
-                'flex gap-2.5 rounded-lg border px-3 py-2.5 text-sm',
-                tone === 'good' &&
-                    'border-emerald-500/30 bg-emerald-500/10 text-emerald-900 dark:text-emerald-200',
-                tone === 'warn' &&
-                    'border-amber-500/30 bg-amber-500/10 text-amber-900 dark:text-amber-200',
-                tone === 'bad' &&
-                    'border-red-500/30 bg-red-500/10 text-red-900 dark:text-red-200',
+                "flex gap-2.5 rounded-lg border px-3 py-2.5 text-sm",
+                tone === "good" &&
+                    "border-emerald-500/30 bg-emerald-500/10 text-emerald-900 dark:text-emerald-200",
+                tone === "warn" &&
+                    "border-amber-500/30 bg-amber-500/10 text-amber-900 dark:text-amber-200",
+                tone === "bad" &&
+                    "border-red-500/30 bg-red-500/10 text-red-900 dark:text-red-200",
             )}
         >
             <Icon className="mt-0.5 size-4 shrink-0" aria-hidden />
@@ -2390,12 +2416,12 @@ function Notice({
 function DeleteSite({
     site,
     database,
-}: Readonly<{ site: SiteDetail; database: Props['database'] }>) {
+}: Readonly<{ site: SiteDetail; database: Props["database"] }>) {
     const hasDatabase = database !== null;
     const [open, setOpen] = useState(false);
-    const form = useForm({ confirm_domain: '', delete_database: false });
+    const form = useForm({ confirm_domain: "", delete_database: false });
 
-    if (site.status === 'deleting' || site.status === 'creating') {
+    if (site.status === "deleting" || site.status === "creating") {
         return null;
     }
 
@@ -2427,31 +2453,31 @@ function DeleteSite({
                     <DialogHeader>
                         <DialogTitle>Delete {site.domain}?</DialogTitle>
                         <DialogDescription>
-                            Everything the panel set up for it is removed from{' '}
-                            {site.server?.name ?? 'the server'}. This cannot be
+                            Everything the panel set up for it is removed from{" "}
+                            {site.server?.name ?? "the server"}. This cannot be
                             undone.
                         </DialogDescription>
                     </DialogHeader>
                     <ul className="list-disc space-y-1 pl-5 text-sm text-muted-foreground">
                         <li>
-                            The whole folder{' '}
+                            The whole folder{" "}
                             <code className="font-mono text-xs break-all">
                                 /home/{site.system_user}
                             </code>
-                            : the code, every release, uploads,{' '}
+                            : the code, every release, uploads,{" "}
                             <code className="font-mono text-xs">.env</code> and
                             logs
                         </li>
                         <li>
-                            The Linux user{' '}
+                            The Linux user{" "}
                             <code className="font-mono text-xs">
                                 {site.system_user}
-                            </code>{' '}
+                            </code>{" "}
                             and anything it is running
                         </li>
                         <li>
-                            Its Nginx and{' '}
-                            {site.type === 'node' ? 'app service' : 'PHP'}{' '}
+                            Its Nginx and{" "}
+                            {site.type === "node" ? "app service" : "PHP"}{" "}
                             configuration, Nginx logs, background processes,
                             scheduler and SSL certificate
                         </li>
@@ -2463,14 +2489,14 @@ function DeleteSite({
                                 className="mt-0.5"
                                 checked={form.data.delete_database}
                                 onCheckedChange={(on) =>
-                                    form.setData('delete_database', on === true)
+                                    form.setData("delete_database", on === true)
                                 }
                             />
                             <span>
-                                Also delete the database{' '}
+                                Also delete the database{" "}
                                 <code className="font-mono text-xs">
                                     {database?.name}
-                                </code>{' '}
+                                </code>{" "}
                                 and all its data. Left unticked, it stays on the
                                 server and on the Databases page.
                             </span>
@@ -2478,7 +2504,7 @@ function DeleteSite({
                     )}
                     <div className="grid gap-2">
                         <Label htmlFor="confirm_domain">
-                            Type{' '}
+                            Type{" "}
                             <span className="font-mono">{site.domain}</span> to
                             confirm
                         </Label>
@@ -2486,7 +2512,7 @@ function DeleteSite({
                             id="confirm_domain"
                             value={form.data.confirm_domain}
                             onChange={(e) =>
-                                form.setData('confirm_domain', e.target.value)
+                                form.setData("confirm_domain", e.target.value)
                             }
                             autoComplete="off"
                         />
