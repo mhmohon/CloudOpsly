@@ -3,14 +3,13 @@ TARGET_DIR="$SITE_ROOT/public/wp-content/{!! $wordpressTarget['folder'] !!}/{!! 
 CHECKOUT="$SITE_HOME/.panel-checkout"
 
 step "Fetching the code"
-@if ($token)
-export GIT_CONFIG_COUNT=1
-export GIT_CONFIG_KEY_0=http.https://github.com/.extraheader
-GIT_CONFIG_VALUE_0="AUTHORIZATION: basic $(printf 'x-access-token:%s' {{ $token }} | base64 -w0)"
-export GIT_CONFIG_VALUE_0
-@endif
+@include('scripts.sites.partials.git-auth')
+@if (empty($token) && ! empty($deployKey))
+clone_branch git@github.com:{!! $repository->value !!}.git {{ $branch }} "$CHECKOUT"
+@else
 clone_branch https://github.com/{!! $repository->value !!}.git {{ $branch }} "$CHECKOUT"
-unset GIT_CONFIG_COUNT GIT_CONFIG_KEY_0 GIT_CONFIG_VALUE_0
+@endif
+unset GIT_CONFIG_COUNT GIT_CONFIG_KEY_0 GIT_CONFIG_VALUE_0 GIT_SSH_COMMAND
 echo "::fact:: commit=$(git -C "$CHECKOUT" rev-parse HEAD)"
 echo "::fact:: commit_message=$(git -C "$CHECKOUT" log -1 --format=%s)"
 echo "::fact:: commit_author=$(git -C "$CHECKOUT" log -1 --format=%an)"

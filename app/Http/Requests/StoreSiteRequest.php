@@ -7,7 +7,9 @@ use App\Enums\ServerStatus;
 use App\Enums\SiteType;
 use App\Models\Server;
 use App\Models\Site;
+use App\Models\User;
 use App\Models\Workspace;
+use App\Sites\DeployKey;
 use App\Sites\SiteNaming;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
@@ -64,6 +66,8 @@ class StoreSiteRequest extends FormRequest
             'aliases.*' => ['string', 'distinct', 'regex:'.SiteNaming::DOMAIN_PATTERN, 'different:domain', Rule::unique('sites', 'domain')],
             'repository' => [Rule::requiredIf($type !== SiteType::WordPress), 'nullable', 'string', 'regex:'.self::REPOSITORY_PATTERN],
             'installation_id' => ['nullable', 'integer', Rule::exists('github_installations', 'id')->where('workspace_id', Workspace::requireCurrentId())],
+            // A key made on this form for a private repository, used instead of the GitHub App.
+            'deploy_key_id' => ['nullable', 'uuid', 'prohibits:installation_id'],
             'branch' => [Rule::requiredIf($this->input('repository') !== null), 'nullable', 'string', 'regex:'.self::BRANCH_PATTERN],
             'php_version' => [
                 Rule::requiredIf($type?->usesPhp() ?? false), 'nullable', 'string',
@@ -131,11 +135,30 @@ class StoreSiteRequest extends FormRequest
                     $validator->errors()->add('type', "Node.js is not installed on {$server->name}.");
                 }
 
+                if ($this->filled('deploy_key_id') && $this->deployKey() === null) {
+                    $validator->errors()->add('repository', 'The deploy key has expired. Make a new one, add it on GitHub, and try again.');
+                }
+
                 if (Site::query()->whereJsonContains('aliases', $this->input('domain'))->exists()) {
                     $validator->errors()->add('domain', 'Another site already uses this domain as an alias.');
                 }
             },
         ];
+    }
+
+    /**
+     * The deploy key this person made on the form for the chosen repository, if any.
+     *
+     * @return array{private: string, public: string}|null
+     */
+    public function deployKey(): ?array
+    {
+        /** @var User $user */
+        $user = $this->user();
+
+        return $this->filled('deploy_key_id') && is_string($this->input('repository'))
+            ? DeployKey::pending((string) $this->input('deploy_key_id'), $user, $this->input('repository'))
+            : null;
     }
 
     public function targetServer(): ?Server

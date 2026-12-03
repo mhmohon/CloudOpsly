@@ -1,6 +1,10 @@
 RELEASE={{ $release }}
 RELEASE_DIR=$SITE_ROOT/releases/$RELEASE
+@if (empty($token) && ! empty($deployKey))
+REPOSITORY_URL=git@github.com:{!! $repository->value !!}.git
+@else
 REPOSITORY_URL=https://github.com/{!! $repository->value !!}.git
+@endif
 PREVIOUS_RELEASE=$(readlink "$SITE_ROOT/current" 2>/dev/null || true)
 @if (isset($nodeVersion) && $nodeVersion !== null)
 link_site_node
@@ -17,14 +21,7 @@ fi
 rm -rf "${SITE_ROOT:?}/releases/"{{ $stale }}
 @endforeach
 
-@if ($token)
-# The token goes in through the environment, so it never appears in a process list
-# or in the repository's saved configuration.
-export GIT_CONFIG_COUNT=1
-export GIT_CONFIG_KEY_0=http.https://github.com/.extraheader
-GIT_CONFIG_VALUE_0="AUTHORIZATION: basic $(printf 'x-access-token:%s' {{ $token }} | base64 -w0)"
-export GIT_CONFIG_VALUE_0
-@endif
+@include('scripts.sites.partials.git-auth')
 
 # Read one detail of the commit in the release folder. Git runs as the site user, who owns the folder.
 release_commit() {
@@ -72,7 +69,7 @@ if step "Fetching the code"; then
     report_commit
     echo "Fetched $(release_commit '%h %s')"
 fi
-unset GIT_CONFIG_COUNT GIT_CONFIG_KEY_0 GIT_CONFIG_VALUE_0
+unset GIT_CONFIG_COUNT GIT_CONFIG_KEY_0 GIT_CONFIG_VALUE_0 GIT_SSH_COMMAND
 
 # Step bodies from here on are not indented, because the here-documents in them end at the start of a line.
 if step "Linking shared files"; then

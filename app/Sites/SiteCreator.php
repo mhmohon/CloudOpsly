@@ -30,7 +30,7 @@ class SiteCreator
     /**
      * @param  array{
      *     domain: string, aliases?: list<string>, type: SiteType, repository?: string|null,
-     *     installation?: GithubInstallation|null, branch?: string|null, php_version?: string|null, node_version?: string|null,
+     *     installation?: GithubInstallation|null, deploy_key?: array{private: string, public: string}|null, branch?: string|null, php_version?: string|null, node_version?: string|null,
      *     web_directory?: string, deploy_script?: string|null, auto_deploy?: bool, spa_fallback?: bool,
      *     database?: DatabaseEngine|null, redis?: bool, wordpress?: array{title: string, user: string, email: string}|null,
      *     wordpress_target?: string|null,
@@ -51,6 +51,8 @@ class SiteCreator
                 'system_user' => SiteNaming::systemUser($input['domain']),
                 'repository' => $input['repository'] ?? null,
                 'github_installation_id' => ($input['installation'] ?? null)?->id,
+                'deploy_key_public' => ($input['installation'] ?? null) === null ? ($input['deploy_key']['public'] ?? null) : null,
+                'deploy_key_private' => ($input['installation'] ?? null) === null ? ($input['deploy_key']['private'] ?? null) : null,
                 'branch' => $input['branch'] ?? null,
                 'php_version' => $type->usesPhp() ? ($input['php_version'] ?? null) : null,
                 'node_port' => $type === SiteType::Node ? SiteNaming::nextNodePort($server) : null,

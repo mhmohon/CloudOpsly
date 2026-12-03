@@ -6,6 +6,7 @@ use App\Http\Controllers\BackupFileController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\DatabaseController;
 use App\Http\Controllers\DeployHookController;
+use App\Http\Controllers\DeployKeyController;
 use App\Http\Controllers\GitHubController;
 use App\Http\Controllers\GitHubWebhookController;
 use App\Http\Controllers\InvitationController;
@@ -89,6 +90,9 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::delete('backup-runs/{backup}', [BackupFileController::class, 'destroy'])->name('backups.runs.destroy');
     });
 
+    // Deploy keys for private repositories the GitHub App cannot read, made on the new-site form.
+    Route::post('sites/deploy-keys', [DeployKeyController::class, 'store'])->middleware('throttle:20,1')->name('sites.deploy-keys.store');
+    Route::post('sites/deploy-keys/{key}/check', [DeployKeyController::class, 'check'])->whereUuid('key')->middleware('throttle:20,1')->name('sites.deploy-keys.check');
     Route::resource('sites', SiteController::class)->except(['edit', 'update', 'destroy']);
     Route::delete('sites/{site}', [SiteController::class, 'destroy'])->middleware('can:admin')->name('sites.destroy');
     Route::controller(SiteActionController::class)->prefix('sites/{site}')->name('sites.')->group(function () {

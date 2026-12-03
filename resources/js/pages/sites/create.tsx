@@ -2,6 +2,7 @@ import { Head, Link, useForm } from '@inertiajs/react';
 import {
     ChevronRight,
     FolderGit2,
+    KeyRound,
     Rocket,
     Server,
     Sparkles,
@@ -14,6 +15,8 @@ import { EmptyState } from '@/components/kit/empty-state';
 import { PageHeader } from '@/components/kit/page-header';
 import { Panel } from '@/components/kit/panel';
 import { Segmented } from '@/components/kit/segmented';
+import { DeployKeySetup } from '@/components/deploy-key-setup';
+import type { DeployKeyAccess } from '@/components/deploy-key-setup';
 import type { Installation } from '@/components/repository-picker';
 import { RepositoryPicker } from '@/components/repository-picker';
 import { Button } from '@/components/ui/button';
@@ -96,6 +99,9 @@ export default function SitesCreate({
     const [inspecting, setInspecting] = useState<string | null>(null);
     const [inspection, setInspection] = useState<Inspection | null>(null);
     const [inspectError, setInspectError] = useState<string | null>(null);
+    // A repository the GitHub App could not read, which a deploy key might.
+    const [unreadable, setUnreadable] = useState<string | null>(null);
+    const [keyFor, setKeyFor] = useState<string | null>(null);
     const cta = useMagnetic<HTMLButtonElement>();
 
     const initialServer =
@@ -110,6 +116,7 @@ export default function SitesCreate({
         aliases: '',
         repository: '',
         installation_id: null as number | null,
+        deploy_key_id: null as string | null,
         branch: '',
         php_version: pickPhp(initialServer?.php ?? [], null),
         node_version: initialServer?.default_node ?? '',
@@ -133,6 +140,8 @@ export default function SitesCreate({
         setInspecting(repository);
         setInspectError(null);
         setInspection(null);
+        setUnreadable(null);
+        setKeyFor(null);
 
         try {
             const response = await fetch(
@@ -163,6 +172,7 @@ export default function SitesCreate({
                 ...current,
                 repository,
                 installation_id: installationId,
+                deploy_key_id: null,
                 type,
                 branch: result.branch,
                 php_version: pickPhp(server?.php ?? [], result.php_minimum),
@@ -185,9 +195,42 @@ export default function SitesCreate({
                     ? error.message
                     : 'Could not read the repository.',
             );
+
+            if (installationId === null) {
+                setUnreadable(repository);
+            }
         } finally {
             setInspecting(null);
         }
+    }
+
+    /** The deploy key works: the repository is chosen, though the panel could not look inside it. */
+    function applyDeployKey(repository: string, access: DeployKeyAccess) {
+        const defaults = types.find((t) => t.value === data.type);
+
+        setKeyFor(null);
+        setUnreadable(null);
+        setInspectError(null);
+        setInspection({
+            type: null,
+            branch: access.defaultBranch ?? access.branches[0],
+            branches: access.branches,
+            php_minimum: null,
+            web_directory: defaults?.web_directory ?? '',
+            deploy_script: defaults?.deploy_script ?? '',
+            database: null,
+            wordpress_target: null,
+            reason: 'The server can read it with the deploy key. The panel can’t look inside it, so choose what kind of site it is below.',
+            private: true,
+        });
+        setData((current) => ({
+            ...current,
+            repository,
+            installation_id: null,
+            deploy_key_id: access.keyId,
+            branch: access.defaultBranch ?? access.branches[0] ?? '',
+            auto_deploy: false,
+        }));
     }
 
     function changeType(type: SiteTypeValue) {
@@ -371,21 +414,53 @@ export default function SitesCreate({
                             onChange={() => {
                                 setInspection(null);
                                 setInspectError(null);
+                                setUnreadable(null);
+                                setKeyFor(null);
                                 setData((current) => ({
                                     ...current,
                                     repository: '',
                                     installation_id: null,
+                                    deploy_key_id: null,
                                     branch: '',
                                 }));
                             }}
                         />
-                        {inspectError && (
-                            <p
-                                className="rounded-[11px] bg-err-tint px-3.5 py-2.5 text-[13px] text-err"
+                        {inspectError && !keyFor && (
+                            <div
+                                className="space-y-2.5 rounded-[11px] bg-err-tint px-3.5 py-2.5 text-[13px] text-err"
                                 role="alert"
                             >
-                                {inspectError}
-                            </p>
+                                <p>{inspectError}</p>
+                                {unreadable && (
+                                    <div className="flex flex-wrap items-center gap-x-3 gap-y-2 text-foreground">
+                                        <span>
+                                            Private, and on an account the
+                                            GitHub App isn&rsquo;t on?
+                                        </span>
+                                        <Button
+                                            type="button"
+                                            size="sm"
+                                            variant="outline"
+                                            onClick={() =>
+                                                setKeyFor(unreadable)
+                                            }
+                                        >
+                                            <KeyRound />
+                                            Use a deploy key
+                                        </Button>
+                                    </div>
+                                )}
+                            </div>
+                        )}
+                        {keyFor && (
+                            <DeployKeySetup
+                                repository={keyFor}
+                                serverId={data.server_id}
+                                onReady={(access) =>
+                                    applyDeployKey(keyFor, access)
+                                }
+                                onCancel={() => setKeyFor(null)}
+                            />
                         )}
                         {inspection && (
                             <p className="flex items-start gap-2.5 rounded-[14px] bg-lime-soft px-3.5 py-3 text-[13px]">

@@ -83,10 +83,21 @@ unset_env() {
 clone_branch() {
     local url="$1" branch="$2" dir="$3" attempt version=HTTP/2 found=0
 
-    # A branch that is not there fails at once: trying again would not change it.
-    timeout 120 git ls-remote --exit-code "$url" "refs/heads/$branch" >/dev/null 2>&1 || found=$?
+    # A branch that is not there, or a repository GitHub will not show, fails at once:
+    # trying again would not change it.
+    local probe
+    probe=$(timeout 120 git ls-remote --exit-code "$url" "refs/heads/$branch" 2>&1 >/dev/null) || found=$?
     if [ "$found" = 2 ]; then
         echo "The repository has no branch named $branch."
+        return 1
+    fi
+    if [ "$found" != 0 ] && printf '%s' "$probe" | grep -qiE 'permission denied|repository not found'; then
+        echo "$probe"
+        if [ -n "${GIT_SSH_COMMAND:-}" ]; then
+            echo "GitHub did not accept the site's deploy key. Add it under the repository's Settings → Deploy keys (it is on the site's page in the panel), then retry."
+        else
+            echo "GitHub would not show this repository. Give the GitHub App access to it, then retry."
+        fi
         return 1
     fi
 

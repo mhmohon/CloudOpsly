@@ -1727,6 +1727,12 @@ function Settings({
             {site.repository && site.via_github_app && onSaved && (
                 <AutoDeployStatus site={site} />
             )}
+            {site.deploy_key && onSaved && (
+                <div className="space-y-3 border-t pt-5">
+                    <h3 className="text-[14px] font-semibold">Deploy key</h3>
+                    <SiteDeployKey site={site} deployKey={site.deploy_key} />
+                </div>
+            )}
             {site.repository && onSaved && (
                 <div className="space-y-3 border-t pt-5">
                     <h3 className="text-[14px] font-semibold">Deploy hook</h3>
@@ -1831,6 +1837,57 @@ function AutoDeployStatus({ site }: Readonly<{ site: SiteDetail }>) {
                     Not checked yet.
                 </p>
             )}
+        </section>
+    );
+}
+
+function SiteDeployKey({
+    site,
+    deployKey,
+}: Readonly<{
+    site: SiteDetail;
+    deployKey: { public_key: string; add_url: string };
+}>) {
+    const [copied, copy] = useClipboard();
+
+    return (
+        <section className="space-y-3">
+            <p className="text-[13px] text-muted-foreground">
+                The panel reads{' '}
+                <span className="font-mono">{site.repository}</span> with this
+                key instead of the GitHub App. It must stay under the
+                repository&rsquo;s Settings → Deploy keys on GitHub, read-only.
+                GitHub does not tell the panel about pushes this way: to deploy
+                on every push, add the deploy hook below as a webhook on the
+                repository.
+            </p>
+            <div className="flex gap-2">
+                <Input
+                    readOnly
+                    aria-label="Deploy key"
+                    value={deployKey.public_key}
+                    className="font-mono text-xs"
+                    onFocus={(e) => e.target.select()}
+                />
+                <Button
+                    type="button"
+                    variant="outline"
+                    onClick={() => copy(deployKey.public_key)}
+                >
+                    {copied === deployKey.public_key ? <Check /> : <Copy />}
+                    Copy
+                </Button>
+                <Button type="button" variant="outline" asChild>
+                    <a
+                        href={deployKey.add_url}
+                        target="_blank"
+                        rel="noreferrer"
+                    >
+                        <ExternalLink />
+                        Add on GitHub
+                    </a>
+                </Button>
+            </div>
         </section>
     );
 }

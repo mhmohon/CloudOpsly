@@ -66,6 +66,8 @@ export type SiteDetail = SiteSummary & {
     deploy_hook_url: string | null;
     auto_deploy_check: AutoDeployCheckResult | null;
     via_github_app: boolean;
+    /** Set when the code is read with the site's own deploy key instead of the GitHub App. */
+    deploy_key: { public_key: string; add_url: string } | null;
     spa_fallback: boolean;
     scheduler: boolean;
     ssl_status: 'none' | 'pending' | 'issued' | 'failed';

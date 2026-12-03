@@ -16,6 +16,7 @@ use App\Models\Server;
 use App\Models\Site;
 use App\Models\Task;
 use App\Sites\Deployer;
+use App\Sites\DeployKey;
 use App\Sites\Dns;
 use App\Sites\SiteCreator;
 use App\Sites\SiteManager;
@@ -83,6 +84,7 @@ class SiteController extends Controller
             'type' => $type,
             'repository' => $input['repository'] ?? null,
             'installation' => isset($input['installation_id']) ? GithubInstallation::query()->whereKey((int) $input['installation_id'])->first() : null,
+            'deploy_key' => $request->deployKey(),
             'branch' => $input['branch'] ?? null,
             'php_version' => $input['php_version'] ?? null,
             'node_version' => $input['node_version'] ?? null,
@@ -95,6 +97,10 @@ class SiteController extends Controller
             'wordpress' => $type === SiteType::WordPress ? $input['wordpress'] : null,
             'wordpress_target' => $input['wordpress_target'] ?? null,
         ], $request->user());
+
+        if (isset($input['deploy_key_id'])) {
+            DeployKey::forget($input['deploy_key_id']);
+        }
 
         return to_route('sites.show', $site);
     }
@@ -130,6 +136,11 @@ class SiteController extends Controller
                 'deploy_hook_url' => $site->deployHookUrl(),
                 'auto_deploy_check' => $site->auto_deploy_check,
                 'via_github_app' => $site->github_installation_id !== null,
+                // The public half of the site's deploy key, to add on GitHub again if needed.
+                'deploy_key' => $site->usesDeployKey() ? [
+                    'public_key' => $site->deploy_key_public,
+                    'add_url' => DeployKey::addUrl((string) $site->repository),
+                ] : null,
                 'spa_fallback' => $site->spa_fallback,
                 'scheduler' => $site->scheduler,
                 'ssl_status' => $site->ssl_status,

@@ -22,6 +22,8 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
  * @property CarbonImmutable|null $uptime_checked_at
  * @property CarbonImmutable|null $ssl_expires_at
  * @property CarbonImmutable|null $ssl_checked_at
+ * @property string|null $deploy_key_public
+ * @property string|null $deploy_key_private
  */
 class Site extends Model
 {
@@ -46,6 +48,8 @@ class Site extends Model
         'system_user',
         'repository',
         'github_installation_id',
+        'deploy_key_public',
+        'deploy_key_private',
         'branch',
         'php_version',
         'node_port',
@@ -68,7 +72,7 @@ class Site extends Model
         'setup_task_id',
     ];
 
-    protected $hidden = ['wordpress_admin_password', 'deploy_hook_token'];
+    protected $hidden = ['wordpress_admin_password', 'deploy_hook_token', 'deploy_key_private'];
 
     protected function casts(): array
     {
@@ -79,6 +83,7 @@ class Site extends Model
             'auto_deploy' => 'boolean',
             'wait_for_checks' => 'boolean',
             'deploy_hook_token' => 'encrypted',
+            'deploy_key_private' => 'encrypted',
             'auto_deploy_check' => 'array',
             'spa_fallback' => 'boolean',
             'scheduler' => 'boolean',
@@ -155,6 +160,14 @@ class Site extends Model
         }
 
         return Setting::panelUrl().'/hooks/deploy/'.$this->id.'/'.$this->deploy_hook_token;
+    }
+
+    /**
+     * Whether the code is read through the site's own deploy key rather than the GitHub App.
+     */
+    public function usesDeployKey(): bool
+    {
+        return $this->deploy_key_private !== null && $this->github_installation_id === null && $this->repository !== null;
     }
 
     /** @return BelongsTo<Server, $this> */

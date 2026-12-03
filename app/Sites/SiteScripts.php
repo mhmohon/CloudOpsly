@@ -389,6 +389,9 @@ final class SiteScripts
             'repository' => $site->repository,
             'branch' => $site->branch,
             'token' => $token,
+            // Without the GitHub App, a private repository is read with the site's deploy key.
+            'deployKey' => $token === null && $site->usesDeployKey() ? base64_encode((string) $site->deploy_key_private) : null,
+            'githubKnownHosts' => DeployKey::GITHUB_KNOWN_HOSTS,
             'staleReleases' => self::staleReleases($site, $deployment),
             'deployScript' => Script::raw(trim((string) $site->deploy_script) ?: 'true'),
             'envDefaults' => $firstDeploy ? self::envDefaults($site, $database) : ($site->type->hasEnvironment() ? [] : null),
