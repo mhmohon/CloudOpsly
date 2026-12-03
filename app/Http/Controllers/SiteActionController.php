@@ -126,6 +126,7 @@ class SiteActionController extends Controller
             'aliases' => ['array', 'max:10'],
             'aliases.*' => ['string', 'distinct', 'regex:'.SiteNaming::DOMAIN_PATTERN, Rule::notIn([$site->domain]), Rule::unique('sites', 'domain')],
             'php_version' => [Rule::requiredIf($site->type->usesPhp()), 'nullable', Rule::in($site->server->phpVersions())],
+            'node_version' => ['nullable', 'string', Rule::in($site->server->nodeVersions())],
             'web_directory' => ['nullable', 'string', 'max:100', 'regex:/^(?!.*\.\.)[A-Za-z0-9._\/-]*$/'],
             'spa_fallback' => ['boolean'],
         ]);
@@ -146,6 +147,13 @@ class SiteActionController extends Controller
             $site->php_version = $input['php_version'];
         }
 
+        // A new Node.js version is linked into the site and its service by a fresh setup run too.
+        $nodeChanged = $site->type === SiteType::Node && ($input['node_version'] ?? null) !== null
+            && $input['node_version'] !== ($site->node_version ?? $site->server->defaultNodeVersion());
+        if ($nodeChanged) {
+            $site->node_version = $input['node_version'];
+        }
+
         $nginxChanged = $site->isDirty(['aliases', 'web_directory', 'spa_fallback']);
         $site->save();
 
@@ -156,9 +164,10 @@ class SiteActionController extends Controller
         if ($site->status === SiteStatus::Failed) {
             // Nothing is live yet: the next setup run builds everything from the saved settings.
             Inertia::flash('toast', ['type' => 'success', 'message' => 'Saved. Try the setup again to use the new settings.']);
-        } elseif ($phpChanged) {
+        } elseif ($phpChanged || $nodeChanged) {
             app(SiteCreator::class)->setup($site, $request->user());
-            Inertia::flash('toast', ['type' => 'success', 'message' => "Switching to PHP {$site->php_version}. The site is set up again and redeployed."]);
+            $runtime = $phpChanged ? "PHP {$site->php_version}" : "Node.js {$site->node_version}";
+            Inertia::flash('toast', ['type' => 'success', 'message' => "Switching to {$runtime}. The site is set up again and redeployed."]);
         } elseif ($nginxChanged) {
             $manager->updateNginx($site, $request->user());
             Inertia::flash('toast', ['type' => 'success', 'message' => 'Saved. Nginx is being updated.']);

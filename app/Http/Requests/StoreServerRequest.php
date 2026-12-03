@@ -33,7 +33,8 @@ class StoreServerRequest extends FormRequest
             'ssh_user' => ['required', 'string', 'regex:/^[a-z_][a-z0-9_-]{0,31}$/'],
             'php' => ['present', 'array'],
             'php.*' => ['string', Rule::in(Provisioner::PHP_VERSIONS)],
-            'node' => ['required', 'boolean'],
+            'node' => ['present', 'array'],
+            'node.*' => ['string', Rule::in(Provisioner::NODE_VERSIONS)],
             'mysql' => ['required', 'boolean'],
             'postgresql' => ['required', 'boolean'],
             'redis' => ['required', 'boolean'],
@@ -54,13 +55,13 @@ class StoreServerRequest extends FormRequest
     }
 
     /**
-     * @return array{php: list<string>, node: bool, mysql: bool, postgresql: bool, redis: bool}
+     * @return array{php: list<string>, node: list<string>, mysql: bool, postgresql: bool, redis: bool}
      */
     public function softwareOptions(): array
     {
         return [
             'php' => array_values(array_intersect(Provisioner::PHP_VERSIONS, $this->array('php'))),
-            'node' => $this->boolean('node'),
+            'node' => Provisioner::nodeOption($this->array('node')),
             'mysql' => $this->boolean('mysql'),
             'postgresql' => $this->boolean('postgresql'),
             'redis' => $this->boolean('redis'),

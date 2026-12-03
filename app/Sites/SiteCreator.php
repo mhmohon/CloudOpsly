@@ -30,7 +30,7 @@ class SiteCreator
     /**
      * @param  array{
      *     domain: string, aliases?: list<string>, type: SiteType, repository?: string|null,
-     *     installation?: GithubInstallation|null, branch?: string|null, php_version?: string|null,
+     *     installation?: GithubInstallation|null, branch?: string|null, php_version?: string|null, node_version?: string|null,
      *     web_directory?: string, deploy_script?: string|null, auto_deploy?: bool, spa_fallback?: bool,
      *     database?: DatabaseEngine|null, redis?: bool, wordpress?: array{title: string, user: string, email: string}|null,
      *     wordpress_target?: string|null,
@@ -54,6 +54,7 @@ class SiteCreator
                 'branch' => $input['branch'] ?? null,
                 'php_version' => $type->usesPhp() ? ($input['php_version'] ?? null) : null,
                 'node_port' => $type === SiteType::Node ? SiteNaming::nextNodePort($server) : null,
+                'node_version' => $type === SiteType::Node ? ($input['node_version'] ?? $server->defaultNodeVersion()) : null,
                 // WordPress is served from its own folder and Node.js apps are proxied, so neither uses a web folder.
                 'web_directory' => in_array($type, [SiteType::WordPress, SiteType::Node], true)
                     ? ''

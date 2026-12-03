@@ -75,18 +75,36 @@ final class ProvisioningFinished implements TaskCallback
     {
         $software = [];
         $php = [];
+        $node = [];
+        $defaults = [];
 
         foreach ($facts as $key => $version) {
+            if ($version === '' || in_array($key, ['os_name', 'runtimes'], true)) {
+                continue;
+            }
+
             if (str_starts_with($key, 'php.')) {
                 $php[substr($key, 4)] = $version;
-            } elseif ($key !== 'os_name') {
+            } elseif (str_starts_with($key, 'node.')) {
+                $node[substr($key, 5)] = $version;
+            } elseif (in_array($key, ['php_default', 'node_default'], true)) {
+                $defaults[substr($key, 0, -8)] = $version;
+            } else {
                 $software[$key] = $version;
             }
         }
 
-        if ($php !== []) {
-            uksort($php, fn (string $a, string $b) => version_compare($a, $b));
-            $software['php'] = $php;
+        // Node.js versions are keyed "22", which PHP turns into integer keys, so keys are
+        // compared as strings here and read back with strval.
+        foreach (['php' => $php, 'node_versions' => $node] as $key => $versions) {
+            if ($versions !== []) {
+                uksort($versions, fn (int|string $a, int|string $b) => version_compare((string) $a, (string) $b));
+                $software[$key] = $versions;
+            }
+        }
+
+        if ($defaults !== []) {
+            $software['defaults'] = $defaults;
         }
 
         return $software;

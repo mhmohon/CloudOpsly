@@ -11,6 +11,7 @@ use App\Http\Controllers\GitHubWebhookController;
 use App\Http\Controllers\InvitationController;
 use App\Http\Controllers\ServerActionController;
 use App\Http\Controllers\ServerController;
+use App\Http\Controllers\ServerRuntimeController;
 use App\Http\Controllers\ServerUpdateController;
 use App\Http\Controllers\SiteActionController;
 use App\Http\Controllers\SiteController;
@@ -67,6 +68,9 @@ Route::middleware(['auth', 'verified'])->group(function () {
             Route::put('automatic', 'automatic')->name('automatic');
         });
     });
+
+    // Installing, removing and choosing the default PHP and Node.js versions.
+    Route::post('servers/{server}/runtimes', [ServerRuntimeController::class, 'update'])->middleware('can:admin')->name('servers.runtimes.update');
 
     // Monitoring: a server's readings over time, and the alerts raised from them.
     Route::get('servers/{server}/metrics', [AlertController::class, 'metrics'])->name('servers.metrics');

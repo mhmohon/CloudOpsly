@@ -58,6 +58,7 @@ export type SiteDetail = SiteSummary & {
     aliases: string[];
     php_version: string | null;
     node_port: number | null;
+    node_version: string | null;
     web_directory: string;
     deploy_script: string | null;
     auto_deploy: boolean;
@@ -86,6 +87,7 @@ export type SiteDetail = SiteSummary & {
     uses_releases: boolean;
     server_ip: string;
     server_php: string[];
+    server_node: string[];
 };
 
 export type DatabaseItem = {

@@ -41,6 +41,8 @@ type ServerOption = {
     ip_address: string;
     php: string[];
     node: boolean;
+    node_versions: string[];
+    default_node: string | null;
     redis: boolean;
     databases: string[];
 };
@@ -110,6 +112,7 @@ export default function SitesCreate({
         installation_id: null as number | null,
         branch: '',
         php_version: pickPhp(initialServer?.php ?? [], null),
+        node_version: initialServer?.default_node ?? '',
         web_directory: 'public',
         deploy_script:
             types.find((t) => t.value === 'laravel')?.deploy_script ?? '',
@@ -331,6 +334,7 @@ export default function SitesCreate({
                                         next?.php ?? [],
                                         inspection?.php_minimum ?? null,
                                     ),
+                                    node_version: next?.default_node ?? '',
                                     database: next?.databases.includes(
                                         current.database,
                                     )
@@ -651,6 +655,37 @@ export default function SitesCreate({
                                     </NativeSelect>
                                 </Field>
                             )}
+                            {data.type === 'node' &&
+                                (server?.node_versions.length ?? 0) > 0 && (
+                                    <Field
+                                        label="Node.js"
+                                        htmlFor="node_version"
+                                        error={errors.node_version}
+                                    >
+                                        <NativeSelect
+                                            id="node_version"
+                                            value={data.node_version}
+                                            onChange={(e) =>
+                                                setData(
+                                                    'node_version',
+                                                    e.target.value,
+                                                )
+                                            }
+                                        >
+                                            {(server?.node_versions ?? []).map(
+                                                (v) => (
+                                                    <option key={v} value={v}>
+                                                        Node.js {v}
+                                                        {v ===
+                                                        server?.default_node
+                                                            ? ' (default)'
+                                                            : ''}
+                                                    </option>
+                                                ),
+                                            )}
+                                        </NativeSelect>
+                                    </Field>
+                                )}
                             {!isWordPress && (
                                 <Field
                                     label="Database"

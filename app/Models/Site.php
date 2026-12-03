@@ -44,6 +44,7 @@ class Site extends Model
         'branch',
         'php_version',
         'node_port',
+        'node_version',
         'web_directory',
         'deploy_script',
         'auto_deploy',

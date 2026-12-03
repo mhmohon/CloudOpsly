@@ -1,4 +1,5 @@
 @include('scripts.partials.prelude')
+@include('scripts.runtimes.partials.node')
 # Provisions a fresh Ubuntu 22.04 or 24.04 server. Safe to run again: every step
 # checks what is already in place, so a retry quickly passes finished steps.
 
@@ -21,7 +22,7 @@ fi
 "${APT[@]}" update
 "${APT[@]}" upgrade
 "${APT[@]}" install curl ca-certificates gnupg software-properties-common lsb-release \
-    unzip zip git acl rsync jq cron ufw fail2ban unattended-upgrades
+    unzip zip xz-utils git acl rsync jq cron ufw fail2ban unattended-upgrades
 timedatectl set-timezone UTC 2>/dev/null || ln -sf /usr/share/zoneinfo/UTC /etc/localtime
 systemctl enable --now cron >/dev/null
 
@@ -92,49 +93,11 @@ systemctl reload-or-restart nginx
 
 @if (count($php) > 0)
 step "Installing PHP"
-. /etc/os-release
-if grep -rqsE "ondrej/php|packages\.sury\.org/php" /etc/apt/sources.list /etc/apt/sources.list.d/; then
-    echo "The PHP package repository is already set up."
-elif [ "$VERSION_CODENAME" = jammy ] || [ "$VERSION_CODENAME" = noble ]; then
-    add-apt-repository -y ppa:ondrej/php
-else
-    # Newer Ubuntu releases are not in the Launchpad PPA yet; the same maintainer
-    # publishes them at packages.sury.org.
-    echo "Using packages.sury.org for PHP on Ubuntu $VERSION_ID ($VERSION_CODENAME)."
-    curl -fsSL https://packages.sury.org/debsuryorg-archive-keyring.deb -o /tmp/debsuryorg-archive-keyring.deb
-    dpkg -i /tmp/debsuryorg-archive-keyring.deb
-    rm -f /tmp/debsuryorg-archive-keyring.deb
-    echo "deb [signed-by=/usr/share/keyrings/debsuryorg-archive-keyring.gpg] https://packages.sury.org/php/ $VERSION_CODENAME main" > /etc/apt/sources.list.d/php-sury.list
-fi
-"${APT[@]}" update
-PHP_VERSIONS=()
+@include('scripts.runtimes.partials.php-source')
 @foreach ($php as $version)
-PHP_VERSIONS+=({{ $version }})
+PHP_VERSION={{ $version }}
+@include('scripts.runtimes.partials.php-install')
 @endforeach
-for v in "${PHP_VERSIONS[@]}"; do
-    if ! apt-cache show "php$v-fpm" >/dev/null 2>&1; then
-        echo "PHP $v is not available for this Ubuntu release."
-        exit 1
-    fi
-    packages=()
-    for ext in fpm cli common mysql pgsql sqlite3 redis curl gd mbstring xml zip bcmath intl readline soap imagick opcache; do
-        if apt-cache show "php$v-$ext" >/dev/null 2>&1; then packages+=("php$v-$ext"); fi
-    done
-    echo "Installing PHP $v..."
-    "${APT[@]}" install "${packages[@]}"
-    cat > "/etc/php/$v/fpm/conf.d/99-panel.ini" <<'INI'
-; Managed by the panel.
-memory_limit = 256M
-upload_max_filesize = 128M
-post_max_size = 128M
-max_execution_time = 60
-expose_php = Off
-INI
-    cp "/etc/php/$v/fpm/conf.d/99-panel.ini" "/etc/php/$v/cli/conf.d/99-panel.ini"
-    sed -i 's/^max_execution_time = 60$/max_execution_time = 0/' "/etc/php/$v/cli/conf.d/99-panel.ini"
-    systemctl enable "php$v-fpm" >/dev/null
-    systemctl restart "php$v-fpm"
-done
 update-alternatives --set php /usr/bin/php{{ $defaultPhp }}
 php -r 'echo "Default PHP: ", PHP_VERSION, PHP_EOL;'
 
@@ -168,17 +131,12 @@ rm -f /tmp/wp-cli.phar
 wp --info --allow-root | grep -i "wp-cli version"
 @endif
 
-@if ($node)
+@if (count($node) > 0)
 step "Installing Node.js"
-NODE_MAJOR={{ $nodeMajor }}
-if ! grep -qs "node_${NODE_MAJOR}.x" /etc/apt/sources.list.d/nodesource.list; then
-    install -d -m 0755 /etc/apt/keyrings
-    curl -fsSL https://deb.nodesource.com/gpgkey/nodesource-repo.gpg.key | gpg --dearmor --yes -o /etc/apt/keyrings/nodesource.gpg
-    echo "deb [signed-by=/etc/apt/keyrings/nodesource.gpg] https://deb.nodesource.com/node_${NODE_MAJOR}.x nodistro main" > /etc/apt/sources.list.d/nodesource.list
-    "${APT[@]}" update
-fi
-"${APT[@]}" install nodejs
-echo "Node.js $(node -v), npm $(npm -v)"
+@foreach ($node as $major)
+install_node {{ $major }}
+@endforeach
+link_default_node {{ $defaultNode }}
 @endif
 
 @if ($mysql)
@@ -238,14 +196,8 @@ fi
 . /etc/os-release
 echo "::fact:: os_name=${PRETTY_NAME}"
 echo "::fact:: nginx=$(nginx -v 2>&1 | sed -E 's|.*/([0-9.]+).*|\1|')"
-@foreach ($php as $version)
-echo "::fact:: php.{!! $version->value !!}=$(php{{ $version }} -r 'echo PHP_VERSION;')"
-@endforeach
 @if (count($php) > 0)
 echo "::fact:: composer=$(composer --version --no-interaction 2>/dev/null | awk '{ print $3 }')"
-@endif
-@if ($node)
-echo "::fact:: node=$(node -v | sed 's/^v//')"
 @endif
 @if ($mysql)
 echo "::fact:: mysql=$(mysql -NBe 'SELECT VERSION()' | cut -d- -f1)"
@@ -256,5 +208,6 @@ echo "::fact:: postgresql=$(cd /tmp && sudo -u postgres psql -tAc 'SHOW server_v
 @if ($redis)
 echo "::fact:: redis=$(redis-server -v | sed -E 's/.* v=([0-9.]+).*/\1/')"
 @endif
+@include('scripts.runtimes.partials.inventory')
 echo "::fact:: certbot=$(certbot --version 2>&1 | awk '{ print $2 }')"
 echo "The server is ready."

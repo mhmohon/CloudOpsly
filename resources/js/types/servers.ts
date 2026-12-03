@@ -8,7 +8,8 @@ export type ServerStatus =
 
 export type SoftwareOptions = {
     php: string[];
-    node: boolean;
+    /** Node.js major versions. Servers added before several could be chosen have `true`. */
+    node: string[] | boolean;
     mysql: boolean;
     postgresql: boolean;
     redis: boolean;
@@ -83,6 +84,10 @@ export type ServerStats = {
 
 export type InstalledSoftware = {
     php?: Record<string, string>;
+    /** Node.js releases by major version, such as { "22": "22.21.1" }. */
+    node_versions?: Record<string, string>;
+    /** What the php and node commands run. */
+    defaults?: { php?: string; node?: string };
     [name: string]: string | Record<string, string> | undefined;
 };
 
@@ -166,4 +171,25 @@ export type BackupRun = {
     user: string | null;
     created_at: string | null;
     finished_at: string | null;
+};
+
+export type RuntimeAction = 'install' | 'remove' | 'default';
+
+/** One PHP or Node.js version a server could run. */
+export type RuntimeVersion = {
+    version: string;
+    /** The exact release installed, or null when it isn't. */
+    installed: string | null;
+    default: boolean;
+    end_of_life: boolean;
+    supported_until: string | null;
+    /** How many sites on the server run it. */
+    sites: number;
+    /** A change waiting or running for this version. */
+    pending: RuntimeAction | null;
+};
+
+export type ServerRuntimes = {
+    php: RuntimeVersion[];
+    node: RuntimeVersion[];
 };

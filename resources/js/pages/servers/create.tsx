@@ -23,13 +23,13 @@ import type { SoftwareOptions } from '@/types';
 type Props = {
     phpVersions: string[];
     defaults: SoftwareOptions;
-    nodeMajor: string;
+    nodeVersions: string[];
 };
 
 export default function ServersCreate({
     phpVersions,
     defaults,
-    nodeMajor,
+    nodeVersions,
 }: Readonly<Props>) {
     const form = useForm({
         name: '',
@@ -38,6 +38,7 @@ export default function ServersCreate({
         ssh_port: '22',
         ssh_user: 'root',
         ...defaults,
+        node: Array.isArray(defaults.node) ? defaults.node : [],
     });
     const { data, setData, errors, processing } = form;
     const cta = useMagnetic<HTMLButtonElement>();
@@ -47,17 +48,6 @@ export default function ServersCreate({
     function submit(event: FormEvent) {
         event.preventDefault();
         form.post(store().url, { preserveScroll: true });
-    }
-
-    function togglePhp(version: string, on: boolean) {
-        setData(
-            'php',
-            on
-                ? phpVersions.filter(
-                      (v) => v === version || data.php.includes(v),
-                  )
-                : data.php.filter((v) => v !== version),
-        );
     }
 
     return (
@@ -182,53 +172,25 @@ export default function ServersCreate({
                     flush
                 >
                     <div className="grid gap-5 px-5 pb-5">
-                        <fieldset className="grid gap-2">
-                            <legend className="text-[12.5px] font-semibold">
-                                PHP versions
-                            </legend>
-                            <p className="text-[12.5px] text-muted-foreground">
-                                Each site picks one of these. The newest one
-                                selected is the default on the command line.
-                                Composer and WP-CLI come with PHP.
-                            </p>
-                            <div className="flex flex-wrap gap-2 pt-1">
-                                {phpVersions.map((version) => {
-                                    const checked = data.php.includes(version);
+                        <VersionPicker
+                            legend="PHP versions"
+                            description="Each site picks one of these. The newest one selected is the default on the command line. Composer and WP-CLI come with PHP. More can be added later."
+                            versions={phpVersions}
+                            selected={data.php}
+                            onChange={(next) => setData('php', next)}
+                            error={errors.php}
+                        />
 
-                                    return (
-                                        <label
-                                            key={version}
-                                            className={cn(
-                                                'flex h-10 cursor-pointer items-center gap-2 rounded-[11px] px-3 font-mono text-sm transition-colors has-focus-visible:ring-2 has-focus-visible:ring-ring',
-                                                checked
-                                                    ? 'bg-lime-soft text-lime-text shadow-[inset_0_0_0_1px_var(--primary)]'
-                                                    : 'shadow-[inset_0_0_0_1px_var(--input)] hover:bg-wash',
-                                            )}
-                                        >
-                                            <Checkbox
-                                                checked={checked}
-                                                onCheckedChange={(on) =>
-                                                    togglePhp(
-                                                        version,
-                                                        on === true,
-                                                    )
-                                                }
-                                            />
-                                            {version}
-                                        </label>
-                                    );
-                                })}
-                            </div>
-                            <InputError message={errors.php} />
-                        </fieldset>
+                        <VersionPicker
+                            legend="Node.js versions"
+                            description="For building frontends and running Node apps. Each Node.js site picks one; the newest is the default for the node command. Choose none to skip Node.js."
+                            versions={nodeVersions}
+                            selected={data.node}
+                            onChange={(next) => setData('node', next)}
+                            error={errors.node}
+                        />
 
                         <div className="grid gap-3 md:grid-cols-2">
-                            <SoftwareToggle
-                                checked={data.node}
-                                onChange={(on) => setData('node', on)}
-                                title={`Node.js ${nodeMajor}`}
-                                description="For building frontends and running Node apps."
-                            />
                             <SoftwareToggle
                                 checked={data.mysql}
                                 onChange={(on) => setData('mysql', on)}
@@ -347,5 +309,63 @@ function SoftwareToggle({
                 </span>
             </span>
         </label>
+    );
+}
+
+/** A row of checkable version chips, kept in the order they are offered. */
+function VersionPicker({
+    legend,
+    description,
+    versions,
+    selected,
+    onChange,
+    error,
+}: Readonly<{
+    legend: string;
+    description: string;
+    versions: string[];
+    selected: string[];
+    onChange: (next: string[]) => void;
+    error?: string;
+}>) {
+    function toggle(version: string, on: boolean) {
+        onChange(
+            on
+                ? versions.filter((v) => v === version || selected.includes(v))
+                : selected.filter((v) => v !== version),
+        );
+    }
+
+    return (
+        <fieldset className="grid gap-2">
+            <legend className="text-[12.5px] font-semibold">{legend}</legend>
+            <p className="text-[12.5px] text-muted-foreground">{description}</p>
+            <div className="flex flex-wrap gap-2 pt-1">
+                {versions.map((version) => {
+                    const checked = selected.includes(version);
+
+                    return (
+                        <label
+                            key={version}
+                            className={cn(
+                                'flex h-10 cursor-pointer items-center gap-2 rounded-[11px] px-3 font-mono text-sm transition-colors has-focus-visible:ring-2 has-focus-visible:ring-ring',
+                                checked
+                                    ? 'bg-lime-soft text-lime-text shadow-[inset_0_0_0_1px_var(--primary)]'
+                                    : 'shadow-[inset_0_0_0_1px_var(--input)] hover:bg-wash',
+                            )}
+                        >
+                            <Checkbox
+                                checked={checked}
+                                onCheckedChange={(on) =>
+                                    toggle(version, on === true)
+                                }
+                            />
+                            {version}
+                        </label>
+                    );
+                })}
+            </div>
+            <InputError message={error} />
+        </fieldset>
     );
 }

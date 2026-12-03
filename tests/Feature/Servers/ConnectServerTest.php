@@ -31,7 +31,7 @@ function serverForm(array $overrides = []): array
         'ssh_port' => '22',
         'ssh_user' => 'root',
         'php' => ['8.4', '8.5'],
-        'node' => true,
+        'node' => ['22', '24'],
         'mysql' => true,
         'postgresql' => false,
         'redis' => true,
@@ -46,7 +46,7 @@ it('connects with one click: installs the key, checks, and starts provisioning',
     $response->assertRedirect(route('servers.show', $server));
 
     expect($server->status)->toBe(ServerStatus::Provisioning)
-        ->and($server->options)->toBe(['php' => ['8.4', '8.5'], 'node' => true, 'mysql' => true, 'postgresql' => false, 'redis' => true])
+        ->and($server->options)->toBe(['php' => ['8.4', '8.5'], 'node' => ['22', '24'], 'mysql' => true, 'postgresql' => false, 'redis' => true])
         ->and($server->os_name)->toBe('Ubuntu 24.04.3 LTS')
         ->and($server->preflight['passed'])->toBeTrue()
         ->and($server->provision_task_id)->not->toBeNull();
@@ -58,7 +58,9 @@ it('connects with one click: installs the key, checks, and starts provisioning',
 
     $task = Task::find($server->provision_task_id);
     expect($task->name)->toBe('Provision server')
-        ->and($task->script)->toContain("PHP_VERSIONS+=('8.4')")
+        ->and($task->script)->toContain("PHP_VERSION='8.4'")
+        ->and($task->script)->toContain("install_node '22'")
+        ->and($task->script)->toContain("link_default_node '24'")
         ->and($task->script)->not->toContain('Installing PostgreSQL');
     Queue::assertPushed(RunTask::class);
 });

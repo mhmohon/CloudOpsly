@@ -21,7 +21,10 @@ final class Provisioner
 
     public const DEFAULT_PHP_VERSIONS = ['8.4', '8.5'];
 
-    public const NODE_MAJOR = '26';
+    /** Node.js versions offered when connecting a server. */
+    public const NODE_VERSIONS = ['20', '22', '24', '26'];
+
+    public const DEFAULT_NODE_VERSIONS = ['24'];
 
     public const TIMEOUT = 3600;
 
@@ -133,14 +136,16 @@ final class Provisioner
     {
         $options = $server->options ?? self::defaultOptions();
         $php = array_values(array_intersect(self::PHP_VERSIONS, $options['php']));
+        $node = self::nodeOption($options['node']);
 
         return Script::render('scripts.provision', [
             'fresh' => $fresh,
             'sshPort' => $server->ssh_port,
             'php' => $php,
             'defaultPhp' => $php === [] ? null : end($php),
-            'node' => $options['node'],
-            'nodeMajor' => self::NODE_MAJOR,
+            'node' => $node,
+            'defaultNode' => $node === [] ? null : end($node),
+            'nodeRoot' => Script::raw(Runtimes::NODE_ROOT),
             'mysql' => $options['mysql'],
             'postgresql' => $options['postgresql'],
             'redis' => $options['redis'],
@@ -148,13 +153,28 @@ final class Provisioner
     }
 
     /**
-     * @return array{php: list<string>, node: bool, mysql: bool, postgresql: bool, redis: bool}
+     * The Node.js versions to install, oldest first. Servers added before several versions
+     * could be chosen saved `true` for the one version offered then.
+     *
+     * @return list<string>
+     */
+    public static function nodeOption(mixed $node): array
+    {
+        return match (true) {
+            $node === true => self::DEFAULT_NODE_VERSIONS,
+            is_array($node) => array_values(array_intersect(self::NODE_VERSIONS, array_map('strval', $node))),
+            default => [],
+        };
+    }
+
+    /**
+     * @return array{php: list<string>, node: list<string>, mysql: bool, postgresql: bool, redis: bool}
      */
     public static function defaultOptions(): array
     {
         return [
             'php' => self::DEFAULT_PHP_VERSIONS,
-            'node' => true,
+            'node' => self::DEFAULT_NODE_VERSIONS,
             'mysql' => true,
             'postgresql' => true,
             'redis' => true,

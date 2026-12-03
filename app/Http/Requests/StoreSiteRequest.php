@@ -68,6 +68,7 @@ class StoreSiteRequest extends FormRequest
                 Rule::requiredIf($type?->usesPhp() ?? false), 'nullable', 'string',
                 Rule::in($server?->phpVersions() ?? []),
             ],
+            'node_version' => ['nullable', 'string', Rule::in($server?->nodeVersions() ?? [])],
             'web_directory' => ['nullable', 'string', 'max:100', 'regex:/^(?!.*\.\.)[A-Za-z0-9._\/-]*$/'],
             'deploy_script' => ['nullable', 'string', 'max:10000'],
             'auto_deploy' => ['boolean'],
@@ -94,6 +95,7 @@ class StoreSiteRequest extends FormRequest
             'domain.unique' => 'Another site already uses this domain.',
             'aliases.*.regex' => 'Each alias must be a domain such as www.example.com.',
             'php_version.in' => 'That PHP version is not installed on the chosen server.',
+            'node_version.in' => 'That Node.js version is not installed on the chosen server.',
             'branch.regex' => 'That is not a valid branch name.',
             'web_directory.regex' => 'Use a folder inside the repository, such as public or dist.',
             'wordpress.user.not_in' => 'Pick a less guessable admin username.',
@@ -124,7 +126,7 @@ class StoreSiteRequest extends FormRequest
                     $validator->errors()->add('redis', "Redis is not installed on {$server->name}.");
                 }
 
-                if ($server !== null && $type === SiteType::Node && ! $server->hasSoftware('node')) {
+                if ($server !== null && $type === SiteType::Node && $server->nodeVersions() === []) {
                     $validator->errors()->add('type', "Node.js is not installed on {$server->name}.");
                 }
 

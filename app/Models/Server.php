@@ -16,7 +16,7 @@ use Illuminate\Support\Str;
  * A managed Ubuntu server the panel controls over SSH.
  *
  * @property ServerStatus $status
- * @property array{php: list<string>, node: bool, mysql: bool, postgresql: bool, redis: bool}|null $options software requested at connection
+ * @property array{php: list<string>, node: list<string>|bool, mysql: bool, postgresql: bool, redis: bool}|null $options software requested at connection
  * @property array{passed: bool, needs_confirmation: bool, checks: list<array{name: string, status: string, message: string}>}|null $preflight
  * @property array<string, mixed>|null $software installed versions, recorded after provisioning
  * @property array{enabled: bool, reboot: bool, reboot_time: string}|null $update_settings automatic updates, as last saved from the panel
@@ -171,6 +171,56 @@ class Server extends Model
     public function phpVersions(): array
     {
         return array_map('strval', array_keys($this->software['php'] ?? []));
+    }
+
+    /**
+     * The PHP version the `php` command runs. Servers set up before the default was
+     * recorded used the newest version installed.
+     */
+    public function defaultPhpVersion(): ?string
+    {
+        $versions = $this->phpVersions();
+        $default = (string) ($this->software['defaults']['php'] ?? '');
+
+        return in_array($default, $versions, true) ? $default : (end($versions) ?: null);
+    }
+
+    /**
+     * Installed Node.js releases by major version, oldest first, such as ['22' => '22.21.1'].
+     * Servers set up before several versions were possible have just the one in `node`.
+     *
+     * @return array<string, string>
+     */
+    public function nodeReleases(): array
+    {
+        $releases = $this->software['node_versions'] ?? null;
+
+        if (is_array($releases)) {
+            return array_combine(array_map('strval', array_keys($releases)), array_values($releases));
+        }
+
+        $legacy = $this->software['node'] ?? null;
+
+        return is_string($legacy) && $legacy !== '' ? [(string) strtok($legacy, '.') => $legacy] : [];
+    }
+
+    /**
+     * @return list<string> major versions of Node.js installed, oldest first
+     */
+    public function nodeVersions(): array
+    {
+        return array_map('strval', array_keys($this->nodeReleases()));
+    }
+
+    /**
+     * The Node.js major version the `node` command runs.
+     */
+    public function defaultNodeVersion(): ?string
+    {
+        $versions = $this->nodeVersions();
+        $default = (string) ($this->software['defaults']['node'] ?? '');
+
+        return in_array($default, $versions, true) ? $default : (end($versions) ?: null);
     }
 
     public function hasSoftware(string $name): bool

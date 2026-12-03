@@ -6,6 +6,23 @@ SITE_DIR={{ $directory ?? $domain }}
 SITE_ROOT=$SITE_HOME/$SITE_DIR
 SITE_BIN=$SITE_HOME/.panel-bin
 SITE_PATH="$SITE_BIN:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
+@if (isset($nodeVersion) && $nodeVersion !== null)
+
+@include('scripts.runtimes.partials.node')
+# The site's node, npm and npx are links to its own Node.js version, in front on its PATH.
+link_site_node() {
+    local bin
+    bin="$(node_dir {{ $nodeVersion }})"
+    if [ -z "$bin" ]; then
+        echo "Node.js {!! $nodeVersion->value !!} isn't installed on this server. Install it from the server's Runtimes tab, or choose another version in the site's settings."
+        exit 1
+    fi
+    mkdir -p "$SITE_BIN"
+    for tool in node npm npx; do
+        ln -sfn "$bin/$tool" "$SITE_BIN/$tool"
+    done
+}
+@endif
 
 # Which panel and site own this folder: "<panel id> site-<id> <panel address>". Setup and
 # deploys write it; every site script stops when another panel's site is in the same place,
