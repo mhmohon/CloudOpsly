@@ -3,6 +3,8 @@ import { Download, PackageCheck, ShieldCheck } from 'lucide-react';
 import type { FormEvent } from 'react';
 import { useState } from 'react';
 import InputError from '@/components/input-error';
+import { Panel } from '@/components/kit/panel';
+import { Tag } from '@/components/kit/tag';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import {
@@ -20,6 +22,7 @@ import { Label } from '@/components/ui/label';
 import { Spinner } from '@/components/ui/spinner';
 import { useIsAdmin } from '@/hooks/use-is-admin';
 import { requestJson } from '@/lib/json';
+import { cn } from '@/lib/utils';
 import { automatic, install, packages } from '@/routes/servers/updates';
 import type { ServerDetail, UpgradablePackage } from '@/types';
 
@@ -30,7 +33,8 @@ import type { ServerDetail, UpgradablePackage } from '@/types';
 export function ServerUpdates({
     server,
     busy,
-}: Readonly<{ server: ServerDetail; busy: boolean }>) {
+    className,
+}: Readonly<{ server: ServerDetail; busy: boolean; className?: string }>) {
     const isAdmin = useIsAdmin();
     const stats = server.stats;
     const [list, setList] = useState<UpgradablePackage[] | null>(null);
@@ -67,13 +71,29 @@ export function ServerUpdates({
     }
 
     return (
-        <section className="rounded-xl border p-5">
-            <div className="mb-4 flex min-h-8 items-center justify-between gap-3">
-                <h2 className="font-medium">Updates</h2>
-                {isAdmin && <AutomaticUpdates server={server} busy={busy} />}
-            </div>
-
+        <Panel
+            className={className}
+            title="Updates"
+            description={
+                server.update_settings.enabled
+                    ? 'Security updates install by themselves'
+                    : 'Automatic updates are off'
+            }
+            action={isAdmin && <AutomaticUpdates server={server} busy={busy} />}
+        >
             <div className="space-y-4 text-sm">
+                <div className="grid grid-cols-2 gap-3">
+                    <Fact
+                        label="Waiting"
+                        value={total === null ? '—' : String(total)}
+                    />
+                    <Fact
+                        label="For security"
+                        value={security === null ? '—' : String(security)}
+                        tone={security ? 'warn' : undefined}
+                    />
+                </div>
+
                 <p>
                     {total === null
                         ? 'Not known yet. Refresh the server details to count them.'
@@ -82,7 +102,7 @@ export function ServerUpdates({
                           : `${total} ${total === 1 ? 'update is' : 'updates are'} waiting${security ? `, ${security} of them for security` : ''}.`}
                 </p>
 
-                <p className="text-muted-foreground">
+                <p className="text-[12.5px] text-muted-foreground">
                     {server.update_settings.enabled
                         ? `Security updates install by themselves every day.${server.update_settings.reboot ? ` When one needs it, the server restarts at ${server.update_settings.reboot_time}.` : ' Restarts are left to you.'}`
                         : 'Automatic updates are off. Install them from here.'}
@@ -118,14 +138,16 @@ export function ServerUpdates({
                     </div>
                 )}
                 {isAdmin && busy && (
-                    <p className="text-xs text-muted-foreground">
+                    <p className="text-[12.5px] text-muted-foreground">
                         Updates can be installed once the running task has
                         finished: they restart services a deploy may be using.
                     </p>
                 )}
 
                 {error && (
-                    <p className="text-red-600 dark:text-red-400">{error}</p>
+                    <p role="alert" className="text-err">
+                        {error}
+                    </p>
                 )}
 
                 {list === null ? (
@@ -145,20 +167,18 @@ export function ServerUpdates({
                         No packages waiting, as of the server's last check.
                     </p>
                 ) : (
-                    <ul className="max-h-64 divide-y overflow-auto rounded-lg border">
+                    <ul className="max-h-64 divide-y overflow-auto rounded-[14px] bg-secondary shadow-[inset_0_0_0_1px_var(--border)]">
                         {list.map((pkg) => (
                             <li
                                 key={pkg.name}
-                                className="flex items-center justify-between gap-3 px-3 py-1.5"
+                                className="flex items-center justify-between gap-3 px-3.5 py-2"
                             >
                                 <span className="flex min-w-0 items-center gap-2">
                                     <span className="truncate font-mono text-xs">
                                         {pkg.name}
                                     </span>
                                     {pkg.security && (
-                                        <span className="rounded bg-amber-500/15 px-1.5 py-0.5 text-[11px] text-amber-800 dark:text-amber-300">
-                                            security
-                                        </span>
+                                        <Tag tone="warn">security</Tag>
                                     )}
                                 </span>
                                 <span
@@ -172,7 +192,28 @@ export function ServerUpdates({
                     </ul>
                 )}
             </div>
-        </section>
+        </Panel>
+    );
+}
+
+/** A sunken tile with a label and a figure. */
+function Fact({
+    label,
+    value,
+    tone,
+}: Readonly<{ label: string; value: string; tone?: 'warn' }>) {
+    return (
+        <div className="rounded-[14px] bg-secondary p-3.5 shadow-[inset_0_0_0_1px_var(--border)]">
+            <div className="text-[12px] text-muted-foreground">{label}</div>
+            <div
+                className={cn(
+                    'mt-1 text-[17px] font-semibold tabular-nums',
+                    tone === 'warn' && 'text-warn',
+                )}
+            >
+                {value}
+            </div>
+        </div>
     );
 }
 
@@ -234,7 +275,7 @@ function AutomaticUpdates({
                             className="mt-0.5"
                         />
                         <span>
-                            <span className="font-medium">
+                            <span className="font-semibold">
                                 Install security updates every day
                             </span>
                             <span className="block text-muted-foreground">
@@ -255,7 +296,7 @@ function AutomaticUpdates({
                             className="mt-0.5"
                         />
                         <span>
-                            <span className="font-medium">
+                            <span className="font-semibold">
                                 Restart by itself when an update needs it
                             </span>
                             <span className="block text-muted-foreground">

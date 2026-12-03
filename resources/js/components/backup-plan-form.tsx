@@ -1,6 +1,7 @@
 import { Link, useForm } from '@inertiajs/react';
 import type { FormEvent } from 'react';
 import InputError from '@/components/input-error';
+import { Segmented } from '@/components/kit/segmented';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
@@ -76,7 +77,7 @@ export function BackupPlanForm({
                 Add a bucket under{' '}
                 <Link
                     href={storageSettings()}
-                    className="underline underline-offset-2"
+                    className="font-semibold text-lime-text hover:underline"
                 >
                     Settings → Backup storage
                 </Link>{' '}
@@ -105,7 +106,7 @@ export function BackupPlanForm({
     }
 
     return (
-        <form onSubmit={submit} className="space-y-5">
+        <form onSubmit={submit} className="space-y-6">
             <div className="grid gap-4 sm:grid-cols-2">
                 <div className="grid gap-2">
                     <Label htmlFor="plan_name">Name</Label>
@@ -162,96 +163,107 @@ export function BackupPlanForm({
             </div>
 
             <div className="grid gap-4 sm:grid-cols-2">
-                <div className="space-y-2">
-                    <p className="text-sm font-medium">Databases</p>
-                    {server?.databases.length ? (
-                        server.databases.map((database) => (
-                            <label
-                                key={database.id}
-                                className="flex items-center gap-2 text-sm"
-                            >
-                                <Checkbox
-                                    checked={form.data.databases.includes(
-                                        database.id,
-                                    )}
-                                    onCheckedChange={(checked) =>
-                                        toggle(
-                                            'databases',
+                <fieldset className="space-y-2">
+                    <legend className="mb-2 text-[12.5px] font-semibold text-secondary-foreground">
+                        Databases
+                    </legend>
+                    <div className="space-y-0.5 rounded-[14px] bg-secondary p-2 shadow-[inset_0_0_0_1px_var(--border)]">
+                        {server?.databases.length ? (
+                            server.databases.map((database) => (
+                                <label
+                                    key={database.id}
+                                    className="flex min-h-9 cursor-pointer items-center gap-2.5 rounded-[9px] px-2 text-sm hover:bg-wash"
+                                >
+                                    <Checkbox
+                                        checked={form.data.databases.includes(
                                             database.id,
-                                            checked === true,
-                                        )
-                                    }
-                                />
-                                <span className="font-mono text-xs">
-                                    {database.name}
-                                </span>
-                                <span className="text-xs text-muted-foreground">
-                                    {database.engine === 'mysql'
-                                        ? 'MySQL'
-                                        : 'PostgreSQL'}
-                                </span>
-                            </label>
-                        ))
-                    ) : (
-                        <p className="text-sm text-muted-foreground">
-                            None on this server.
-                        </p>
-                    )}
-                </div>
-                <div className="space-y-2">
-                    <p className="text-sm font-medium">Site files</p>
-                    {server?.sites.length ? (
-                        server.sites.map((site) => (
-                            <label
-                                key={site.id}
-                                className="flex items-center gap-2 text-sm"
-                            >
-                                <Checkbox
-                                    checked={form.data.sites.includes(site.id)}
-                                    onCheckedChange={(checked) =>
-                                        toggle(
-                                            'sites',
+                                        )}
+                                        onCheckedChange={(checked) =>
+                                            toggle(
+                                                'databases',
+                                                database.id,
+                                                checked === true,
+                                            )
+                                        }
+                                    />
+                                    <span className="font-mono text-xs">
+                                        {database.name}
+                                    </span>
+                                    <span className="text-xs text-muted-foreground">
+                                        {database.engine === 'mysql'
+                                            ? 'MySQL'
+                                            : 'PostgreSQL'}
+                                    </span>
+                                </label>
+                            ))
+                        ) : (
+                            <p className="px-2 py-2 text-sm text-muted-foreground">
+                                None on this server.
+                            </p>
+                        )}
+                    </div>
+                </fieldset>
+                <fieldset className="space-y-2">
+                    <legend className="mb-2 text-[12.5px] font-semibold text-secondary-foreground">
+                        Site files
+                    </legend>
+                    <div className="space-y-0.5 rounded-[14px] bg-secondary p-2 shadow-[inset_0_0_0_1px_var(--border)]">
+                        {server?.sites.length ? (
+                            server.sites.map((site) => (
+                                <label
+                                    key={site.id}
+                                    className="flex min-h-9 cursor-pointer items-center gap-2.5 rounded-[9px] px-2 text-sm hover:bg-wash"
+                                >
+                                    <Checkbox
+                                        checked={form.data.sites.includes(
                                             site.id,
-                                            checked === true,
-                                        )
-                                    }
-                                />
-                                {site.domain}
-                            </label>
-                        ))
-                    ) : (
-                        <p className="text-sm text-muted-foreground">
-                            None on this server.
-                        </p>
-                    )}
-                    <p className="text-xs text-muted-foreground">
+                                        )}
+                                        onCheckedChange={(checked) =>
+                                            toggle(
+                                                'sites',
+                                                site.id,
+                                                checked === true,
+                                            )
+                                        }
+                                    />
+                                    {site.domain}
+                                </label>
+                            ))
+                        ) : (
+                            <p className="px-2 py-2 text-sm text-muted-foreground">
+                                None on this server.
+                            </p>
+                        )}
+                    </div>
+                    <p className="text-[12.5px] text-muted-foreground">
                         Sites deployed from Git keep only their shared folder
                         (.env, storage, uploads). Others keep everything.
                     </p>
-                </div>
+                </fieldset>
                 <div className="sm:col-span-2">
                     <InputError message={form.errors.databases} />
                 </div>
             </div>
 
-            <div className="grid gap-4 sm:grid-cols-4">
-                <div className="grid gap-2">
-                    <Label htmlFor="plan_frequency">How often</Label>
-                    <NativeSelect
-                        id="plan_frequency"
-                        value={form.data.frequency}
-                        onChange={(e) =>
-                            form.setData(
-                                'frequency',
-                                e.target.value as BackupPlanData['frequency'],
-                            )
-                        }
-                    >
-                        <option value="hourly">Every hour</option>
-                        <option value="daily">Every day</option>
-                        <option value="weekly">Every week</option>
-                    </NativeSelect>
-                </div>
+            <div className="grid gap-2">
+                <p className="text-[12.5px] leading-none font-semibold text-secondary-foreground">
+                    How often
+                </p>
+                <Segmented
+                    label="How often"
+                    value={form.data.frequency}
+                    onChange={(value) => form.setData('frequency', value)}
+                    options={[
+                        ['hourly', 'Every hour'],
+                        ['daily', 'Every day'],
+                        ['weekly', 'Every week'],
+                    ]}
+                    className="self-start"
+                />
+                <InputError message={form.errors.frequency} />
+            </div>
+
+            <div className="grid gap-4 sm:grid-cols-3">
                 {form.data.frequency === 'weekly' && (
                     <div className="grid gap-2">
                         <Label htmlFor="plan_weekday">On</Label>
@@ -300,7 +312,7 @@ export function BackupPlanForm({
                 </div>
             </div>
 
-            <label className="flex items-center gap-2 text-sm">
+            <label className="flex min-h-10 cursor-pointer items-center gap-2.5 rounded-[14px] bg-secondary px-3.5 py-2.5 text-sm shadow-[inset_0_0_0_1px_var(--border)]">
                 <Checkbox
                     checked={form.data.enabled}
                     onCheckedChange={(checked) =>
@@ -310,10 +322,33 @@ export function BackupPlanForm({
                 Run on schedule (when off, backups only run with Back up now)
             </label>
 
-            <Button type="submit" disabled={form.processing}>
-                {form.processing && <Spinner />}
-                {plan ? 'Save plan' : 'Create plan'}
-            </Button>
+            <div className="-mx-5 -mb-5 flex flex-wrap items-center justify-between gap-3 border-t px-5 py-3">
+                <p className="text-[12.5px] text-muted-foreground">
+                    {form.isDirty
+                        ? 'Unsaved changes'
+                        : plan
+                          ? 'Everything is saved'
+                          : 'Nothing is backed up until you create the plan'}
+                </p>
+                <div className="flex items-center gap-2">
+                    {form.isDirty && (
+                        <Button
+                            type="button"
+                            variant="ghost"
+                            onClick={() => {
+                                form.reset();
+                                form.clearErrors();
+                            }}
+                        >
+                            Discard
+                        </Button>
+                    )}
+                    <Button type="submit" disabled={form.processing}>
+                        {form.processing && <Spinner />}
+                        {plan ? 'Save plan' : 'Create plan'}
+                    </Button>
+                </div>
+            </div>
         </form>
     );
 }

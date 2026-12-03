@@ -2,6 +2,8 @@ import { router } from '@inertiajs/react';
 import { Eraser, HardDrive, Lock, Search, Trash2 } from 'lucide-react';
 import { useState } from 'react';
 import { toast } from 'sonner';
+import { Meter } from '@/components/kit/meter';
+import { Panel, PanelFoot } from '@/components/kit/panel';
 import { Button } from '@/components/ui/button';
 import { Spinner } from '@/components/ui/spinner';
 import { timeAgo } from '@/lib/format';
@@ -82,7 +84,10 @@ async function request<T>(url: string, init: RequestInit = {}): Promise<T> {
 /**
  * What fills the server's disk: folders, large files and ready-made clean-ups.
  */
-export function ServerStorage({ server }: Readonly<{ server: ServerDetail }>) {
+export function ServerStorage({
+    server,
+    className,
+}: Readonly<{ server: ServerDetail; className?: string }>) {
     const isAdmin = useIsAdmin();
     const [scan, setScan] = useState<StorageScan | null>(null);
     const [scanning, setScanning] = useState(false);
@@ -183,16 +188,18 @@ export function ServerStorage({ server }: Readonly<{ server: ServerDetail }>) {
     );
 
     return (
-        <section className="space-y-5 rounded-xl border p-5 lg:col-span-2">
-            <div className="flex flex-wrap items-start justify-between gap-3">
-                <div className="space-y-1">
-                    <h2 className="font-medium">Storage</h2>
-                    <p className="max-w-2xl text-sm text-muted-foreground">
-                        Finds what takes up space. Large files are only looked
-                        for, and can only be removed, in home folders, logs,
-                        caches and temporary folders, never in system folders.
-                    </p>
-                </div>
+        <Panel
+            flush
+            className={className}
+            title="Storage"
+            description={
+                <span className="block max-w-2xl">
+                    Finds what takes up space. Large files are only looked for,
+                    and can only be removed, in home folders, logs, caches and
+                    temporary folders, never in system folders.
+                </span>
+            }
+            action={
                 <Button
                     type="button"
                     variant="outline"
@@ -203,152 +210,179 @@ export function ServerStorage({ server }: Readonly<{ server: ServerDetail }>) {
                     {scanning ? <Spinner /> : <Search aria-hidden />}
                     {scan ? 'Scan again' : 'Scan disk'}
                 </Button>
-            </div>
+            }
+        >
+            {(error || !scan) && (
+                <div className="space-y-3 px-5 pb-5">
+                    {error && (
+                        <p role="alert" className="text-sm text-err">
+                            {error}
+                        </p>
+                    )}
 
-            {error && <p className="text-sm text-destructive">{error}</p>}
+                    {scanning && !scan && (
+                        <p className="flex items-center gap-2 text-sm text-muted-foreground">
+                            <Spinner /> Looking through the disk. On a large
+                            disk this takes up to a minute.
+                        </p>
+                    )}
 
-            {scanning && !scan && (
-                <p className="flex items-center gap-2 text-sm text-muted-foreground">
-                    <Spinner /> Looking through the disk. On a large disk this
-                    takes up to a minute.
-                </p>
+                    {!scan && !scanning && (
+                        <p className="flex items-center gap-2 rounded-[14px] bg-secondary p-3.5 text-sm text-muted-foreground shadow-[inset_0_0_0_1px_var(--border)]">
+                            <HardDrive
+                                className="size-4 shrink-0"
+                                aria-hidden
+                            />
+                            Scan the disk to see which folders and files fill
+                            it.
+                        </p>
+                    )}
+                </div>
             )}
 
             {scan && (
                 <div
                     className={cn(
-                        'grid gap-6 transition-opacity lg:grid-cols-2',
+                        'transition-opacity',
                         scanning && 'opacity-60',
                     )}
                 >
-                    <div className="space-y-2">
-                        <h3 className="text-sm font-medium">
-                            Where the space goes
-                        </h3>
-                        <ul className="space-y-2 text-sm">
-                            {scan.folders.map((folder) => {
-                                const site = owner(`${folder.path}/`);
+                    <div className="grid gap-6 px-5 pb-5 lg:grid-cols-2">
+                        <div className="space-y-3">
+                            <h3 className="text-[13px] font-semibold">
+                                Where the space goes
+                            </h3>
+                            <ul className="space-y-2 text-sm">
+                                {scan.folders.map((folder) => {
+                                    const site = owner(`${folder.path}/`);
 
-                                return (
-                                    <li key={folder.path} className="space-y-1">
-                                        <div className="flex items-baseline justify-between gap-3">
-                                            <span className="min-w-0 truncate">
-                                                <span className="font-mono text-xs">
-                                                    {folder.path}
-                                                </span>
-                                                {site && (
-                                                    <span className="ml-2 text-xs text-muted-foreground">
-                                                        {site}
+                                    return (
+                                        <li
+                                            key={folder.path}
+                                            className="space-y-1"
+                                        >
+                                            <div className="flex items-baseline justify-between gap-3">
+                                                <span className="min-w-0 truncate">
+                                                    <span className="font-mono text-xs">
+                                                        {folder.path}
                                                     </span>
-                                                )}
-                                            </span>
-                                            <span className="shrink-0 text-xs text-muted-foreground tabular-nums">
-                                                {formatBytes(folder.bytes)}
-                                            </span>
-                                        </div>
-                                        <div className="h-1.5 overflow-hidden rounded-full bg-muted">
-                                            <div
-                                                className="h-full rounded-full bg-sky-500/70"
-                                                style={{
-                                                    width: `${(folder.bytes / largestFolder) * 100}%`,
-                                                }}
+                                                    {site && (
+                                                        <span className="ml-2 text-xs text-muted-foreground">
+                                                            {site}
+                                                        </span>
+                                                    )}
+                                                </span>
+                                                <span className="shrink-0 text-xs text-muted-foreground tabular-nums">
+                                                    {formatBytes(folder.bytes)}
+                                                </span>
+                                            </div>
+                                            <Meter
+                                                tone="lime"
+                                                className="h-2"
+                                                value={
+                                                    (folder.bytes /
+                                                        largestFolder) *
+                                                    100
+                                                }
+                                                label={`${folder.path}, compared with the largest folder`}
                                             />
+                                        </li>
+                                    );
+                                })}
+                            </ul>
+                        </div>
+
+                        <div className="space-y-3">
+                            <h3 className="flex items-baseline justify-between text-[13px] font-semibold">
+                                Quick clean-ups
+                                {reclaimable > 0 && (
+                                    <span className="text-[12px] font-normal text-muted-foreground">
+                                        up to {formatBytes(reclaimable)}
+                                    </span>
+                                )}
+                            </h3>
+                            <ul className="divide-y rounded-[14px] bg-secondary text-sm shadow-[inset_0_0_0_1px_var(--border)]">
+                                {scan.cleanups.map((cleanup) => (
+                                    <li
+                                        key={cleanup.key}
+                                        className="flex items-start justify-between gap-3 p-3.5"
+                                    >
+                                        <div className="min-w-0 space-y-0.5">
+                                            <p className="font-semibold">
+                                                {cleanup.label}
+                                            </p>
+                                            <p className="text-[12.5px] text-muted-foreground">
+                                                {cleanup.description}
+                                            </p>
+                                        </div>
+                                        <div className="flex shrink-0 items-center gap-2">
+                                            <span className="text-xs text-muted-foreground tabular-nums">
+                                                {formatBytes(cleanup.bytes)}
+                                            </span>
+                                            <Button
+                                                type="button"
+                                                size="sm"
+                                                variant="outline"
+                                                hidden={!isAdmin}
+                                                disabled={
+                                                    busy !== null ||
+                                                    cleanup.bytes === 0
+                                                }
+                                                onClick={() =>
+                                                    void runCleanup(
+                                                        cleanup.key,
+                                                        cleanup.label,
+                                                        cleanup.bytes,
+                                                    )
+                                                }
+                                            >
+                                                {busy === cleanup.key && (
+                                                    <Spinner />
+                                                )}
+                                                Clean
+                                            </Button>
                                         </div>
                                     </li>
-                                );
-                            })}
-                        </ul>
+                                ))}
+                            </ul>
+                        </div>
                     </div>
 
-                    <div className="space-y-2">
-                        <h3 className="flex items-baseline justify-between text-sm font-medium">
-                            Quick clean-ups
-                            {reclaimable > 0 && (
-                                <span className="text-xs font-normal text-muted-foreground">
-                                    up to {formatBytes(reclaimable)}
-                                </span>
-                            )}
-                        </h3>
-                        <ul className="divide-y rounded-lg border text-sm">
-                            {scan.cleanups.map((cleanup) => (
-                                <li
-                                    key={cleanup.key}
-                                    className="flex items-start justify-between gap-3 p-3"
-                                >
-                                    <div className="min-w-0 space-y-0.5">
-                                        <p className="font-medium">
-                                            {cleanup.label}
-                                        </p>
-                                        <p className="text-xs text-muted-foreground">
-                                            {cleanup.description}
-                                        </p>
-                                    </div>
-                                    <div className="flex shrink-0 items-center gap-2">
-                                        <span className="text-xs text-muted-foreground tabular-nums">
-                                            {formatBytes(cleanup.bytes)}
-                                        </span>
-                                        <Button
-                                            type="button"
-                                            size="sm"
-                                            variant="outline"
-                                            hidden={!isAdmin}
-                                            disabled={
-                                                busy !== null ||
-                                                cleanup.bytes === 0
-                                            }
-                                            onClick={() =>
-                                                void runCleanup(
-                                                    cleanup.key,
-                                                    cleanup.label,
-                                                    cleanup.bytes,
-                                                )
-                                            }
-                                        >
-                                            {busy === cleanup.key && (
-                                                <Spinner />
-                                            )}
-                                            Clean
-                                        </Button>
-                                    </div>
-                                </li>
-                            ))}
-                        </ul>
-                    </div>
-
-                    <div className="space-y-2 lg:col-span-2">
-                        <h3 className="text-sm font-medium">
+                    <div>
+                        <h3 className="border-t px-5 pt-4 pb-2 text-[13px] font-semibold">
                             Largest files
-                            <span className="ml-2 text-xs font-normal text-muted-foreground">
+                            <span className="ml-2 text-[12px] font-normal text-muted-foreground">
                                 over 10 MB, biggest first
                             </span>
                         </h3>
                         {scan.files.length === 0 ? (
-                            <p className="flex items-center gap-2 text-sm text-muted-foreground">
+                            <p className="flex items-center gap-2 px-5 pb-4 text-sm text-muted-foreground">
                                 <HardDrive className="size-4" aria-hidden />
                                 No file over 10 MB in these folders.
                             </p>
                         ) : (
-                            <div className="overflow-x-auto rounded-lg border">
-                                <table className="w-full text-sm">
-                                    <thead className="bg-muted/40 text-left text-xs text-muted-foreground">
+                            <div className="data-table-wrap">
+                                <table className="data-table">
+                                    <thead>
                                         <tr>
-                                            <th className="px-3 py-2 font-normal">
-                                                File
-                                            </th>
-                                            <th className="px-3 py-2 text-right font-normal">
+                                            <th scope="col">File</th>
+                                            <th scope="col" className="num">
                                                 Size
                                             </th>
-                                            <th className="hidden px-3 py-2 font-normal sm:table-cell">
+                                            <th
+                                                scope="col"
+                                                className="hidden sm:table-cell"
+                                            >
                                                 Changed
                                             </th>
-                                            <th className="px-3 py-2">
+                                            <th scope="col">
                                                 <span className="sr-only">
                                                     Actions
                                                 </span>
                                             </th>
                                         </tr>
                                     </thead>
-                                    <tbody className="divide-y">
+                                    <tbody>
                                         {scan.files.map((file) => {
                                             const site = owner(file.path);
                                             const inRelease =
@@ -358,7 +392,7 @@ export function ServerStorage({ server }: Readonly<{ server: ServerDetail }>) {
 
                                             return (
                                                 <tr key={file.path}>
-                                                    <td className="max-w-0 px-3 py-2">
+                                                    <td className="max-w-0 min-w-[220px]">
                                                         <p
                                                             className="truncate font-mono text-xs"
                                                             title={file.path}
@@ -367,7 +401,7 @@ export function ServerStorage({ server }: Readonly<{ server: ServerDetail }>) {
                                                         </p>
                                                         {(site ||
                                                             file.protected) && (
-                                                            <p className="text-xs text-muted-foreground">
+                                                            <p className="text-[12px] text-muted-foreground">
                                                                 {site &&
                                                                     `Belongs to ${site}${inRelease ? ', in a release folder: the site may need it' : ''}`}
                                                                 {site &&
@@ -378,12 +412,12 @@ export function ServerStorage({ server }: Readonly<{ server: ServerDetail }>) {
                                                             </p>
                                                         )}
                                                     </td>
-                                                    <td className="px-3 py-2 text-right text-xs whitespace-nowrap tabular-nums">
+                                                    <td className="num text-xs whitespace-nowrap">
                                                         {formatBytes(
                                                             file.bytes,
                                                         )}
                                                     </td>
-                                                    <td className="hidden px-3 py-2 text-xs whitespace-nowrap text-muted-foreground sm:table-cell">
+                                                    <td className="hidden text-xs whitespace-nowrap text-muted-foreground sm:table-cell">
                                                         {timeAgo(
                                                             new Date(
                                                                 file.modified *
@@ -391,7 +425,7 @@ export function ServerStorage({ server }: Readonly<{ server: ServerDetail }>) {
                                                             ).toISOString(),
                                                         )}
                                                     </td>
-                                                    <td className="px-3 py-2 text-right whitespace-nowrap">
+                                                    <td className="text-right whitespace-nowrap">
                                                         {file.protected ? (
                                                             <Lock
                                                                 className="ml-auto size-4 text-muted-foreground"
@@ -432,7 +466,7 @@ export function ServerStorage({ server }: Readonly<{ server: ServerDetail }>) {
                                                                     type="button"
                                                                     size="sm"
                                                                     variant="ghost"
-                                                                    className="text-destructive"
+                                                                    className="text-err"
                                                                     disabled={
                                                                         busy !==
                                                                         null
@@ -465,15 +499,15 @@ export function ServerStorage({ server }: Readonly<{ server: ServerDetail }>) {
                                 </table>
                             </div>
                         )}
-                        <p className="text-xs text-muted-foreground">
+                        <PanelFoot>
                             For a log a program is still writing to, use Empty:
                             a deleted log keeps its space until that program
                             restarts. Every removal is listed in Recent
                             activity.
-                        </p>
+                        </PanelFoot>
                     </div>
                 </div>
             )}
-        </section>
+        </Panel>
     );
 }

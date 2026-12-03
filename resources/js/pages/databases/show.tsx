@@ -7,7 +7,13 @@ import {
     RotateCw,
     Table2,
 } from 'lucide-react';
+import type { ReactNode } from 'react';
 import { useEffect, useMemo, useState } from 'react';
+import { EmptyState } from '@/components/kit/empty-state';
+import { PageHeader } from '@/components/kit/page-header';
+import { Panel } from '@/components/kit/panel';
+import { DatabaseStatusBadge } from '@/components/status-badges';
+import { TabBar } from '@/components/tab-bar';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -134,69 +140,79 @@ export default function DatabaseShow({
     return (
         <>
             <Head title={database.name} />
-            <div className="flex flex-1 flex-col gap-6 p-4 md:p-6">
-                <header className="flex flex-wrap items-start justify-between gap-4">
-                    <div className="min-w-0 space-y-1">
-                        <h1 className="truncate font-mono text-xl font-semibold">
-                            {database.name}
-                        </h1>
-                        <p className="text-sm text-muted-foreground">
+            <div className="flex flex-1 flex-col gap-4">
+                <PageHeader
+                    title={database.name}
+                    eyebrow={<DatabaseStatusBadge status={database.status} />}
+                    description={
+                        <>
                             {database.engine_label} on {database.server.name}
                             {database.site && (
                                 <>
                                     {' · used by '}
                                     <Link
                                         href={showSite(database.site.id)}
-                                        className="underline underline-offset-2 hover:text-foreground"
+                                        className="font-semibold text-lime-text hover:underline"
                                     >
                                         {database.site.domain}
                                     </Link>
                                 </>
                             )}
-                        </p>
-                    </div>
-                    <Button
-                        type="button"
-                        variant="outline"
-                        size="sm"
-                        onClick={() => setReload((n) => n + 1)}
-                        disabled={!ready}
-                    >
-                        <RotateCw aria-hidden />
-                        Refresh
-                    </Button>
-                </header>
+                        </>
+                    }
+                    actions={
+                        <Button
+                            type="button"
+                            variant="outline"
+                            onClick={() => setReload((n) => n + 1)}
+                            disabled={!ready}
+                        >
+                            <RotateCw aria-hidden />
+                            Refresh
+                        </Button>
+                    }
+                />
 
-                <div className="flex flex-wrap items-center justify-between gap-3">
-                    <div
-                        className="inline-flex rounded-lg border p-0.5"
-                        role="group"
-                        aria-label="View"
-                    >
-                        {(
-                            [
-                                ['tables', 'Tables'],
-                                ['sql', 'SQL query'],
-                            ] as const
-                        ).map(([value, label]) => (
-                            <button
-                                key={value}
-                                type="button"
-                                onClick={() => setView(value)}
-                                aria-pressed={view === value}
-                                disabled={!ready}
-                                className={cn(
-                                    'rounded-md px-3 py-1 text-sm transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none',
-                                    view === value
-                                        ? 'bg-muted font-medium'
-                                        : 'text-muted-foreground hover:text-foreground',
-                                )}
+                <dl className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
+                    <Fact label="Engine">{database.engine_label}</Fact>
+                    <Fact label="Server">
+                        {database.server.name}
+                        <span className="ml-2 font-mono text-[12px] font-normal text-muted-foreground">
+                            {database.server.ip_address}
+                        </span>
+                    </Fact>
+                    <Fact label="Used by">
+                        {database.site ? (
+                            <Link
+                                href={showSite(database.site.id)}
+                                className="hover:text-lime-text"
                             >
-                                {label}
-                            </button>
-                        ))}
-                    </div>
-                    <p className="text-sm text-muted-foreground">
+                                {database.site.domain}
+                            </Link>
+                        ) : (
+                            <span className="text-muted-foreground">—</span>
+                        )}
+                    </Fact>
+                    <Fact label="Tables">
+                        {tables === null ? (
+                            <span className="text-muted-foreground">—</span>
+                        ) : (
+                            tables.length.toLocaleString()
+                        )}
+                    </Fact>
+                </dl>
+
+                <div className="flex flex-col gap-2">
+                    <TabBar
+                        label="View"
+                        value={view}
+                        onChange={(next) => ready && setView(next)}
+                        tabs={[
+                            ['tables', 'Tables', tables?.length],
+                            ['sql', 'SQL query'],
+                        ]}
+                    />
+                    <p className="text-[12.5px] text-muted-foreground">
                         Read live from the server, read-only. Nothing here can
                         change the data.
                     </p>
@@ -205,30 +221,29 @@ export default function DatabaseShow({
                 {ready && view === 'sql' ? (
                     <SqlQuery database={database} />
                 ) : !ready ? (
-                    <p className="text-sm text-muted-foreground">
-                        This database is {database.status}. Its data can be
-                        browsed once it is active.
-                    </p>
-                ) : tablesError ? (
-                    <p className="text-sm text-destructive">{tablesError}</p>
-                ) : tables === null ? (
-                    <p className="flex items-center gap-2 text-sm text-muted-foreground">
-                        <Spinner /> Reading the tables…
-                    </p>
-                ) : tables.length === 0 ? (
-                    <div className="flex flex-col items-center gap-2 rounded-xl border border-dashed px-6 py-16 text-center">
-                        <Table2
-                            className="size-8 text-muted-foreground"
-                            aria-hidden
-                        />
-                        <p className="font-medium">No tables yet</p>
-                        <p className="max-w-md text-sm text-muted-foreground">
-                            The database is empty. For a Laravel site, tables
-                            appear once its migrations have run.
+                    <Panel>
+                        <p className="text-sm text-muted-foreground">
+                            This database is {database.status}. Its data can be
+                            browsed once it is active.
                         </p>
-                    </div>
+                    </Panel>
+                ) : tablesError ? (
+                    <Panel>
+                        <p className="text-sm text-err">{tablesError}</p>
+                    </Panel>
+                ) : tables === null ? (
+                    <Panel>
+                        <p className="flex items-center gap-2 text-sm text-muted-foreground">
+                            <Spinner /> Reading the tables…
+                        </p>
+                    </Panel>
+                ) : tables.length === 0 ? (
+                    <EmptyState icon={Table2} title="No tables yet">
+                        The database is empty. For a Laravel site, tables appear
+                        once its migrations have run.
+                    </EmptyState>
                 ) : (
-                    <div className="grid min-w-0 gap-6 lg:grid-cols-[16rem_minmax(0,1fr)]">
+                    <div className="grid min-w-0 grid-cols-1 gap-4 lg:grid-cols-[17rem_minmax(0,1fr)]">
                         {/* On small screens a select takes the place of the list. */}
                         <div className="lg:hidden">
                             <Label htmlFor="table-select" className="sr-only">
@@ -247,65 +262,71 @@ export default function DatabaseShow({
                             </NativeSelect>
                         </div>
 
-                        <nav
-                            aria-label="Tables"
-                            className="hidden h-fit space-y-2 rounded-xl border p-3 lg:block"
-                        >
-                            <div className="flex items-baseline justify-between px-1 text-sm font-medium">
-                                Tables
-                                <span className="text-xs font-normal text-muted-foreground tabular-nums">
+                        <Panel
+                            title="Tables"
+                            action={
+                                <span className="text-[12.5px] text-muted-foreground tabular-nums">
                                     {tables.length}
                                 </span>
-                            </div>
-                            <Label htmlFor="table-filter" className="sr-only">
-                                Find a table
-                            </Label>
-                            <Input
-                                id="table-filter"
-                                value={filter}
-                                onChange={(e) => setFilter(e.target.value)}
-                                placeholder="Find a table"
-                                className="h-8 text-sm"
-                            />
-                            <ul className="max-h-[65vh] space-y-0.5 overflow-y-auto">
-                                {visible.map((t) => (
-                                    <li key={t.name}>
-                                        <button
-                                            type="button"
-                                            onClick={() => setSelected(t.name)}
-                                            aria-current={
-                                                selected === t.name
-                                                    ? 'true'
-                                                    : undefined
-                                            }
-                                            className={cn(
-                                                'flex w-full items-baseline justify-between gap-2 rounded-md px-2 py-1.5 text-left text-sm transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none',
-                                                selected === t.name
-                                                    ? 'bg-muted font-medium'
-                                                    : 'hover:bg-muted/60',
-                                            )}
-                                            title={`${formatRows(t.rows)} rows, ${formatBytes(t.bytes)}`}
-                                        >
-                                            <span className="truncate font-mono text-xs">
-                                                {t.name}
-                                            </span>
-                                            <span className="shrink-0 text-xs text-muted-foreground tabular-nums">
-                                                {formatRows(t.rows)}
-                                            </span>
-                                        </button>
-                                    </li>
-                                ))}
-                                {visible.length === 0 && (
-                                    <li className="px-2 py-1.5 text-sm text-muted-foreground">
-                                        No table matches.
-                                    </li>
-                                )}
-                            </ul>
-                            <p className="px-1 text-xs text-muted-foreground">
-                                Row counts are the database&apos;s own
-                                estimates.
-                            </p>
-                        </nav>
+                            }
+                            className="hidden h-fit lg:block"
+                        >
+                            <nav aria-label="Tables" className="space-y-2">
+                                <Label
+                                    htmlFor="table-filter"
+                                    className="sr-only"
+                                >
+                                    Find a table
+                                </Label>
+                                <Input
+                                    id="table-filter"
+                                    value={filter}
+                                    onChange={(e) => setFilter(e.target.value)}
+                                    placeholder="Find a table"
+                                    className="h-9 text-sm"
+                                />
+                                <ul className="-mx-2 max-h-[65vh] space-y-0.5 overflow-y-auto px-0.5">
+                                    {visible.map((t) => (
+                                        <li key={t.name}>
+                                            <button
+                                                type="button"
+                                                onClick={() =>
+                                                    setSelected(t.name)
+                                                }
+                                                aria-current={
+                                                    selected === t.name
+                                                        ? 'true'
+                                                        : undefined
+                                                }
+                                                className={cn(
+                                                    'flex w-full items-baseline justify-between gap-2 rounded-[9px] px-2.5 py-2 text-left text-sm transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none',
+                                                    selected === t.name
+                                                        ? 'bg-lime-soft font-semibold text-lime-text'
+                                                        : 'hover:bg-wash',
+                                                )}
+                                                title={`${formatRows(t.rows)} rows, ${formatBytes(t.bytes)}`}
+                                            >
+                                                <span className="truncate font-mono text-xs">
+                                                    {t.name}
+                                                </span>
+                                                <span className="shrink-0 text-xs text-muted-foreground tabular-nums">
+                                                    {formatRows(t.rows)}
+                                                </span>
+                                            </button>
+                                        </li>
+                                    ))}
+                                    {visible.length === 0 && (
+                                        <li className="px-2.5 py-2 text-sm text-muted-foreground">
+                                            No table matches.
+                                        </li>
+                                    )}
+                                </ul>
+                                <p className="pt-1 text-[12px] text-muted-foreground">
+                                    Row counts are the database&apos;s own
+                                    estimates.
+                                </p>
+                            </nav>
+                        </Panel>
 
                         {selected && (
                             <TableRows
@@ -320,6 +341,21 @@ export default function DatabaseShow({
                 )}
             </div>
         </>
+    );
+}
+
+/** A key figure in a sunken tile. */
+function Fact({
+    label,
+    children,
+}: Readonly<{ label: string; children: ReactNode }>) {
+    return (
+        <div className="min-w-0 rounded-[14px] bg-secondary p-3.5 shadow-[inset_0_0_0_1px_var(--border)]">
+            <dt className="text-[12px] text-muted-foreground">{label}</dt>
+            <dd className="mt-1 truncate text-[17px] font-semibold tracking-[-0.01em]">
+                {children}
+            </dd>
+        </div>
     );
 }
 
@@ -366,24 +402,27 @@ function TableRows({
     const first = (page - 1) * pageSize + 1;
 
     return (
-        <section aria-label={`Rows of ${table}`} className="min-w-0 space-y-3">
-            <div className="flex flex-wrap items-baseline justify-between gap-2">
-                <div className="min-w-0">
-                    <h2 className="truncate font-mono font-medium">{table}</h2>
-                    <p className="text-xs text-muted-foreground">
-                        {info && (
-                            <>
-                                {formatRows(info.rows)} rows,{' '}
-                                {formatBytes(info.bytes)}
-                            </>
-                        )}
-                        {data &&
-                            (data.ordered_by
-                                ? ` · newest first, by ${data.ordered_by}`
-                                : ' · in storage order (no primary key)')}
-                    </p>
-                </div>
-                <div className="flex items-center gap-2">
+        <Panel
+            flush
+            aria-label={`Rows of ${table}`}
+            className="min-w-0"
+            title={<span className="truncate font-mono">{table}</span>}
+            description={
+                <>
+                    {info && (
+                        <>
+                            {formatRows(info.rows)} rows,{' '}
+                            {formatBytes(info.bytes)}
+                        </>
+                    )}
+                    {data &&
+                        (data.ordered_by
+                            ? ` · newest first, by ${data.ordered_by}`
+                            : ' · in storage order (no primary key)')}
+                </>
+            }
+            action={
+                <>
                     {loading && <Spinner />}
                     <Button
                         type="button"
@@ -405,13 +444,13 @@ function TableRows({
                         Older
                         <ChevronRight aria-hidden />
                     </Button>
-                </div>
-            </div>
-
+                </>
+            }
+        >
             {error ? (
-                <p className="text-sm text-destructive">{error}</p>
+                <p className="px-5 pb-5 text-sm text-err">{error}</p>
             ) : data === null ? (
-                <p className="flex items-center gap-2 text-sm text-muted-foreground">
+                <p className="flex items-center gap-2 px-5 pb-5 text-sm text-muted-foreground">
                     <Spinner /> Reading rows…
                 </p>
             ) : (
@@ -427,7 +466,7 @@ function TableRows({
                         }
                     />
                     {data.rows.length > 0 && (
-                        <p className="text-xs text-muted-foreground tabular-nums">
+                        <p className="flex min-h-12 items-center border-t px-5 py-2 text-[12.5px] text-muted-foreground tabular-nums">
                             Rows {first.toLocaleString()}–
                             {(first + data.rows.length - 1).toLocaleString()}.
                             Long values are cut; hover a cell to see more of it.
@@ -435,7 +474,7 @@ function TableRows({
                     )}
                 </>
             )}
-        </section>
+        </Panel>
     );
 }
 
@@ -455,31 +494,31 @@ function DataGrid({
     return (
         <div
             className={cn(
-                'max-h-[65vh] overflow-auto rounded-xl border transition-opacity',
+                'data-table-wrap max-h-[65vh] overflow-y-auto transition-opacity',
                 dimmed && 'opacity-60',
             )}
         >
             {columns.length > 0 && (
-                <table className="w-max min-w-full text-left text-xs">
-                    <thead className="sticky top-0 z-10 bg-muted">
+                <table className="data-table w-max min-w-full [&_td]:h-10 [&_td]:py-1.5">
+                    <thead className="sticky top-0 z-10 bg-card">
                         <tr>
                             {columns.map((column, i) => (
                                 <th
                                     key={`${column.name}-${i}`}
                                     scope="col"
-                                    className="border-b px-3 py-2 align-bottom font-medium whitespace-nowrap"
+                                    className="h-auto! py-2! align-bottom"
                                 >
-                                    <span className="font-mono">
+                                    <span className="font-mono normal-case">
                                         {column.name}
                                         {column.primary && (
                                             <KeyRound
-                                                className="ml-1 inline size-3 text-amber-600 dark:text-amber-400"
+                                                className="ml-1 inline size-3 text-warn"
                                                 aria-label="Primary key"
                                             />
                                         )}
                                     </span>
                                     {column.type && (
-                                        <span className="block font-normal text-muted-foreground">
+                                        <span className="block font-mono font-normal tracking-normal normal-case">
                                             {column.type}
                                         </span>
                                     )}
@@ -487,13 +526,13 @@ function DataGrid({
                             ))}
                         </tr>
                     </thead>
-                    <tbody className="divide-y">
+                    <tbody>
                         {rows.map((row, i) => (
-                            <tr key={i} className="hover:bg-muted/40">
+                            <tr key={i}>
                                 {row.map((cell, j) => (
                                     <td
                                         key={j}
-                                        className="max-w-80 truncate px-3 py-1.5 align-top font-mono"
+                                        className="max-w-80 truncate align-top font-mono text-xs"
                                         title={cell ?? 'NULL'}
                                     >
                                         {cell === null ? (
@@ -515,7 +554,7 @@ function DataGrid({
                 </table>
             )}
             {rows.length === 0 && (
-                <p className="px-4 py-8 text-center text-sm text-muted-foreground">
+                <p className="border-t px-5 py-8 text-center text-sm text-muted-foreground">
                     {empty}
                 </p>
             )}
@@ -595,82 +634,96 @@ function SqlQuery({ database }: Readonly<{ database: DatabaseInfo }>) {
     }
 
     return (
-        <div className="space-y-4">
-            <div className="space-y-2">
-                <Label htmlFor="sql">SQL</Label>
-                <p className="text-sm text-muted-foreground">
-                    Runs as a database account that can only read{' '}
-                    <code className="font-mono text-xs">{database.name}</code>,
-                    so queries that change data are refused. Shows the result of
-                    the last statement, up to 500 rows. Stops after 30 seconds.
-                </p>
-                <Textarea
-                    id="sql"
-                    value={sql}
-                    onChange={(e) => setSql(e.target.value)}
-                    onKeyDown={(e) => {
-                        if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) {
-                            e.preventDefault();
-                            void run();
-                        }
-                    }}
-                    placeholder={exampleQueries[database.engine]?.[1]}
-                    className="min-h-32 font-mono text-xs"
-                    spellCheck={false}
-                />
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div className="flex flex-wrap gap-1.5">
-                        {(exampleQueries[database.engine] ?? []).map(
-                            (example) => (
-                                <button
-                                    key={example}
-                                    type="button"
-                                    onClick={() => setSql(example)}
-                                    className="max-w-full truncate rounded-md border px-2 py-0.5 font-mono text-xs text-muted-foreground transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
-                                >
-                                    {example}
-                                </button>
-                            ),
-                        )}
+        <div className="flex flex-col gap-4">
+            <Panel
+                title={<Label htmlFor="sql">SQL</Label>}
+                description={
+                    <>
+                        Runs as a database account that can only read{' '}
+                        <code className="font-mono text-xs">
+                            {database.name}
+                        </code>
+                        , so queries that change data are refused. Shows the
+                        result of the last statement, up to 500 rows. Stops
+                        after 30 seconds.
+                    </>
+                }
+            >
+                <div className="space-y-3">
+                    <Textarea
+                        id="sql"
+                        value={sql}
+                        onChange={(e) => setSql(e.target.value)}
+                        onKeyDown={(e) => {
+                            if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) {
+                                e.preventDefault();
+                                void run();
+                            }
+                        }}
+                        placeholder={exampleQueries[database.engine]?.[1]}
+                        className="min-h-32 font-mono text-xs"
+                        spellCheck={false}
+                    />
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div className="flex min-w-0 flex-wrap gap-1.5">
+                            {(exampleQueries[database.engine] ?? []).map(
+                                (example) => (
+                                    <button
+                                        key={example}
+                                        type="button"
+                                        onClick={() => setSql(example)}
+                                        className="h-7 max-w-full truncate rounded-[8px] px-2.5 font-mono text-xs text-muted-foreground shadow-[inset_0_0_0_1px_var(--input)] transition-colors hover:bg-wash hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                                    >
+                                        {example}
+                                    </button>
+                                ),
+                            )}
+                        </div>
+                        <Button
+                            type="button"
+                            onClick={() => void run()}
+                            disabled={running || sql.trim() === ''}
+                        >
+                            {running ? <Spinner /> : <Play aria-hidden />}
+                            Run
+                            <kbd className="ml-1 hidden text-xs opacity-70 sm:inline">
+                                ⌘↵
+                            </kbd>
+                        </Button>
                     </div>
-                    <Button
-                        type="button"
-                        onClick={() => void run()}
-                        disabled={running || sql.trim() === ''}
-                    >
-                        {running ? <Spinner /> : <Play aria-hidden />}
-                        Run
-                        <kbd className="ml-1 hidden text-xs opacity-70 sm:inline">
-                            ⌘↵
-                        </kbd>
-                    </Button>
                 </div>
-            </div>
+            </Panel>
 
             {error && (
-                <pre className="overflow-x-auto rounded-xl border border-destructive/40 bg-destructive/5 p-3 font-mono text-xs whitespace-pre-wrap text-destructive">
+                <pre className="overflow-x-auto rounded-[14px] bg-err-tint p-3.5 font-mono text-xs whitespace-pre-wrap text-err">
                     {error}
                 </pre>
             )}
 
             {result && !error && (
-                <section aria-label="Query result" className="space-y-2">
-                    <p className="text-xs text-muted-foreground tabular-nums">
-                        {result.rows.length.toLocaleString()}{' '}
-                        {result.rows.length === 1 ? 'row' : 'rows'} in{' '}
-                        {result.milliseconds} ms
-                        {result.truncated &&
-                            ' · only the first 500 are shown; add a LIMIT or a WHERE to narrow it down'}
-                        {sql.trim() !== ran &&
-                            ' · the SQL has changed since this ran'}
-                    </p>
+                <Panel
+                    flush
+                    aria-label="Query result"
+                    title="Result"
+                    description={
+                        <span className="tabular-nums">
+                            {result.rows.length.toLocaleString()}{' '}
+                            {result.rows.length === 1 ? 'row' : 'rows'} in{' '}
+                            {result.milliseconds} ms
+                            {result.truncated &&
+                                ' · only the first 500 are shown; add a LIMIT or a WHERE to narrow it down'}
+                            {sql.trim() !== ran &&
+                                ' · the SQL has changed since this ran'}
+                        </span>
+                    }
+                >
                     <DataGrid
                         columns={result.columns.map((name) => ({ name }))}
                         rows={result.rows}
                         dimmed={running}
                         empty="The query returned no rows."
                     />
-                </section>
+                </Panel>
             )}
         </div>
     );

@@ -1,59 +1,28 @@
-import { Check, Eraser, LoaderCircle, Plug, X } from 'lucide-react';
-import { Badge } from '@/components/ui/badge';
-import { cn } from '@/lib/utils';
+import { Tag } from '@/components/kit/tag';
+import type { TagTone } from '@/components/kit/tag';
 import type { ServerStatus } from '@/types';
 
 const styles: Record<
     ServerStatus,
-    { label: string; icon: typeof Check; className: string }
+    { label: string; tone: TagTone; busy?: boolean }
 > = {
-    connecting: {
-        label: 'Connecting',
-        icon: Plug,
-        className:
-            'border-amber-500/30 bg-amber-500/10 text-amber-700 dark:text-amber-300',
-    },
-    provisioning: {
-        label: 'Provisioning',
-        icon: LoaderCircle,
-        className:
-            'border-blue-500/30 bg-blue-500/10 text-blue-700 dark:text-blue-300 [&>svg]:animate-spin',
-    },
-    active: {
-        label: 'Active',
-        icon: Check,
-        className:
-            'border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300',
-    },
-    failed: {
-        label: 'Failed',
-        icon: X,
-        className:
-            'border-red-500/30 bg-red-500/10 text-red-700 dark:text-red-300',
-    },
-    wiping: {
-        label: 'Wiping',
-        icon: LoaderCircle,
-        className:
-            'border-red-500/30 bg-red-500/10 text-red-700 dark:text-red-300 [&>svg]:animate-spin',
-    },
-    wiped: {
-        label: 'Wiped',
-        icon: Eraser,
-        className: 'border-muted-foreground/30 bg-muted text-muted-foreground',
-    },
+    connecting: { label: 'Connecting', tone: 'warn', busy: true },
+    provisioning: { label: 'Provisioning', tone: 'info', busy: true },
+    active: { label: 'Active', tone: 'ok' },
+    failed: { label: 'Failed', tone: 'bad' },
+    wiping: { label: 'Wiping', tone: 'bad', busy: true },
+    wiped: { label: 'Wiped', tone: 'muted' },
 };
 
 export function ServerStatusBadge({
     status,
     className,
 }: Readonly<{ status: ServerStatus; className?: string }>) {
-    const { label, icon: Icon, className: tone } = styles[status];
+    const { label, tone, busy } = styles[status];
 
     return (
-        <Badge variant="outline" className={cn(tone, className)}>
-            <Icon aria-hidden />
+        <Tag tone={tone} busy={busy} className={className}>
             {label}
-        </Badge>
+        </Tag>
     );
 }

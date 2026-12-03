@@ -3,13 +3,6 @@ import { Eye, EyeOff, LockKeyhole, RefreshCw } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import AlertError from '@/components/alert-error';
 import { Button } from '@/components/ui/button';
-import {
-    Card,
-    CardContent,
-    CardDescription,
-    CardHeader,
-    CardTitle,
-} from '@/components/ui/card';
 import { regenerateRecoveryCodes } from '@/routes/two-factor';
 
 type Props = {
@@ -53,20 +46,29 @@ export default function TwoFactorRecoveryCodes({
     const RecoveryCodeIconComponent = codesAreVisible ? EyeOff : Eye;
 
     return (
-        <Card>
-            <CardHeader>
-                <CardTitle className="flex gap-3">
-                    <LockKeyhole className="size-4" aria-hidden="true" />
-                    2FA recovery codes
-                </CardTitle>
-                <CardDescription>
-                    Recovery codes let you regain access if you lose your 2FA
-                    device. Store them in a secure password manager.
-                </CardDescription>
-            </CardHeader>
-            <CardContent>
-                <div className="flex flex-col gap-3 select-none sm:flex-row sm:items-center sm:justify-between">
+        <div className="w-full rounded-[14px] bg-secondary p-4 shadow-[inset_0_0_0_1px_var(--border)]">
+            <div className="flex items-start gap-3">
+                <span
+                    aria-hidden
+                    className="grid size-8 shrink-0 place-items-center rounded-[9px] bg-card text-muted-foreground shadow-[inset_0_0_0_1px_var(--border)]"
+                >
+                    <LockKeyhole className="size-4" />
+                </span>
+                <div className="min-w-0">
+                    <h3 className="text-[13.5px] font-semibold">
+                        2FA recovery codes
+                    </h3>
+                    <p className="mt-0.5 text-[12.5px] text-muted-foreground">
+                        Recovery codes let you regain access if you lose your
+                        2FA device. Store them in a secure password manager.
+                    </p>
+                </div>
+            </div>
+            <div className="mt-4">
+                <div className="flex flex-wrap items-center gap-2 select-none">
                     <Button
+                        variant="outline"
+                        size="sm"
                         onClick={toggleCodesVisibility}
                         className="w-fit"
                         aria-expanded={codesAreVisible}
@@ -87,7 +89,8 @@ export default function TwoFactorRecoveryCodes({
                         >
                             {({ processing }) => (
                                 <Button
-                                    variant="secondary"
+                                    variant="ghost"
+                                    size="sm"
                                     type="submit"
                                     disabled={processing}
                                     aria-describedby="regenerate-warning"
@@ -110,7 +113,7 @@ export default function TwoFactorRecoveryCodes({
                             <>
                                 <div
                                     ref={codesSectionRef}
-                                    className="grid gap-1 rounded-lg bg-muted p-4 font-mono text-sm"
+                                    className="grid grid-cols-2 gap-x-4 gap-y-1 rounded-[11px] bg-card p-3.5 font-mono text-[12.5px] shadow-[inset_0_0_0_1px_var(--border)]"
                                     role="list"
                                     aria-label="Recovery codes"
                                 >
@@ -126,7 +129,7 @@ export default function TwoFactorRecoveryCodes({
                                         ))
                                     ) : (
                                         <div
-                                            className="space-y-2"
+                                            className="col-span-2 space-y-2"
                                             aria-label="Loading recovery codes"
                                         >
                                             {Array.from(
@@ -134,7 +137,7 @@ export default function TwoFactorRecoveryCodes({
                                                 (_, index) => (
                                                     <div
                                                         key={index}
-                                                        className="h-4 animate-pulse rounded bg-muted-foreground/20"
+                                                        className="h-4 animate-pulse rounded bg-wash"
                                                         aria-hidden="true"
                                                     />
                                                 ),
@@ -158,7 +161,7 @@ export default function TwoFactorRecoveryCodes({
                         )}
                     </div>
                 </div>
-            </CardContent>
-        </Card>
+            </div>
+        </div>
     );
 }

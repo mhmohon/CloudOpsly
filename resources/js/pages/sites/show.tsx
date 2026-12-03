@@ -7,6 +7,7 @@ import {
     Eye,
     FileText,
     GitCommit,
+    History,
     Globe,
     Lock,
     Plus,
@@ -19,7 +20,7 @@ import {
     X,
 } from 'lucide-react';
 import type { FormEvent, ReactNode } from 'react';
-import { useEffect, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import InputError from '@/components/input-error';
 import { useIsAdmin } from '@/hooks/use-is-admin';
 import {
@@ -28,8 +29,6 @@ import {
 } from '@/components/status-badges';
 import { TaskOutput, TaskProgress } from '@/components/task-progress';
 import { TaskStatusBadge } from '@/components/task-status-badge';
-import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
-import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import {
@@ -99,6 +98,14 @@ import type {
     TaskSummary,
 } from '@/types';
 import { isFinished } from '@/types/tasks';
+import { useMagnetic } from '@/hooks/use-magnetic';
+import { TabBar } from '@/components/tab-bar';
+import { EmptyState } from '@/components/kit/empty-state';
+import { PageHeader } from '@/components/kit/page-header';
+import { Panel } from '@/components/kit/panel';
+import { Segmented } from '@/components/kit/segmented';
+import { Tag } from '@/components/kit/tag';
+import { sectionEntrance } from '@/lib/motion';
 
 type Props = {
     site: SiteDetail;
@@ -150,6 +157,19 @@ export default function SiteShow(props: Readonly<Props>) {
         recentTasks,
     } = props;
     const [tab, setTab] = useState<Tab>('deployments');
+    const tabPanel = useRef<HTMLDivElement>(null);
+    const shownTab = useRef(tab);
+
+    // The page entrance brings in the first tab; a tab picked later comes in by itself.
+    useLayoutEffect(() => {
+        if (shownTab.current === tab || !tabPanel.current) {
+            return;
+        }
+
+        shownTab.current = tab;
+
+        return sectionEntrance(tabPanel.current);
+    }, [tab]);
 
     const busy =
         site.status === 'creating' ||
@@ -173,8 +193,10 @@ export default function SiteShow(props: Readonly<Props>) {
         }
     }, [busy, start, stop]);
 
-    const tabs: [Tab, string][] = [
-        ['deployments', site.uses_releases ? 'Deployments' : 'Activity'],
+    const tabs: [Tab, string, number?][] = [
+        site.uses_releases
+            ? ['deployments', 'Deployments', deployments.length]
+            : ['deployments', 'Activity', recentTasks.length],
         ['settings', 'Settings'],
         ...(site.has_environment
             ? ([['environment', 'Environment']] as [Tab, string][])
@@ -186,18 +208,21 @@ export default function SiteShow(props: Readonly<Props>) {
                       site.type === 'laravel'
                           ? 'Queues & scheduler'
                           : 'Background processes',
+                      props.daemons.length,
                   ],
-              ] as [Tab, string][])
+              ] as [Tab, string, number][])
             : []),
-        ['commands', 'Commands'],
+        ['commands', 'Commands', props.commands.length],
         ['logs', 'Logs'],
     ];
 
     return (
         <>
             <Head title={site.domain} />
-            <div className="flex flex-1 flex-col gap-6 p-4 md:p-6">
+            <div className="flex flex-1 flex-col gap-4">
                 <Header site={site} />
+
+                <Facts site={site} deployments={deployments} />
 
                 {setupTask && site.status !== 'active' && (
                     <SetupProgress site={site} task={setupTask} />
@@ -206,68 +231,81 @@ export default function SiteShow(props: Readonly<Props>) {
                 {site.status === 'active' && (
                     <>
                         {activeDeployment && (
-                            <section className="space-y-3">
-                                <div className="flex items-baseline justify-between gap-2">
-                                    <h2 className="font-medium">
-                                        {activeDeployment.name}
-                                    </h2>
+                            <Panel
+                                title={activeDeployment.name}
+                                action={
                                     <Link
                                         href={showTask(activeDeployment.id)}
-                                        className="text-sm text-muted-foreground underline underline-offset-2"
+                                        className="rounded-[7px] text-[12.5px] font-semibold text-muted-foreground hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
                                     >
                                         Task #{activeDeployment.id}
                                     </Link>
-                                </div>
+                                }
+                            >
                                 <TaskProgress task={activeDeployment} />
-                            </section>
+                            </Panel>
                         )}
 
                         <Overview {...props} />
 
-                        <nav
-                            className="flex gap-1 overflow-x-auto overflow-y-hidden border-b"
-                            aria-label="Site sections"
-                        >
-                            {tabs.map(([value, label]) => (
-                                <button
-                                    key={value}
-                                    type="button"
-                                    onClick={() => setTab(value)}
-                                    aria-current={
-                                        tab === value ? 'page' : undefined
-                                    }
-                                    className={cn(
-                                        '-mb-px border-b-2 px-3 py-2 text-sm whitespace-nowrap transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none',
-                                        tab === value
-                                            ? 'border-primary font-medium'
-                                            : 'border-transparent text-muted-foreground hover:text-foreground',
-                                    )}
-                                >
-                                    {label}
-                                </button>
-                            ))}
-                        </nav>
+                        <TabBar
+                            tabs={tabs}
+                            value={tab}
+                            onChange={setTab}
+                            label="Site sections"
+                        />
 
-                        {tab === 'deployments' && (
-                            <Deployments
-                                site={site}
-                                deployments={deployments}
-                                recentTasks={recentTasks}
-                            />
-                        )}
-                        {tab === 'settings' && <Settings site={site} />}
-                        {tab === 'environment' && <Environment site={site} />}
-                        {tab === 'commands' && (
-                            <Commands
-                                site={site}
-                                commands={props.commands}
-                                latest={props.latestCommand}
-                            />
-                        )}
-                        {tab === 'logs' && <Logs site={site} />}
-                        {tab === 'processes' && (
-                            <Processes site={site} daemons={props.daemons} />
-                        )}
+                        <div ref={tabPanel} className="contents">
+                            {tab === 'deployments' && (
+                                <Deployments
+                                    site={site}
+                                    deployments={deployments}
+                                    recentTasks={recentTasks}
+                                />
+                            )}
+                            {tab === 'settings' && (
+                                <div className="grid grid-cols-1 gap-4 xl:grid-cols-12">
+                                    <Panel
+                                        title="Settings"
+                                        description="How the site is built and served."
+                                        className="xl:col-span-8"
+                                    >
+                                        <Settings site={site} />
+                                    </Panel>
+                                    {site.repository && (
+                                        <Panel
+                                            title="Deploy hook"
+                                            description="Deploy from CI or any other tool."
+                                            className="h-fit xl:col-span-4"
+                                        >
+                                            <DeployHook site={site} />
+                                        </Panel>
+                                    )}
+                                </div>
+                            )}
+                            {tab === 'environment' && (
+                                <Panel
+                                    title="Environment"
+                                    description="The site's .env file."
+                                >
+                                    <Environment site={site} />
+                                </Panel>
+                            )}
+                            {tab === 'commands' && (
+                                <Commands
+                                    site={site}
+                                    commands={props.commands}
+                                    latest={props.latestCommand}
+                                />
+                            )}
+                            {tab === 'logs' && <Logs site={site} />}
+                            {tab === 'processes' && (
+                                <Processes
+                                    site={site}
+                                    daemons={props.daemons}
+                                />
+                            )}
+                        </div>
                     </>
                 )}
 
@@ -286,19 +324,20 @@ SiteShow.layout = {
 /* Header ------------------------------------------------------------------- */
 
 function Header({ site }: Readonly<{ site: SiteDetail }>) {
+    const deployButton = useMagnetic<HTMLButtonElement>();
+
     return (
-        <header className="flex flex-wrap items-start justify-between gap-4">
-            <div className="min-w-0 space-y-1.5">
-                <div className="flex flex-wrap items-center gap-3">
-                    <h1 className="truncate text-xl font-semibold tracking-tight">
-                        {site.domain}
-                    </h1>
+        <PageHeader
+            title={site.domain}
+            className="mb-1"
+            eyebrow={
+                <span className="flex flex-wrap items-center gap-2">
                     <SiteStatusBadge status={site.status} />
-                    {site.is_test_domain && (
-                        <Badge variant="outline">Test domain</Badge>
-                    )}
-                </div>
-                <p className="flex flex-wrap gap-x-4 gap-y-1 text-sm text-muted-foreground">
+                    {site.is_test_domain && <Tag tone="muted">Test domain</Tag>}
+                </span>
+            }
+            description={
+                <span className="flex flex-wrap gap-x-4 gap-y-1">
                     <span>
                         {site.type_label}
                         {site.php_version && ` · PHP ${site.php_version}`}
@@ -306,7 +345,7 @@ function Header({ site }: Readonly<{ site: SiteDetail }>) {
                     {site.server && (
                         <Link
                             href={showServer(site.server.id)}
-                            className="hover:underline"
+                            className="hover:text-foreground hover:underline"
                         >
                             {site.server.name}
                         </Link>
@@ -316,42 +355,114 @@ function Header({ site }: Readonly<{ site: SiteDetail }>) {
                             href={`https://github.com/${site.repository}`}
                             target="_blank"
                             rel="noreferrer"
-                            className="font-mono hover:underline"
+                            className="font-mono text-[13px] hover:text-foreground hover:underline"
                         >
                             {site.repository}@{site.branch}
                         </a>
                     )}
-                </p>
-            </div>
-            <div className="flex gap-2">
-                <Button asChild variant="outline">
-                    <a href={site.url} target="_blank" rel="noreferrer">
-                        <ExternalLink aria-hidden />
-                        Visit
-                    </a>
-                </Button>
-                {site.status === 'active' && site.is_test_domain && (
-                    <ChangeDomain site={site} inHeader />
-                )}
-                {site.status === 'active' && site.repository && (
-                    <Form
-                        {...deploy.form(site.id)}
-                        options={{ preserveScroll: true }}
-                    >
-                        {({ processing }) => (
-                            <Button type="submit" disabled={processing}>
-                                {processing ? (
-                                    <Spinner />
-                                ) : (
-                                    <Rocket aria-hidden />
-                                )}
-                                Deploy
-                            </Button>
-                        )}
-                    </Form>
-                )}
-            </div>
-        </header>
+                </span>
+            }
+            actions={
+                <>
+                    <Button asChild variant="outline">
+                        <a href={site.url} target="_blank" rel="noreferrer">
+                            <ExternalLink aria-hidden />
+                            Visit
+                        </a>
+                    </Button>
+                    {site.status === 'active' && site.is_test_domain && (
+                        <ChangeDomain site={site} inHeader />
+                    )}
+                    {site.status === 'active' && site.repository && (
+                        <Form
+                            {...deploy.form(site.id)}
+                            options={{ preserveScroll: true }}
+                        >
+                            {({ processing }) => (
+                                <Button
+                                    ref={deployButton}
+                                    type="submit"
+                                    disabled={processing}
+                                >
+                                    {processing ? (
+                                        <Spinner />
+                                    ) : (
+                                        <Rocket aria-hidden />
+                                    )}
+                                    Deploy
+                                </Button>
+                            )}
+                        </Form>
+                    )}
+                </>
+            }
+        />
+    );
+}
+
+/** The few facts people look for first, on sunken tiles under the title. */
+function Facts({
+    site,
+    deployments,
+}: Readonly<{ site: SiteDetail; deployments: DeploymentItem[] }>) {
+    const last = deployments[0] ?? null;
+    const facts: { label: string; value: ReactNode }[] = [
+        {
+            label: 'Server',
+            value: site.server ? (
+                <Link
+                    href={showServer(site.server.id)}
+                    className="hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                >
+                    {site.server.name}
+                </Link>
+            ) : (
+                '—'
+            ),
+        },
+        site.repository
+            ? {
+                  label: 'Branch',
+                  value: <span className="font-mono">{site.branch}</span>,
+              }
+            : { label: 'Type', value: site.type_label },
+        ...(site.php_version
+            ? [{ label: 'PHP', value: site.php_version }]
+            : []),
+        ...(site.uses_releases
+            ? [
+                  {
+                      label: 'Last deploy',
+                      value: last ? (
+                          <span className="flex flex-wrap items-center gap-2">
+                              {timeAgo(last.created_at)}
+                              <DeploymentStatusBadge status={last.status} />
+                          </span>
+                      ) : (
+                          'Not yet'
+                      ),
+                  },
+              ]
+            : []),
+    ];
+
+    return (
+        <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+            {facts.map((fact) => (
+                <div
+                    key={fact.label}
+                    data-animate
+                    className="min-w-0 rounded-[14px] bg-secondary p-3.5 shadow-[inset_0_0_0_1px_var(--border)]"
+                >
+                    <div className="text-[12px] text-muted-foreground">
+                        {fact.label}
+                    </div>
+                    <div className="mt-1 truncate text-[17px] font-semibold tracking-[-0.01em]">
+                        {fact.value}
+                    </div>
+                </div>
+            ))}
+        </div>
     );
 }
 
@@ -364,17 +475,25 @@ function SetupProgress({
     return (
         <section className="space-y-4">
             {failed ? (
-                <Alert variant="destructive">
-                    <X aria-hidden />
-                    <AlertTitle>Setup stopped</AlertTitle>
-                    <AlertDescription>
-                        <p>{task.error}</p>
-                        <p>
+                <div
+                    data-slot="card"
+                    role="alert"
+                    className="flex gap-3 rounded-xl border bg-card p-5 shadow-card"
+                >
+                    <span className="grid size-9 shrink-0 place-items-center rounded-[10px] bg-err-tint text-err">
+                        <X className="size-4" aria-hidden />
+                    </span>
+                    <div className="min-w-0 flex-1 space-y-1.5 text-[13.5px]">
+                        <h2 className="text-[15px] font-semibold">
+                            Setup stopped
+                        </h2>
+                        <p className="text-err">{task.error}</p>
+                        <p className="text-muted-foreground">
                             The reason is usually at the end of the output
                             below. Change what caused it here, then try again.
                             Finished steps pass quickly.
                         </p>
-                        <div className="mt-2 flex flex-wrap gap-2">
+                        <div className="mt-3 flex flex-wrap gap-2">
                             {site.has_environment && (
                                 <FixDialog
                                     label="Edit .env"
@@ -431,15 +550,22 @@ function SetupProgress({
                                 )}
                             </Form>
                         </div>
-                    </AlertDescription>
-                </Alert>
+                    </div>
+                </div>
             ) : (
-                <div>
-                    <h2 className="font-medium">Setting up {site.domain}</h2>
-                    <p className="text-sm text-muted-foreground">
-                        Creating the site, its database and environment, then
-                        deploying it. You can leave this page.
-                    </p>
+                <div className="flex items-start gap-3">
+                    <span className="grid size-9 shrink-0 place-items-center rounded-[10px] bg-info-tint text-info">
+                        <Spinner />
+                    </span>
+                    <div>
+                        <h2 className="text-[15px] font-semibold">
+                            Setting up {site.domain}
+                        </h2>
+                        <p className="text-[13px] text-muted-foreground">
+                            Creating the site, its database and environment,
+                            then deploying it. You can leave this page.
+                        </p>
+                    </div>
                 </div>
             )}
             <TaskProgress task={task} />
@@ -512,9 +638,9 @@ function Overview(props: Readonly<Props>) {
     }
 
     return (
-        <div className="grid gap-4 lg:grid-cols-3">
-            <Panel title="Domain & SSL">
-                <dl className="space-y-2 text-sm">
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-12">
+            <Panel title="Domain & SSL" className="xl:col-span-4">
+                <dl className="space-y-2.5 text-[13.5px]">
                     <Row label="Domain">
                         <span className="font-mono text-xs break-all">
                             {site.domain}
@@ -527,7 +653,7 @@ function Overview(props: Readonly<Props>) {
                                 DNS setup.
                             </span>
                         ) : dns.points_here ? (
-                            <span className="inline-flex items-center gap-1 text-emerald-700 dark:text-emerald-400">
+                            <span className="inline-flex items-center gap-1 text-ok">
                                 <Check className="size-4" aria-hidden /> Points
                                 to this server
                             </span>
@@ -542,7 +668,7 @@ function Overview(props: Readonly<Props>) {
                     </Row>
                     <Row label="HTTPS">
                         {site.ssl_status === 'issued' ? (
-                            <span className="inline-flex items-center gap-1 text-emerald-700 dark:text-emerald-400">
+                            <span className="inline-flex items-center gap-1 text-ok">
                                 <ShieldCheck className="size-4" aria-hidden />{' '}
                                 On, renews automatically
                                 {site.ssl_expires_at &&
@@ -567,7 +693,7 @@ function Overview(props: Readonly<Props>) {
                                 page every five minutes.
                             </span>
                         ) : site.uptime.status === 'up' ? (
-                            <span className="text-emerald-700 dark:text-emerald-400">
+                            <span className="text-ok">
                                 Up
                                 <span className="text-muted-foreground">
                                     {site.uptime.response_ms !== null &&
@@ -576,7 +702,7 @@ function Overview(props: Readonly<Props>) {
                                 </span>
                             </span>
                         ) : (
-                            <span className="text-red-600 dark:text-red-400">
+                            <span className="text-err">
                                 Down: {site.uptime.error}{' '}
                                 <span className="text-muted-foreground">
                                     ({timeAgo(site.uptime.checked_at)})
@@ -585,7 +711,7 @@ function Overview(props: Readonly<Props>) {
                         )}
                     </Row>
                 </dl>
-                <div className="mt-3 flex flex-wrap gap-2">
+                <div className="mt-4 flex flex-wrap gap-2">
                     {site.ssl_status !== 'issued' &&
                         site.ssl_status !== 'pending' && (
                             <Form
@@ -616,8 +742,8 @@ function Overview(props: Readonly<Props>) {
                 </div>
             </Panel>
 
-            <Panel title="Live release">
-                <dl className="space-y-2 text-sm">
+            <Panel title="Live release" className="xl:col-span-4">
+                <dl className="space-y-2.5 text-[13.5px]">
                     <Row label="Release">
                         <span className="font-mono text-xs">
                             {site.current_release ?? '—'}
@@ -631,7 +757,7 @@ function Overview(props: Readonly<Props>) {
                             <button
                                 type="button"
                                 onClick={() => copy(`cd ${liveFolder}`)}
-                                className="shrink-0 text-muted-foreground hover:text-foreground"
+                                className="shrink-0 rounded-[5px] text-muted-foreground hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
                                 aria-label={`Copy cd ${liveFolder}`}
                                 title="Copy the cd command for a terminal on the server"
                             >
@@ -656,7 +782,7 @@ function Overview(props: Readonly<Props>) {
                             <button
                                 type="button"
                                 onClick={() => copy(sshLogin)}
-                                className="shrink-0 text-muted-foreground hover:text-foreground"
+                                className="shrink-0 rounded-[5px] text-muted-foreground hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
                                 aria-label={`Copy ${sshLogin}`}
                                 title="Works with the keys in Settings → SSH keys"
                             >
@@ -669,7 +795,7 @@ function Overview(props: Readonly<Props>) {
                         </span>
                         <Link
                             href={editSshKeys()}
-                            className="block text-xs text-muted-foreground underline underline-offset-2 hover:text-foreground"
+                            className="mt-0.5 block w-fit text-[12px] font-semibold text-lime-text hover:underline"
                         >
                             Manage SSH keys
                         </Link>
@@ -692,15 +818,16 @@ function Overview(props: Readonly<Props>) {
                           ? 'Database'
                           : 'Database & Redis'
                 }
+                className="md:col-span-2 xl:col-span-4"
             >
                 {site.type === 'wordpress' && (
-                    <dl className="mb-3 space-y-2 text-sm">
+                    <dl className="mb-3 space-y-2.5 text-[13.5px]">
                         <Row label="Admin">
                             <a
                                 href={`${site.url}/wp-admin/`}
                                 target="_blank"
                                 rel="noreferrer"
-                                className="underline underline-offset-2"
+                                className="font-semibold text-lime-text hover:underline"
                             >
                                 {site.wordpress_admin_user}
                             </a>
@@ -714,6 +841,7 @@ function Overview(props: Readonly<Props>) {
                                     <button
                                         type="button"
                                         onClick={() => copy(shown)}
+                                        className="rounded-[5px] text-muted-foreground hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
                                         aria-label="Copy password"
                                     >
                                         {copied === shown ? (
@@ -727,7 +855,7 @@ function Overview(props: Readonly<Props>) {
                                 <button
                                     type="button"
                                     onClick={revealWordPress}
-                                    className="inline-flex items-center gap-1 underline underline-offset-2"
+                                    className="inline-flex items-center gap-1 rounded-[5px] font-semibold text-lime-text hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
                                 >
                                     <Eye className="size-3.5" aria-hidden />{' '}
                                     Show
@@ -737,7 +865,7 @@ function Overview(props: Readonly<Props>) {
                     </dl>
                 )}
                 {database ? (
-                    <dl className="space-y-2 text-sm">
+                    <dl className="space-y-2.5 text-[13.5px]">
                         <Row label={database.engine}>
                             <span className="font-mono text-xs">
                                 {database.name}
@@ -753,14 +881,14 @@ function Overview(props: Readonly<Props>) {
                                 {database.status === 'active' && (
                                     <Link
                                         href={showDatabase(database.id)}
-                                        className="underline underline-offset-2"
+                                        className="font-semibold text-lime-text hover:underline"
                                     >
                                         Browse data
                                     </Link>
                                 )}
                                 <Link
                                     href={databasesIndex()}
-                                    className="underline underline-offset-2"
+                                    className="font-semibold text-lime-text hover:underline"
                                 >
                                     Credentials and password
                                 </Link>
@@ -768,7 +896,7 @@ function Overview(props: Readonly<Props>) {
                         </Row>
                     </dl>
                 ) : (
-                    <p className="text-sm text-muted-foreground">
+                    <p className="text-[13px] text-muted-foreground">
                         No database. Create one on the Databases page if the
                         site needs it.
                     </p>
@@ -824,7 +952,7 @@ function RedisSection({
     if (redis === null) {
         return (
             <div className="mt-4 border-t pt-4">
-                <p className="mb-3 text-sm text-muted-foreground">
+                <p className="mb-3 text-[13px] text-muted-foreground">
                     No Redis. The site gets its own Redis user, and the settings
                     are written into {where}.
                 </p>
@@ -841,27 +969,25 @@ function RedisSection({
 
     return (
         <div className="mt-4 border-t pt-4">
-            <dl className="space-y-2 text-sm">
+            <dl className="space-y-2.5 text-[13.5px]">
                 <Row label="Redis">
                     <span className="inline-flex flex-wrap items-center gap-2">
                         <span className="font-mono text-xs">
                             {redis.username}
                         </span>
                         {redis.status !== 'active' && (
-                            <Badge
-                                variant={
-                                    redis.status === 'failed'
-                                        ? 'destructive'
-                                        : 'secondary'
+                            <Tag
+                                tone={
+                                    redis.status === 'failed' ? 'bad' : 'info'
                                 }
+                                busy={busy}
                             >
-                                {busy && <Spinner />}
                                 {redis.status === 'creating'
                                     ? 'Setting up'
                                     : redis.status === 'removing'
                                       ? 'Removing'
                                       : 'Failed'}
-                            </Badge>
+                            </Tag>
                         )}
                     </span>
                 </Row>
@@ -884,6 +1010,7 @@ function RedisSection({
                             <button
                                 type="button"
                                 onClick={() => copy(credentials.password)}
+                                className="rounded-[5px] text-muted-foreground hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
                                 aria-label="Copy Redis password"
                             >
                                 {copied === credentials.password ? (
@@ -897,7 +1024,7 @@ function RedisSection({
                         <button
                             type="button"
                             onClick={reveal}
-                            className="inline-flex items-center gap-1 underline underline-offset-2"
+                            className="inline-flex items-center gap-1 rounded-[5px] font-semibold text-lime-text hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
                         >
                             <Eye className="size-3.5" aria-hidden /> Show
                         </button>
@@ -1026,18 +1153,14 @@ function AddRedis({
                     )}
                 </ul>
                 {firstOnServer && (
-                    <Alert>
-                        <AlertTriangle aria-hidden />
-                        <AlertTitle>
-                            First site with Redis on {site.server?.name}
-                        </AlertTitle>
-                        <AlertDescription>
-                            Redis on this server will require a username and
-                            password from now on. Anything that connects without
-                            one loses access, such as an app set up outside the
-                            panel.
-                        </AlertDescription>
-                    </Alert>
+                    <Notice
+                        tone="warn"
+                        title={`First site with Redis on ${site.server?.name}`}
+                    >
+                        Redis on this server will require a username and
+                        password from now on. Anything that connects without one
+                        loses access, such as an app set up outside the panel.
+                    </Notice>
                 )}
                 <DialogFooter>
                     <DialogClose asChild>
@@ -1082,115 +1205,126 @@ function Deployments({
 }>) {
     if (!site.uses_releases) {
         return (
-            <TaskList
-                tasks={recentTasks}
-                empty="Nothing has run for this site yet."
-            />
+            <Panel
+                flush
+                title="Activity"
+                description="What the panel has run for this site."
+            >
+                <TaskList
+                    tasks={recentTasks}
+                    empty="Nothing has run for this site yet."
+                />
+            </Panel>
         );
     }
 
     if (deployments.length === 0) {
-        return (
-            <p className="text-sm text-muted-foreground">No deployments yet.</p>
-        );
+        return <EmptyState icon={History} title="No deployments yet." />;
     }
 
+    const other = recentTasks.filter(
+        (t) => !t.name.startsWith('Deploy') && !t.name.startsWith('Roll back'),
+    );
+
     return (
-        <div className="space-y-6">
-            <ul className="divide-y rounded-xl border">
-                {deployments.map((d) => (
-                    <li
-                        key={d.id}
-                        className="flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3 text-sm"
-                    >
-                        <GitCommit
-                            className="size-4 shrink-0 text-muted-foreground"
-                            aria-hidden
-                        />
-                        <div className="min-w-0 flex-1">
-                            <p className="truncate">
-                                {d.commit_sha && (
-                                    <span className="mr-2 font-mono text-xs text-muted-foreground">
-                                        {d.commit_sha.slice(0, 7)}
-                                    </span>
-                                )}
-                                {d.commit_message ?? (
-                                    <span className="text-muted-foreground">
-                                        Latest commit on {site.branch}
-                                    </span>
-                                )}
-                            </p>
-                            <p className="text-xs text-muted-foreground">
-                                {triggerLabels[d.trigger]}
-                                {d.user && ` by ${d.user}`}
-                                {d.commit_author &&
-                                    !d.user &&
-                                    ` · ${d.commit_author}`}
-                                {' · '}
-                                {timeAgo(d.created_at)}
-                                {d.finished_at &&
-                                    ` · took ${duration(d.started_at, d.finished_at)}`}
-                            </p>
-                            {d.note &&
-                                (d.status === 'waiting' ||
-                                    d.status === 'skipped') && (
-                                    <p className="text-xs text-muted-foreground">
-                                        {d.note}
-                                    </p>
-                                )}
-                        </div>
-                        {d.live && (
-                            <span className="rounded-full bg-emerald-500/10 px-2 py-0.5 text-xs font-medium text-emerald-700 dark:text-emerald-300">
-                                Live
+        <div className="grid grid-cols-1 gap-4 xl:grid-cols-12">
+            <Panel
+                flush
+                title="Deployments"
+                description="Newest first."
+                className="xl:col-span-8"
+            >
+                <ul className="row-list px-5 pb-1">
+                    {deployments.map((d) => (
+                        <li key={d.id} className="flex-wrap gap-y-2">
+                            <span
+                                aria-hidden
+                                className="grid size-9 shrink-0 place-items-center rounded-[10px] bg-secondary text-muted-foreground shadow-[inset_0_0_0_1px_var(--border)]"
+                            >
+                                <GitCommit className="size-4" />
                             </span>
-                        )}
-                        <DeploymentStatusBadge status={d.status} />
-                        <div className="flex items-center gap-1">
-                            {d.task_id && (
-                                <Button asChild variant="ghost" size="sm">
-                                    <Link href={showTask(d.task_id)}>Log</Link>
-                                </Button>
-                            )}
-                            {d.can_rollback && (
-                                <Button
-                                    variant="ghost"
-                                    size="sm"
-                                    onClick={() => {
-                                        if (
-                                            window.confirm(
-                                                `Switch ${site.domain} back to this release? Nothing is rebuilt; database changes are not undone.`,
-                                            )
-                                        ) {
-                                            router.post(
-                                                rollback({
-                                                    site: site.id,
-                                                    deployment: d.id,
-                                                }).url,
-                                                {},
-                                                { preserveScroll: true },
-                                            );
-                                        }
-                                    }}
-                                >
-                                    <RotateCcw aria-hidden />
-                                    Roll back
-                                </Button>
-                            )}
-                        </div>
-                    </li>
-                ))}
-            </ul>
-            <div>
-                <h3 className="mb-2 text-sm font-medium">Other activity</h3>
-                <TaskList
-                    tasks={recentTasks.filter(
-                        (t) =>
-                            !t.name.startsWith('Deploy') &&
-                            !t.name.startsWith('Roll back'),
-                    )}
-                    empty="None yet."
-                />
-            </div>
+                            <div className="min-w-0 flex-1 basis-48">
+                                <p className="truncate text-[13.5px] font-semibold">
+                                    {d.commit_sha && (
+                                        <span className="mr-2 font-mono text-[12px] font-normal text-muted-foreground">
+                                            {d.commit_sha.slice(0, 7)}
+                                        </span>
+                                    )}
+                                    {d.commit_message ?? (
+                                        <span className="font-normal text-muted-foreground">
+                                            Latest commit on {site.branch}
+                                        </span>
+                                    )}
+                                </p>
+                                <p className="text-[12.5px] text-muted-foreground">
+                                    {triggerLabels[d.trigger]}
+                                    {d.user && ` by ${d.user}`}
+                                    {d.commit_author &&
+                                        !d.user &&
+                                        ` · ${d.commit_author}`}
+                                    {' · '}
+                                    {timeAgo(d.created_at)}
+                                    {d.finished_at &&
+                                        ` · took ${duration(d.started_at, d.finished_at)}`}
+                                </p>
+                                {d.note &&
+                                    (d.status === 'waiting' ||
+                                        d.status === 'skipped') && (
+                                        <p className="text-[12.5px] text-muted-foreground">
+                                            {d.note}
+                                        </p>
+                                    )}
+                            </div>
+                            <span className="flex shrink-0 items-center gap-2">
+                                {d.live && <Tag tone="lime">Live</Tag>}
+                                <DeploymentStatusBadge status={d.status} />
+                            </span>
+                            <div className="flex shrink-0 items-center gap-1">
+                                {d.task_id && (
+                                    <Button asChild variant="ghost" size="sm">
+                                        <Link href={showTask(d.task_id)}>
+                                            Log
+                                        </Link>
+                                    </Button>
+                                )}
+                                {d.can_rollback && (
+                                    <Button
+                                        variant="ghost"
+                                        size="sm"
+                                        onClick={() => {
+                                            if (
+                                                window.confirm(
+                                                    `Switch ${site.domain} back to this release? Nothing is rebuilt; database changes are not undone.`,
+                                                )
+                                            ) {
+                                                router.post(
+                                                    rollback({
+                                                        site: site.id,
+                                                        deployment: d.id,
+                                                    }).url,
+                                                    {},
+                                                    { preserveScroll: true },
+                                                );
+                                            }
+                                        }}
+                                    >
+                                        <RotateCcw aria-hidden />
+                                        Roll back
+                                    </Button>
+                                )}
+                            </div>
+                        </li>
+                    ))}
+                </ul>
+            </Panel>
+            <Panel
+                flush
+                title="Other activity"
+                description="Setup, SSL and other tasks."
+                className="h-fit xl:col-span-4"
+            >
+                <TaskList tasks={other} empty="None yet." />
+            </Panel>
         </div>
     );
 }
@@ -1200,23 +1334,24 @@ function TaskList({
     empty,
 }: Readonly<{ tasks: TaskSummary[]; empty: string }>) {
     if (tasks.length === 0) {
-        return <p className="text-sm text-muted-foreground">{empty}</p>;
+        return (
+            <p className="px-5 pb-5 text-[13px] text-muted-foreground">
+                {empty}
+            </p>
+        );
     }
 
     return (
-        <ul className="divide-y rounded-xl border text-sm">
+        <ul className="row-list px-5 pb-1 text-[13.5px]">
             {tasks.map((task) => (
-                <li
-                    key={task.id}
-                    className="flex items-center justify-between gap-3 px-4 py-2.5"
-                >
+                <li key={task.id} className="justify-between">
                     <Link
                         href={showTask(task.id)}
-                        className="truncate hover:underline"
+                        className="min-w-0 truncate font-semibold hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
                     >
                         {task.name}
                     </Link>
-                    <span className="flex shrink-0 items-center gap-3 text-muted-foreground">
+                    <span className="flex shrink-0 items-center gap-3 text-[12.5px] text-muted-foreground">
                         <span className="hidden sm:inline">
                             {timeAgo(task.started_at ?? task.created_at)}
                         </span>
@@ -1260,9 +1395,11 @@ function Settings({
 
     const phpChanged =
         site.php_version !== null && form.data.php_version !== site.php_version;
+    const tile =
+        'flex cursor-pointer items-start gap-3 rounded-[14px] bg-secondary p-3.5 text-[13.5px] shadow-[inset_0_0_0_1px_var(--border)]';
 
     return (
-        <form onSubmit={submit} className="max-w-2xl space-y-5">
+        <form onSubmit={submit} className="space-y-5">
             <div className="grid gap-4 sm:grid-cols-2">
                 {site.repository && (
                     <SettingField
@@ -1334,44 +1471,54 @@ function Settings({
                 </SettingField>
             </div>
             {phpChanged && site.status === 'active' && (
-                <p className="flex items-center gap-2 text-sm text-amber-700 dark:text-amber-400">
-                    <AlertTriangle className="size-4" aria-hidden /> Changing
-                    PHP sets the site up again and redeploys it.
+                <p className="flex items-center gap-2 rounded-[11px] bg-warn-tint px-3.5 py-2.5 text-[13px] text-warn">
+                    <AlertTriangle className="size-4 shrink-0" aria-hidden />{' '}
+                    Changing PHP sets the site up again and redeploys it.
                 </p>
             )}
             {site.repository && site.via_github_app && (
-                <label className="flex items-center gap-3 text-sm">
-                    <Checkbox
-                        checked={form.data.auto_deploy}
-                        onCheckedChange={(on) =>
-                            form.setData('auto_deploy', on === true)
-                        }
-                    />
-                    Deploy on every push to{' '}
-                    <span className="font-mono">{form.data.branch}</span>
-                </label>
-            )}
-            {site.repository && site.via_github_app && (
-                <div className="space-y-1">
-                    <label className="flex items-center gap-3 text-sm">
+                <div className="grid gap-3 sm:grid-cols-2">
+                    <label className={tile}>
+                        <Checkbox
+                            checked={form.data.auto_deploy}
+                            onCheckedChange={(on) =>
+                                form.setData('auto_deploy', on === true)
+                            }
+                            className="mt-0.5"
+                        />
+                        <span className="font-semibold">
+                            Deploy on every push to{' '}
+                            <span className="font-mono">
+                                {form.data.branch}
+                            </span>
+                        </span>
+                    </label>
+                    <label className={tile}>
                         <Checkbox
                             checked={form.data.wait_for_checks}
                             disabled={!form.data.auto_deploy}
                             onCheckedChange={(on) =>
                                 form.setData('wait_for_checks', on === true)
                             }
+                            className="mt-0.5"
                         />
-                        Wait for GitHub checks to pass before deploying a push
+                        <span>
+                            <span className="font-semibold">
+                                Wait for GitHub checks to pass before deploying
+                                a push
+                            </span>
+                            <span className="mt-0.5 block text-[12.5px] text-muted-foreground">
+                                A push is deployed once its GitHub Actions or
+                                other CI checks pass, and skipped if any fail. A
+                                repository with no checks deploys after two
+                                minutes.
+                            </span>
+                        </span>
                     </label>
-                    <p className="pl-7 text-sm text-muted-foreground">
-                        A push is deployed once its GitHub Actions or other CI
-                        checks pass, and skipped if any fail. A repository with
-                        no checks deploys after two minutes.
-                    </p>
                 </div>
             )}
             {site.type === 'static' && (
-                <label className="flex items-center gap-3 text-sm">
+                <label className={tile}>
                     <Checkbox
                         checked={form.data.spa_fallback}
                         onCheckedChange={(on) =>
@@ -1394,19 +1541,29 @@ function Settings({
                         onChange={(e) =>
                             form.setData('deploy_script', e.target.value)
                         }
-                        className="min-h-40 font-mono text-xs"
+                        className="min-h-40 bg-secondary font-mono text-xs"
                         spellCheck={false}
                     />
                 </SettingField>
             )}
-            <Button type="submit" disabled={form.processing || !form.isDirty}>
-                {form.processing && <Spinner />}
-                Save settings
-            </Button>
-            {site.repository && site.via_github_app && (
+            <SaveBar
+                dirty={form.isDirty}
+                processing={form.processing}
+                onDiscard={() => {
+                    form.reset();
+                    form.clearErrors();
+                }}
+                label="Save settings"
+            />
+            {site.repository && site.via_github_app && onSaved && (
                 <AutoDeployStatus site={site} />
             )}
-            {site.repository && <DeployHook site={site} />}
+            {site.repository && onSaved && (
+                <div className="space-y-3 border-t pt-5">
+                    <h3 className="text-[14px] font-semibold">Deploy hook</h3>
+                    <DeployHook site={site} />
+                </div>
+            )}
         </form>
     );
 }
@@ -1437,7 +1594,9 @@ function AutoDeployStatus({ site }: Readonly<{ site: SiteDetail }>) {
         <section className="space-y-3 border-t pt-5">
             <div className="flex flex-wrap items-start justify-between gap-3">
                 <div>
-                    <h3 className="text-sm font-medium">Auto-deploy check</h3>
+                    <h3 className="text-[14px] font-semibold">
+                        Auto-deploy check
+                    </h3>
                     <p className="text-sm text-muted-foreground">
                         Whether a push to{' '}
                         <span className="font-mono">{site.branch}</span> would
@@ -1512,10 +1671,9 @@ function DeployHook({ site }: Readonly<{ site: SiteDetail }>) {
     const url = site.deploy_hook_url;
 
     return (
-        <section className="space-y-3 border-t pt-5">
+        <section className="space-y-3">
             <div>
-                <h3 className="text-sm font-medium">Deploy hook</h3>
-                <p className="text-sm text-muted-foreground">
+                <p className="text-[13px] text-muted-foreground">
                     A secret URL that deploys the newest commit on{' '}
                     <span className="font-mono">{site.branch}</span> when
                     something posts to it, such as the last step of a CI job.
@@ -1547,7 +1705,7 @@ function DeployHook({ site }: Readonly<{ site: SiteDetail }>) {
                             )}
                         </Button>
                     </div>
-                    <pre className="overflow-x-auto rounded-md bg-muted p-3 text-xs">
+                    <pre className="overflow-x-auto rounded-[11px] bg-secondary p-3 font-mono text-xs shadow-[inset_0_0_0_1px_var(--border)]">
                         curl -fsS -X POST &quot;$DEPLOY_HOOK_URL&quot;
                     </pre>
                     <div className="flex flex-wrap gap-2">
@@ -1576,6 +1734,7 @@ function DeployHook({ site }: Readonly<{ site: SiteDetail }>) {
                             type="button"
                             variant="ghost"
                             size="sm"
+                            className="text-destructive"
                             onClick={() => {
                                 if (
                                     window.confirm(
@@ -1659,12 +1818,12 @@ function Environment({
     }
 
     if (error) {
-        return <p className="text-sm text-destructive">{error}</p>;
+        return <p className="text-[13px] text-err">{error}</p>;
     }
 
     if (contents === null) {
         return (
-            <p className="flex items-center gap-2 text-sm text-muted-foreground">
+            <p className="flex items-center gap-2 text-[13px] text-muted-foreground">
                 <Spinner /> Reading .env from the server…
             </p>
         );
@@ -1676,7 +1835,7 @@ function Environment({
     // once it has the code. Saving one before that would make it skip those values.
     if (notLive && original.trim() === '') {
         return (
-            <p className="text-sm text-muted-foreground">
+            <p className="text-[13px] text-muted-foreground">
                 The setup stopped before it created the{' '}
                 <code className="font-mono text-xs">.env</code> file, so there
                 is nothing to edit yet.
@@ -1687,7 +1846,7 @@ function Environment({
     return (
         <form onSubmit={save} className="space-y-3">
             {!notLive && (
-                <p className="text-sm text-muted-foreground">
+                <p className="text-[13px] text-muted-foreground">
                     The site&apos;s{' '}
                     <code className="font-mono text-xs">.env</code>, read live
                     from the server. It is shared by every release.
@@ -1703,13 +1862,15 @@ function Environment({
                 id="env"
                 value={contents}
                 onChange={(e) => setContents(e.target.value)}
-                className="min-h-96 font-mono text-xs"
+                className="min-h-96 bg-secondary font-mono text-xs leading-relaxed"
                 spellCheck={false}
             />
-            <Button type="submit" disabled={saving || contents === original}>
-                {saving && <Spinner />}
-                Save .env
-            </Button>
+            <SaveBar
+                dirty={contents !== original}
+                processing={saving}
+                onDiscard={() => setContents(original)}
+                label="Save .env"
+            />
         </form>
     );
 }
@@ -1755,95 +1916,117 @@ function Commands({
     }
 
     return (
-        <div className="space-y-6">
-            <form onSubmit={submit} className="space-y-2">
-                <Label htmlFor="command">Command</Label>
-                <p className="text-sm text-muted-foreground">
-                    Runs as{' '}
-                    <code className="font-mono text-xs">
-                        {site.system_user}
-                    </code>{' '}
-                    in{' '}
-                    <code className="font-mono text-xs">
-                        {site.root_path}
-                        {where && `/${where}`}
-                    </code>
-                    , with the site&apos;s PHP and Node.js. It waits for a
-                    running deploy to finish first, and stops after 15 minutes.
-                </p>
-                <div className="flex gap-2">
-                    <Input
-                        id="command"
-                        value={form.data.command}
-                        onChange={(e) =>
-                            form.setData('command', e.target.value)
+        <div className="grid grid-cols-1 gap-4 xl:grid-cols-12">
+            <div
+                className={cn(
+                    'flex min-w-0 flex-col gap-4',
+                    commands.length > 1 ? 'xl:col-span-8' : 'xl:col-span-12',
+                )}
+            >
+                <Panel
+                    title="Run a command"
+                    description="One-off commands on the server, in the site's folder."
+                >
+                    <form onSubmit={submit} className="space-y-2">
+                        <Label htmlFor="command">Command</Label>
+                        <p className="text-[12.5px] text-muted-foreground">
+                            Runs as{' '}
+                            <code className="font-mono text-xs">
+                                {site.system_user}
+                            </code>{' '}
+                            in{' '}
+                            <code className="font-mono text-xs">
+                                {site.root_path}
+                                {where && `/${where}`}
+                            </code>
+                            , with the site&apos;s PHP and Node.js. It waits for
+                            a running deploy to finish first, and stops after 15
+                            minutes.
+                        </p>
+                        <div className="flex gap-2">
+                            <Input
+                                id="command"
+                                value={form.data.command}
+                                onChange={(e) =>
+                                    form.setData('command', e.target.value)
+                                }
+                                placeholder={
+                                    suggestedCommands[site.type]?.[0] ??
+                                    'ls -la'
+                                }
+                                className="font-mono text-sm"
+                                autoComplete="off"
+                                spellCheck={false}
+                            />
+                            <Button
+                                type="submit"
+                                disabled={
+                                    form.processing ||
+                                    form.data.command.trim() === ''
+                                }
+                            >
+                                {form.processing && <Spinner />}
+                                Run
+                            </Button>
+                        </div>
+                        <InputError message={form.errors.command} />
+                        <div className="flex flex-wrap gap-1.5">
+                            {(suggestedCommands[site.type] ?? []).map(
+                                (command) => (
+                                    <button
+                                        key={command}
+                                        type="button"
+                                        onClick={() =>
+                                            form.setData('command', command)
+                                        }
+                                        className="h-7 rounded-[8px] bg-wash px-2.5 font-mono text-xs text-secondary-foreground/80 transition-colors hover:bg-secondary hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                                    >
+                                        {command}
+                                    </button>
+                                ),
+                            )}
+                        </div>
+                    </form>
+                </Panel>
+
+                {latest && (
+                    <Panel
+                        title={
+                            <>
+                                <code className="min-w-0 truncate font-mono text-[13.5px]">
+                                    {latest.command}
+                                </code>
+                                <TaskStatusBadge status={latest.status} />
+                            </>
                         }
-                        placeholder={
-                            suggestedCommands[site.type]?.[0] ?? 'ls -la'
-                        }
-                        className="font-mono text-sm"
-                        autoComplete="off"
-                        spellCheck={false}
-                    />
-                    <Button
-                        type="submit"
-                        disabled={
-                            form.processing || form.data.command.trim() === ''
+                        action={
+                            <Link
+                                href={showTask(latest.id)}
+                                className="rounded-[7px] text-[12.5px] font-semibold text-muted-foreground hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                            >
+                                Task #{latest.id}
+                            </Link>
                         }
                     >
-                        {form.processing && <Spinner />}
-                        Run
-                    </Button>
-                </div>
-                <InputError message={form.errors.command} />
-                <div className="flex flex-wrap gap-1.5">
-                    {(suggestedCommands[site.type] ?? []).map((command) => (
-                        <button
-                            key={command}
-                            type="button"
-                            onClick={() => form.setData('command', command)}
-                            className="rounded-md border px-2 py-0.5 font-mono text-xs text-muted-foreground transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
-                        >
-                            {command}
-                        </button>
-                    ))}
-                </div>
-            </form>
-
-            {latest && (
-                <section className="space-y-3">
-                    <div className="flex flex-wrap items-baseline justify-between gap-2">
-                        <h2 className="flex min-w-0 items-center gap-2 font-medium">
-                            <code className="truncate font-mono text-sm">
-                                {latest.command}
-                            </code>
-                            <TaskStatusBadge status={latest.status} />
-                        </h2>
-                        <Link
-                            href={showTask(latest.id)}
-                            className="text-sm text-muted-foreground underline underline-offset-2"
-                        >
-                            Task #{latest.id}
-                        </Link>
-                    </div>
-                    <TaskOutput text={latest.output} live={running} />
-                </section>
-            )}
+                        <TaskOutput text={latest.output} live={running} />
+                    </Panel>
+                )}
+            </div>
 
             {commands.length > 1 && (
-                <section className="space-y-2">
-                    <h2 className="text-sm font-medium">Earlier commands</h2>
-                    <ul className="divide-y rounded-xl border">
+                <Panel
+                    flush
+                    title="Earlier commands"
+                    className="h-fit xl:col-span-4"
+                >
+                    <ul className="row-list px-5 pb-1 text-[13.5px]">
                         {commands.slice(1).map((item) => (
-                            <li
-                                key={item.id}
-                                className="flex items-center gap-3 px-4 py-2.5 text-sm"
-                            >
-                                <code className="min-w-0 flex-1 truncate font-mono text-xs">
+                            <li key={item.id} className="flex-wrap gap-y-1">
+                                <code className="min-w-0 flex-1 basis-32 truncate font-mono text-xs">
                                     {item.command}
                                 </code>
                                 <TaskStatusBadge status={item.status} />
-                                <span className="hidden text-xs text-muted-foreground sm:inline">
+                                <span className="hidden text-[12px] text-muted-foreground sm:inline">
                                     {item.created_at &&
                                         timeAgo(item.created_at)}
                                 </span>
@@ -1859,14 +2042,14 @@ function Commands({
                                 </Button>
                                 <Link
                                     href={showTask(item.id)}
-                                    className="text-xs text-muted-foreground underline underline-offset-2"
+                                    className="rounded-[5px] text-[12px] font-semibold text-lime-text hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
                                 >
                                     Output
                                 </Link>
                             </li>
                         ))}
                     </ul>
-                </section>
+                </Panel>
             )}
         </div>
     );
@@ -1918,30 +2101,10 @@ function Logs({ site }: Readonly<{ site: SiteDetail }>) {
     }, [site.id, source, reload]);
 
     return (
-        <div className="space-y-3">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-                <div
-                    className="inline-flex rounded-lg border p-0.5"
-                    role="group"
-                    aria-label="Log"
-                >
-                    {site.log_sources.map((item) => (
-                        <button
-                            key={item.key}
-                            type="button"
-                            onClick={() => setSource(item.key)}
-                            aria-pressed={source === item.key}
-                            className={cn(
-                                'rounded-md px-3 py-1 text-sm transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none',
-                                source === item.key
-                                    ? 'bg-muted font-medium'
-                                    : 'text-muted-foreground hover:text-foreground',
-                            )}
-                        >
-                            {item.label}
-                        </button>
-                    ))}
-                </div>
+        <Panel
+            title="Logs"
+            description="Read live from the server."
+            action={
                 <Button
                     type="button"
                     size="sm"
@@ -1955,16 +2118,26 @@ function Logs({ site }: Readonly<{ site: SiteDetail }>) {
                     />
                     Refresh
                 </Button>
-            </div>
+            }
+            bodyClassName="space-y-3"
+        >
+            <Segmented
+                label="Log"
+                options={site.log_sources.map(
+                    (item) => [item.key, item.label] as const,
+                )}
+                value={source}
+                onChange={setSource}
+            />
 
             {error ? (
-                <p className="text-sm text-destructive">{error}</p>
+                <p className="text-[13px] text-err">{error}</p>
             ) : log === null || log.source !== source ? (
-                <p className="flex items-center gap-2 text-sm text-muted-foreground">
+                <p className="flex items-center gap-2 text-[13px] text-muted-foreground">
                     <Spinner /> Reading the log from the server…
                 </p>
             ) : !log.exists ? (
-                <p className="text-sm text-muted-foreground">
+                <p className="rounded-[14px] bg-secondary p-4 text-[13px] text-muted-foreground shadow-[inset_0_0_0_1px_var(--border)]">
                     {log.path ? (
                         <>
                             <code className="font-mono text-xs">
@@ -1989,34 +2162,37 @@ function Logs({ site }: Readonly<{ site: SiteDetail }>) {
             ) : (
                 <>
                     {log.latest_error && (
-                        <Alert variant="destructive">
-                            <AlertTitle>
+                        <div
+                            role="alert"
+                            className="rounded-[14px] bg-err-tint px-4 py-3 text-[13px]"
+                        >
+                            <p className="flex items-center gap-2 font-semibold text-err">
+                                <AlertTriangle
+                                    className="size-4 shrink-0"
+                                    aria-hidden
+                                />
                                 Latest error, {log.latest_error.at}
-                            </AlertTitle>
-                            <AlertDescription>
-                                <ol className="space-y-1 font-mono text-xs break-all">
-                                    {log.latest_error.messages.map(
-                                        (message) => (
-                                            <li key={message}>{message}</li>
-                                        ),
-                                    )}
-                                </ol>
-                                {log.latest_error.messages.length > 1 && (
-                                    <p className="mt-2 text-xs">
-                                        Logged together, in this order. The
-                                        first is usually the cause.
-                                    </p>
-                                )}
-                            </AlertDescription>
-                        </Alert>
+                            </p>
+                            <ol className="mt-2 space-y-1 font-mono text-xs break-all">
+                                {log.latest_error.messages.map((message) => (
+                                    <li key={message}>{message}</li>
+                                ))}
+                            </ol>
+                            {log.latest_error.messages.length > 1 && (
+                                <p className="mt-2 text-xs text-muted-foreground">
+                                    Logged together, in this order. The first is
+                                    usually the cause.
+                                </p>
+                            )}
+                        </div>
                     )}
-                    <p className="text-sm text-muted-foreground">
+                    <p className="text-[12.5px] text-muted-foreground">
                         The last 300 lines of{' '}
                         <code className="font-mono text-xs">{log.path}</code>,
                         newest first.
                     </p>
                     {log.contents === '' ? (
-                        <p className="text-sm text-muted-foreground">
+                        <p className="text-[13px] text-muted-foreground">
                             The log is empty.
                         </p>
                     ) : (
@@ -2028,7 +2204,7 @@ function Logs({ site }: Readonly<{ site: SiteDetail }>) {
                     )}
                 </>
             )}
-        </div>
+        </Panel>
     );
 }
 
@@ -2076,72 +2252,43 @@ function Processes({
         });
     }
 
-    return (
-        <div className="max-w-3xl space-y-8">
-            {site.type === 'laravel' && (
-                <section className="flex flex-wrap items-center justify-between gap-4 rounded-xl border p-4">
-                    <div>
-                        <h3 className="font-medium">Scheduler</h3>
-                        <p className="text-sm text-muted-foreground">
-                            Runs{' '}
-                            <code className="font-mono text-xs">
-                                php artisan schedule:run
-                            </code>{' '}
-                            every minute.
-                        </p>
-                    </div>
-                    <Button
-                        variant={site.scheduler ? 'outline' : 'default'}
-                        onClick={() =>
-                            router.put(
-                                scheduler(site.id).url,
-                                { enabled: !site.scheduler },
-                                { preserveScroll: true },
-                            )
-                        }
-                    >
-                        {site.scheduler ? 'Turn off' : 'Turn on'}
-                    </Button>
-                </section>
-            )}
+    const daemonTone = {
+        running: 'ok',
+        failed: 'bad',
+    } as const;
 
-            <section className="space-y-3">
-                <div>
-                    <h3 className="font-medium">Background processes</h3>
-                    <p className="text-sm text-muted-foreground">
-                        Long-running commands such as queue workers, Horizon or
-                        Reverb. Supervisor keeps them running and they restart
-                        after every deploy.
-                    </p>
-                </div>
+    return (
+        <div className="grid grid-cols-1 gap-4 xl:grid-cols-12">
+            <Panel
+                flush
+                title="Background processes"
+                description="Long-running commands such as queue workers, Horizon or Reverb. Supervisor keeps them running and they restart after every deploy."
+                className={
+                    site.type === 'laravel' ? 'xl:col-span-8' : 'xl:col-span-12'
+                }
+            >
                 {daemons.length > 0 && (
-                    <ul className="divide-y rounded-xl border text-sm">
+                    <ul className="row-list border-b px-5 pb-1 text-[13.5px]">
                         {daemons.map((daemon) => (
-                            <li
-                                key={daemon.id}
-                                className="flex items-center gap-3 px-4 py-2.5"
-                            >
+                            <li key={daemon.id}>
                                 <code className="min-w-0 flex-1 truncate font-mono text-xs">
                                     {daemon.command}
                                 </code>
-                                <span className="text-muted-foreground">
+                                <span className="text-[12.5px] text-muted-foreground tabular-nums">
                                     ×{daemon.processes}
                                 </span>
-                                <span
-                                    className={cn(
-                                        'text-xs',
-                                        daemon.status === 'running'
-                                            ? 'text-emerald-700 dark:text-emerald-400'
-                                            : daemon.status === 'failed'
-                                              ? 'text-destructive'
-                                              : 'text-muted-foreground',
-                                    )}
+                                <Tag
+                                    tone={
+                                        daemonTone[
+                                            daemon.status as keyof typeof daemonTone
+                                        ] ?? 'muted'
+                                    }
                                 >
                                     {daemon.status}
-                                </span>
+                                </Tag>
                                 <Button
                                     variant="ghost"
-                                    size="sm"
+                                    size="icon-sm"
                                     aria-label={`Remove ${daemon.command}`}
                                     onClick={() =>
                                         router.delete(
@@ -2161,7 +2308,10 @@ function Processes({
                 )}
                 <form
                     onSubmit={add}
-                    className="grid gap-3 sm:grid-cols-[1fr_6rem_auto] sm:items-end"
+                    className={cn(
+                        'grid gap-3 px-5 pb-5 sm:grid-cols-[1fr_6rem_auto] sm:items-end',
+                        daemons.length > 0 && 'pt-4',
+                    )}
                 >
                     <SettingField
                         label="Command"
@@ -2204,7 +2354,40 @@ function Processes({
                         Add
                     </Button>
                 </form>
-            </section>
+            </Panel>
+
+            {site.type === 'laravel' && (
+                <Panel
+                    title="Scheduler"
+                    action={
+                        <Tag tone={site.scheduler ? 'ok' : 'muted'}>
+                            {site.scheduler ? 'On' : 'Off'}
+                        </Tag>
+                    }
+                    className="h-fit xl:col-span-4"
+                >
+                    <p className="text-[13px] text-muted-foreground">
+                        Runs{' '}
+                        <code className="font-mono text-xs">
+                            php artisan schedule:run
+                        </code>{' '}
+                        every minute.
+                    </p>
+                    <Button
+                        className="mt-4"
+                        variant={site.scheduler ? 'outline' : 'default'}
+                        onClick={() =>
+                            router.put(
+                                scheduler(site.id).url,
+                                { enabled: !site.scheduler },
+                                { preserveScroll: true },
+                            )
+                        }
+                    >
+                        {site.scheduler ? 'Turn off' : 'Turn on'}
+                    </Button>
+                </Panel>
+            )}
         </div>
     );
 }
@@ -2328,7 +2511,7 @@ function ChangeDomain({
                             required
                         />
                         {!checked && !checkError && (
-                            <p className="text-sm text-muted-foreground">
+                            <p className="text-[12.5px] text-muted-foreground">
                                 Point its DNS A record to {site.server_ip}. The
                                 panel checks it before moving the site.
                             </p>
@@ -2496,19 +2679,24 @@ function Notice({
         <div
             role="status"
             className={cn(
-                'flex gap-2.5 rounded-lg border px-3 py-2.5 text-sm',
-                tone === 'good' &&
-                    'border-emerald-500/30 bg-emerald-500/10 text-emerald-900 dark:text-emerald-200',
-                tone === 'warn' &&
-                    'border-amber-500/30 bg-amber-500/10 text-amber-900 dark:text-amber-200',
-                tone === 'bad' &&
-                    'border-red-500/30 bg-red-500/10 text-red-900 dark:text-red-200',
+                'flex gap-2.5 rounded-[14px] px-3.5 py-3 text-[13px] text-foreground',
+                tone === 'good' && 'bg-ok-tint',
+                tone === 'warn' && 'bg-warn-tint',
+                tone === 'bad' && 'bg-err-tint',
             )}
         >
-            <Icon className="mt-0.5 size-4 shrink-0" aria-hidden />
+            <Icon
+                className={cn(
+                    'mt-0.5 size-4 shrink-0',
+                    tone === 'good' && 'text-ok',
+                    tone === 'warn' && 'text-warn',
+                    tone === 'bad' && 'text-err',
+                )}
+                aria-hidden
+            />
             <div className="min-w-0">
-                <p className="font-medium">{title}</p>
-                <div className="opacity-90">{children}</div>
+                <p className="font-semibold">{title}</p>
+                <div className="text-secondary-foreground">{children}</div>
             </div>
         </div>
     );
@@ -2535,14 +2723,20 @@ function DeleteSite({
                 form.clearErrors();
             }}
         >
-            <div className="mt-6 flex justify-end border-t pt-6">
-                <DialogTrigger asChild>
-                    <Button variant="ghost" className="text-destructive">
-                        <Trash2 aria-hidden />
-                        Delete site
-                    </Button>
-                </DialogTrigger>
-            </div>
+            <Panel
+                title="Delete site"
+                description={`Removes everything the panel set up for it from ${site.server?.name ?? 'the server'}.`}
+                action={
+                    <DialogTrigger asChild>
+                        <Button variant="outline" className="text-destructive">
+                            <Trash2 aria-hidden />
+                            Delete site
+                        </Button>
+                    </DialogTrigger>
+                }
+                className="mt-4 pb-1"
+                bodyClassName="hidden"
+            />
             <DialogContent>
                 <form
                     onSubmit={(e) => {
@@ -2645,25 +2839,15 @@ function DeleteSite({
 
 /* Shared ------------------------------------------------------------------- */
 
-function Panel({
-    title,
-    children,
-}: Readonly<{ title: string; children: ReactNode }>) {
-    return (
-        <section className="rounded-xl border p-4">
-            <h2 className="mb-3 text-sm font-medium">{title}</h2>
-            {children}
-        </section>
-    );
-}
-
 function Row({
     label,
     children,
 }: Readonly<{ label: string; children: ReactNode }>) {
     return (
         <div className="grid grid-cols-[5.5rem_1fr] gap-3">
-            <dt className="text-muted-foreground">{label}</dt>
+            <dt className="text-[12.5px] leading-5 text-muted-foreground">
+                {label}
+            </dt>
             <dd className="min-w-0">{children}</dd>
         </div>
     );
@@ -2687,9 +2871,47 @@ function SettingField({
             <Label htmlFor={htmlFor}>{label}</Label>
             {children}
             {hint && !error && (
-                <p className="text-sm text-muted-foreground">{hint}</p>
+                <p className="text-[12.5px] text-muted-foreground">{hint}</p>
             )}
             <InputError message={error} />
+        </div>
+    );
+}
+
+/** The foot of a form: whether anything is unsaved on the left, Discard and Save on the right. */
+function SaveBar({
+    dirty,
+    processing,
+    onDiscard,
+    label,
+}: Readonly<{
+    dirty: boolean;
+    processing: boolean;
+    onDiscard: () => void;
+    label: string;
+}>) {
+    return (
+        <div className="flex flex-wrap items-center justify-between gap-3 border-t pt-4">
+            <p
+                className="text-[12.5px] text-muted-foreground"
+                aria-live="polite"
+            >
+                {dirty ? 'Unsaved changes' : 'Everything is saved'}
+            </p>
+            <div className="flex items-center gap-2">
+                <Button
+                    type="button"
+                    variant="ghost"
+                    onClick={onDiscard}
+                    disabled={!dirty || processing}
+                >
+                    Discard
+                </Button>
+                <Button type="submit" disabled={processing || !dirty}>
+                    {processing && <Spinner />}
+                    {label}
+                </Button>
+            </div>
         </div>
     );
 }

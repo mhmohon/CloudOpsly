@@ -1,5 +1,12 @@
 import { Link } from '@inertiajs/react';
-import { AlertOctagon, AlertTriangle, CheckCircle2 } from 'lucide-react';
+import {
+    AlertOctagon,
+    AlertTriangle,
+    ArrowRight,
+    CheckCircle2,
+} from 'lucide-react';
+import { Tag } from '@/components/kit/tag';
+import { Button } from '@/components/ui/button';
 import { duration, timeAgo } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import { show as showServer } from '@/routes/servers';
@@ -7,14 +14,20 @@ import { show as showSite } from '@/routes/sites';
 import type { AlertSummary } from '@/types';
 
 /**
- * Alerts from the monitor, each with what it is about and since when.
+ * Alerts from the monitor, each with what it is about and since when. On its own it sits
+ * in a card; `flat` leaves the card out, for use inside a Panel.
  */
 export function AlertList({
     alerts,
     showSubject = true,
-}: Readonly<{ alerts: AlertSummary[]; showSubject?: boolean }>) {
-    return (
-        <ul className="divide-y rounded-xl border">
+    flat = false,
+}: Readonly<{
+    alerts: AlertSummary[];
+    showSubject?: boolean;
+    flat?: boolean;
+}>) {
+    const list = (
+        <ul className="row-list">
             {alerts.map((alert) => {
                 const resolved = alert.resolved_at !== null;
                 const Icon = resolved
@@ -22,50 +35,62 @@ export function AlertList({
                     : alert.severity === 'critical'
                       ? AlertOctagon
                       : AlertTriangle;
+                const label = resolved
+                    ? 'Resolved'
+                    : alert.severity === 'critical'
+                      ? 'Critical'
+                      : 'Warning';
+                const subject = alert.site
+                    ? {
+                          href: showSite(alert.site.id),
+                          name: alert.site.domain,
+                      }
+                    : alert.server
+                      ? {
+                            href: showServer(alert.server.id),
+                            name: alert.server.name,
+                        }
+                      : null;
 
                 return (
-                    <li key={alert.id} className="flex gap-3 p-4">
-                        <Icon
+                    <li key={alert.id} className="items-start!">
+                        <span
                             className={cn(
-                                'mt-0.5 size-4 shrink-0',
+                                'mt-0.5 grid size-9 shrink-0 place-items-center rounded-[10px]',
                                 resolved
-                                    ? 'text-emerald-600 dark:text-emerald-400'
+                                    ? 'bg-ok-tint text-ok'
                                     : alert.severity === 'critical'
-                                      ? 'text-red-600 dark:text-red-400'
-                                      : 'text-amber-600 dark:text-amber-400',
+                                      ? 'bg-err-tint text-err'
+                                      : 'bg-warn-tint text-warn',
                             )}
-                            aria-hidden
-                        />
-                        <div className="min-w-0 flex-1 space-y-1">
-                            <p className="flex flex-wrap items-center gap-x-2 text-sm font-medium">
+                        >
+                            <Icon className="size-4" aria-hidden />
+                        </span>
+                        <div className="grid min-w-0 flex-1 gap-0.5 leading-[1.35]">
+                            <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[14px] font-semibold">
                                 {alert.title}
-                                <span
-                                    className={cn(
-                                        'rounded px-1.5 py-0.5 text-[11px] font-normal',
+                                <Tag
+                                    tone={
                                         resolved
-                                            ? 'bg-muted text-muted-foreground'
+                                            ? 'muted'
                                             : alert.severity === 'critical'
-                                              ? 'bg-red-500/10 text-red-700 dark:text-red-300'
-                                              : 'bg-amber-500/15 text-amber-800 dark:text-amber-300',
-                                    )}
+                                              ? 'bad'
+                                              : 'warn'
+                                    }
                                 >
-                                    {resolved
-                                        ? 'Resolved'
-                                        : alert.severity === 'critical'
-                                          ? 'Critical'
-                                          : 'Warning'}
-                                </span>
+                                    {label}
+                                </Tag>
                             </p>
                             {!resolved && (
-                                <p className="text-sm text-muted-foreground">
+                                <p className="text-[13px] text-muted-foreground">
                                     {alert.message}
                                 </p>
                             )}
-                            <p className="flex flex-wrap gap-x-3 text-xs text-muted-foreground">
+                            <p className="flex flex-wrap gap-x-3 text-[12px] text-muted-foreground">
                                 {showSubject && alert.server && (
                                     <Link
                                         href={showServer(alert.server.id)}
-                                        className="hover:underline"
+                                        className="font-semibold text-secondary-foreground hover:text-lime-text"
                                     >
                                         {alert.server.name}
                                     </Link>
@@ -73,7 +98,7 @@ export function AlertList({
                                 {showSubject && alert.site && (
                                     <Link
                                         href={showSite(alert.site.id)}
-                                        className="hover:underline"
+                                        className="font-semibold text-secondary-foreground hover:text-lime-text"
                                     >
                                         {alert.site.domain}
                                     </Link>
@@ -85,9 +110,34 @@ export function AlertList({
                                 </span>
                             </p>
                         </div>
+                        {showSubject && subject && (
+                            <Button
+                                asChild
+                                variant="ghost"
+                                size="icon-sm"
+                                className="mt-0.5 shrink-0"
+                            >
+                                <Link
+                                    href={subject.href}
+                                    aria-label={`Open ${subject.name}`}
+                                >
+                                    <ArrowRight aria-hidden />
+                                </Link>
+                            </Button>
+                        )}
                     </li>
                 );
             })}
         </ul>
+    );
+
+    if (flat) {
+        return list;
+    }
+
+    return (
+        <div className="rounded-xl border bg-card px-5 py-1 shadow-card">
+            {list}
+        </div>
     );
 }

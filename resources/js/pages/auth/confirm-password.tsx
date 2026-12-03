@@ -1,4 +1,5 @@
 import { Form, Head } from '@inertiajs/react';
+import { ShieldCheck } from 'lucide-react';
 import InputError from '@/components/input-error';
 import PasswordInput from '@/components/password-input';
 import { Button } from '@/components/ui/button';
@@ -26,33 +27,44 @@ export default function ConfirmPassword() {
                 separator="Or confirm with password"
             />
 
-            <Form {...store.form()} resetOnSuccess={['password']}>
+            <Form
+                {...store.form()}
+                resetOnSuccess={['password']}
+                className="flex flex-col gap-5"
+            >
                 {({ processing, errors }) => (
-                    <div className="space-y-6">
+                    <>
                         <div className="grid gap-2">
                             <Label htmlFor="password">Password</Label>
                             <PasswordInput
                                 id="password"
                                 name="password"
-                                placeholder="Password"
+                                placeholder="Your password"
                                 autoComplete="current-password"
                                 autoFocus
+                                className="h-11"
+                                aria-invalid={
+                                    errors.password ? true : undefined
+                                }
                             />
 
                             <InputError message={errors.password} />
                         </div>
 
-                        <div className="flex items-center">
-                            <Button
-                                className="w-full"
-                                disabled={processing}
-                                data-test="confirm-password-button"
-                            >
-                                {processing && <Spinner />}
-                                Confirm password
-                            </Button>
-                        </div>
-                    </div>
+                        <Button
+                            size="lg"
+                            className="mt-2 w-full"
+                            disabled={processing}
+                            data-test="confirm-password-button"
+                        >
+                            {processing ? (
+                                <Spinner />
+                            ) : (
+                                <ShieldCheck aria-hidden />
+                            )}
+                            Confirm password
+                        </Button>
+                    </>
                 )}
             </Form>
         </>
@@ -60,7 +72,7 @@ export default function ConfirmPassword() {
 }
 
 ConfirmPassword.layout = {
-    title: 'Confirm password',
+    title: 'Just checking it is you',
     description:
-        'This is a secure area of the application. Please confirm your password before continuing.',
+        'This part of the panel is protected. Confirm your password to carry on.',
 };
