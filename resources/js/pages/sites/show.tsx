@@ -1912,19 +1912,45 @@ function Logs({ site }: Readonly<{ site: SiteDetail }>) {
                     <p className="text-sm text-muted-foreground">
                         The last 300 lines of{' '}
                         <code className="font-mono text-xs">{log.path}</code>,
-                        newest at the bottom.
+                        newest first.
                     </p>
                     {log.contents === '' ? (
                         <p className="text-sm text-muted-foreground">
                             The log is empty.
                         </p>
                     ) : (
-                        <TaskOutput text={log.contents} live={false} />
+                        <TaskOutput
+                            text={newestFirst(log.contents)}
+                            live={false}
+                            pinToBottom={false}
+                        />
                     )}
                 </>
             )}
         </div>
     );
+}
+
+/**
+ * Put a log's newest entry first. An entry starts at a line that opens with a timestamp
+ * (Laravel and WordPress "[2026-…" or "[02-Dec-…", Nginx "2026/…", journalctl "2026-…"),
+ * so a stack trace stays under the line that logged it.
+ */
+function newestFirst(contents: string): string {
+    const entries: string[][] = [];
+
+    for (const line of contents.split('\n')) {
+        if (entries.length === 0 || /^(\[\d|\d{4}[-/])/.test(line)) {
+            entries.push([line]);
+        } else {
+            entries[entries.length - 1].push(line);
+        }
+    }
+
+    return entries
+        .reverse()
+        .map((entry) => entry.join('\n'))
+        .join('\n');
 }
 
 /* Daemons & scheduler ------------------------------------------------------ */
