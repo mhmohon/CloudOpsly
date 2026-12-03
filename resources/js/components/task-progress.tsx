@@ -128,9 +128,15 @@ export function TaskOutput({
     text,
     live,
     className,
-}: Readonly<{ text: string; live: boolean; className?: string }>) {
+    pinToBottom = true,
+}: Readonly<{
+    text: string;
+    live: boolean;
+    className?: string;
+    pinToBottom?: boolean;
+}>) {
     const ref = useRef<HTMLPreElement>(null);
-    const pinnedToBottom = useRef(true);
+    const pinnedToBottom = useRef(pinToBottom);
 
     // Follow new output, unless the reader has scrolled up to look at something.
     useLayoutEffect(() => {
@@ -150,6 +156,7 @@ export function TaskOutput({
                 onScroll={(event) => {
                     const el = event.currentTarget;
                     pinnedToBottom.current =
+                        pinToBottom &&
                         el.scrollHeight - el.scrollTop - el.clientHeight < 40;
                 }}
                 className="max-h-[70vh] min-h-64 overflow-auto rounded-[14px] bg-zinc-950 p-4 font-mono text-xs leading-relaxed text-zinc-200 shadow-[inset_0_0_0_1px_var(--border),inset_0_2px_6px_#0000004d]"

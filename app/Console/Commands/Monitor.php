@@ -5,6 +5,7 @@ namespace App\Console\Commands;
 use App\Enums\ServerStatus;
 use App\Jobs\CheckSites;
 use App\Jobs\MonitorServer;
+use App\Jobs\WatchPushes;
 use App\Models\Alert;
 use App\Models\Server;
 use App\Models\ServerMetric;
@@ -45,6 +46,7 @@ class Monitor extends Command
         }
 
         CheckSites::dispatch();
+        WatchPushes::dispatch();
 
         $this->components->info("Queued checks for {$servers->count()} servers and their sites.");
 
