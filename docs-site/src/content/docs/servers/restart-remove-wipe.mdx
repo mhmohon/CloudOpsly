@@ -1,0 +1,39 @@
+---
+title: Restart, remove and wipe
+description: Reboot a server, take it off the panel, or clear it for reuse or retirement.
+---
+
+import { Aside } from '@astrojs/starlight/components';
+
+These buttons are next to each other on the server page, and do very different things. All of them are for owners and admins, and all ask you to type the server's name.
+
+| Button | The server | Its sites and databases |
+| --- | --- | --- |
+| **Restart** | Reboots | Keep running after the restart |
+| **Remove** | Keeps running; the panel forgets it | Keep running |
+| **Wipe** | Cleared, as much as you choose | Deleted, as you choose |
+
+## Restart
+
+Reboots the server. It is refused while any task on the server is queued or running. The page then shows the server as down, checks every ten seconds, and says when it is back.
+
+## Remove
+
+Takes the panel's key off the server when it can reach it, then forgets the server. Nothing on the server stops.
+
+## Wipe
+
+| Choice | Removes |
+| --- | --- |
+| **Sites only** | Every site: code, uploads, `.env`, Linux user, Nginx config, PHP pool, certificate, logs, background processes and scheduled jobs. |
+| **Databases only** | The databases the panel created, with their users and data. |
+| **Sites and databases** | Both. The software stays and the server stays connected, ready for new sites. |
+| **Everything** | All of the above, every MySQL, PostgreSQL and Redis database, the software the panel installed, and finally the panel's own key. |
+
+After **Everything**, Ubuntu, your login user and your own SSH keys remain, so you can still log in. The server shows as **Wiped**.
+
+<Aside type="danger">
+  A wipe deletes data and cannot be undone. Take a [backup](/operations/backups/) first. For a completely fresh system, your provider's **Rebuild** or **Reinstall** is more thorough.
+</Aside>
+
+If a wipe stops part-way, run it again: every step skips what is already gone.

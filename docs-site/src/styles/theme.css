@@ -1,0 +1,292 @@
+/*
+ * Cloud Panel's lime-on-olive look, mapped onto Starlight's colour variables.
+ * Dark is the default; light uses the panel's light theme values.
+ */
+:root {
+    --sl-font: 'Urbanist', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+    --sl-font-mono: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+
+    /* Dark */
+    --sl-color-accent-low: #26310d;
+    --sl-color-accent: #c6f04b;
+    --sl-color-accent-high: #e4f9a6;
+    --sl-color-white: #eef1e6;
+    --sl-color-gray-1: #dfe3d4;
+    --sl-color-gray-2: #c2c8b4;
+    --sl-color-gray-3: #a1a794;
+    --sl-color-gray-4: #6b7262;
+    --sl-color-gray-5: #3a4033;
+    --sl-color-gray-6: #1e2219;
+    --sl-color-black: #0f110c;
+
+    --sl-color-bg-nav: #13160f;
+    --sl-color-bg-sidebar: #13160f;
+    --sl-color-hairline: #ffffff13;
+    --sl-color-hairline-light: #ffffff1c;
+    --sl-color-hairline-shade: #00000040;
+
+    --panel-lime: #c6f04b;
+    --panel-lime-ink: #172006;
+    --panel-lime-soft: #c6f04b21;
+    --panel-card: #171a13;
+}
+
+:root[data-theme='light'] {
+    --sl-color-accent-low: #e6f5b3;
+    --sl-color-accent: #466400;
+    --sl-color-accent-high: #2c3f00;
+    --sl-color-white: #171a12;
+    --sl-color-gray-1: #262a1f;
+    --sl-color-gray-2: #3a4031;
+    --sl-color-gray-3: #586050;
+    --sl-color-gray-4: #7d8573;
+    --sl-color-gray-5: #c9cfbc;
+    --sl-color-gray-6: #e6e9dc;
+    --sl-color-gray-7: #f2f4ea;
+    --sl-color-black: #fbfcf7;
+
+    --sl-color-bg-nav: #f6f8ef;
+    --sl-color-bg-sidebar: #f6f8ef;
+    --sl-color-hairline: #26300e17;
+    --sl-color-hairline-light: #26300e10;
+
+    --panel-lime: #c3ea3d;
+    --panel-lime-ink: #172006;
+    --panel-lime-soft: #92be1233;
+    --panel-card: #fbfcf7;
+}
+
+/* Headings: a touch tighter, as in the panel. */
+.sl-markdown-content :is(h1, h2, h3),
+h1#_top {
+    letter-spacing: -0.02em;
+}
+
+.site-title {
+    gap: 0.6rem;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+}
+
+/* The current page in the sidebar: a lime pill, like the panel's nav. */
+.sidebar-content a[aria-current='page'],
+.sidebar-content a[aria-current='page']:hover,
+.sidebar-content a[aria-current='page']:focus {
+    background: var(--panel-lime);
+    color: var(--panel-lime-ink);
+    font-weight: 600;
+    border-radius: 0.6rem;
+}
+
+.sidebar-content a {
+    border-radius: 0.6rem;
+}
+
+/* Primary buttons and the hero's main action. */
+.sl-link-button.primary,
+.hero .sl-link-button.primary {
+    background: var(--panel-lime);
+    border-color: var(--panel-lime);
+    color: var(--panel-lime-ink);
+    font-weight: 600;
+    box-shadow: 0 8px 18px -12px #6e9600e6, inset 0 -1px 0 #00000014;
+}
+
+.sl-link-button.primary:hover {
+    filter: brightness(1.05);
+}
+
+.sl-link-button {
+    border-radius: 0.7rem;
+}
+
+/* Cards: rounded like the panel's 16px cards. */
+.card,
+.sl-link-card {
+    border-radius: 1rem;
+    background: var(--panel-card);
+}
+
+.card-grid > .card:nth-child(n) {
+    --sl-card-border: var(--sl-color-accent);
+    --sl-card-bg: var(--panel-lime-soft);
+}
+
+/* Inline code. */
+.sl-markdown-content :not(pre) > code {
+    border-radius: 0.35rem;
+    padding: 0.1em 0.35em;
+}
+
+/* Callouts: softer corners. */
+.starlight-aside {
+    border-radius: 0.8rem;
+    border-inline-start-width: 3px;
+}
+
+/*
+ * Tables: a framed card with even padding in every cell. Starlight drops the
+ * side padding on the first and last column, which only suits borderless tables.
+ * The frame hugs the table, and scrolls sideways when it is wider than the page.
+ */
+.sl-markdown-content table {
+    width: max-content;
+    max-width: 100%;
+    border: 1px solid var(--sl-color-hairline-light);
+    border-radius: 0.8rem;
+    border-collapse: separate;
+    font-size: var(--sl-text-sm);
+    line-height: 1.55;
+}
+
+@media (min-width: 50rem) {
+    .sl-markdown-content table {
+        display: table;
+        width: 100%;
+    }
+}
+
+.sl-markdown-content :is(th, td),
+.sl-markdown-content :is(th:first-child, td:first-child),
+.sl-markdown-content :is(th:last-child, td:last-child) {
+    padding: 0.7rem 1rem;
+    vertical-align: top;
+    border-bottom: 1px solid var(--sl-color-hairline-light);
+}
+
+.sl-markdown-content tbody tr:last-child td {
+    border-bottom: 0;
+}
+
+.sl-markdown-content th {
+    background: var(--sl-color-gray-6);
+    font-weight: 600;
+    white-space: nowrap;
+}
+
+.sl-markdown-content thead th:first-child {
+    border-start-start-radius: calc(0.8rem - 1px);
+}
+
+.sl-markdown-content thead th:last-child {
+    border-start-end-radius: calc(0.8rem - 1px);
+}
+
+/* Keep short first-column terms ("Managed server") on one line on wide screens. */
+@media (min-width: 50rem) {
+    .sl-markdown-content td:first-child {
+        min-width: 9.5rem;
+    }
+}
+
+/* Inline code inside tables shouldn't stretch the row. */
+.sl-markdown-content td code {
+    font-size: 0.85em;
+}
+
+/* Search box: same radius as the panel's controls. */
+site-search button[data-open-modal] {
+    border-radius: 0.7rem;
+}
+
+/* Hero glow behind the home page. */
+[data-has-hero] .page {
+    background:
+        radial-gradient(ellipse 60% 40% at 50% -10%, var(--panel-lime-soft), transparent 70%),
+        var(--sl-color-black);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    .sidebar-content a,
+    .sl-link-button,
+    .sl-link-card {
+        transition:
+            background-color 160ms cubic-bezier(0.2, 0.8, 0.2, 1),
+            color 160ms cubic-bezier(0.2, 0.8, 0.2, 1),
+            border-color 160ms cubic-bezier(0.2, 0.8, 0.2, 1);
+    }
+}
+
+/* The home page's deploy card. */
+.deploy-card {
+    width: min(100%, 26rem);
+    margin-inline: auto;
+    border: 1px solid var(--sl-color-hairline-light);
+    border-radius: 1.25rem;
+    background: var(--panel-card);
+    box-shadow: 0 30px 60px -30px #0000004d;
+    font-size: 0.875rem;
+    overflow: hidden;
+}
+
+.deploy-card__head {
+    display: flex;
+    align-items: center;
+    gap: 0.55rem;
+    padding: 0.9rem 1.1rem;
+    font-weight: 600;
+    color: var(--sl-color-white);
+    border-bottom: 1px solid var(--sl-color-hairline-light);
+}
+
+.deploy-card__dot {
+    width: 0.55rem;
+    height: 0.55rem;
+    border-radius: 999px;
+    background: var(--panel-lime);
+    box-shadow: 0 0 0 4px var(--panel-lime-soft);
+}
+
+.deploy-card__sha {
+    margin-inline-start: auto;
+    font-family: var(--sl-font-mono);
+    font-size: 0.75rem;
+    font-weight: 500;
+    color: var(--sl-color-gray-3);
+}
+
+.deploy-card__steps {
+    list-style: none;
+    margin: 0;
+    padding: 0.6rem 0.6rem;
+}
+
+.deploy-card__steps li {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    margin: 0;
+    padding: 0.5rem 0.5rem;
+    border-radius: 0.6rem;
+    color: var(--sl-color-gray-2);
+}
+
+.deploy-card__steps li::before {
+    content: '';
+    flex: none;
+    width: 1rem;
+    height: 1rem;
+    border-radius: 999px;
+    background: var(--panel-lime-soft)
+        url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23466400' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m4.5 8.2 2.3 2.3 4.7-4.9'/%3E%3C/svg%3E")
+        center / 0.8rem no-repeat;
+}
+
+:root:not([data-theme='light']) .deploy-card__steps li::before {
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23c6f04b' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m4.5 8.2 2.3 2.3 4.7-4.9'/%3E%3C/svg%3E");
+}
+
+.deploy-card__steps b {
+    margin-inline-start: auto;
+    font-family: var(--sl-font-mono);
+    font-size: 0.75rem;
+    font-weight: 500;
+    color: var(--sl-color-gray-3);
+}
+
+.deploy-card__foot {
+    padding: 0.8rem 1.1rem;
+    font-weight: 600;
+    color: var(--sl-color-accent);
+    background: var(--panel-lime-soft);
+}

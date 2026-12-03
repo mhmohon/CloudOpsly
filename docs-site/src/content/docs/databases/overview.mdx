@@ -1,0 +1,41 @@
+---
+title: MySQL and PostgreSQL
+description: Create databases, keep credentials safe, and connect from your computer.
+---
+
+import { Steps, Aside } from '@astrojs/starlight/components';
+
+Both engines are installed when a server is set up, and both listen on the server only. Nothing is reachable from the internet.
+
+## Create a database
+
+- **With a site:** tick **Create a database** on the New site page. It is on by default for Laravel and WordPress.
+- **On its own:** on the **Databases** page, choose a server, an engine and a name.
+
+Either way, the panel creates the database and a user with the same name and a generated 32-character password. That user can use that one database and nothing else, so no two sites share credentials.
+
+When a database belongs to a Laravel or WordPress site, its settings are written into the site's `.env` or `wp-config.php`. For other sites, the database page shows the host, port, name, user and password to copy.
+
+## Actions
+
+| Action | Notes |
+| --- | --- |
+| **Show password** | Hidden until you reveal it. |
+| **Reset password** | Makes a new one and writes it into the linked site. The panel only keeps it once the server has accepted it. |
+| **Delete** | Drops the database and its user. You type the name to confirm. Not possible while a site uses it. Owners and admins only. |
+
+## Connecting from a desktop client
+
+Because databases only listen on the server, a client such as TablePlus connects through an SSH tunnel.
+
+<Steps>
+
+1. Choose **SSH** in your client, and use **your own** SSH login to the server. The panel's key is never shared.
+2. Set the database host to `127.0.0.1`, with port `3306` (MySQL) or `5432` (PostgreSQL).
+3. Copy the name, user and password from the panel's Databases page.
+
+</Steps>
+
+<Aside>
+  To add your SSH key to every server at once, an admin can add it under **Settings → SSH keys**.
+</Aside>

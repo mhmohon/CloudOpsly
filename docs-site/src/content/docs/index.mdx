@@ -1,0 +1,53 @@
+---
+title: Cloud Panel Docs
+description: Connect your own Ubuntu servers, deploy sites from GitHub, and keep them healthy.
+template: splash
+hero:
+  title: Your servers. Your sites. One click to deploy.
+  tagline: Connect your own Ubuntu servers, deploy sites from GitHub in one click, and keep them running. Everything you need to know, in one place.
+  image:
+    html: |
+      <div class="deploy-card" aria-hidden="true">
+        <div class="deploy-card__head"><span class="deploy-card__dot"></span>Live · deployed just now<span class="deploy-card__sha">a1c9e42</span></div>
+        <ol class="deploy-card__steps">
+          <li><span>Fetching the code</span><b>3s</b></li>
+          <li><span>Linking shared files</span><b>0s</b></li>
+          <li><span>Running the deploy script</span><b>41s</b></li>
+          <li><span>Switching to the new release</span><b>0s</b></li>
+          <li><span>Checking the site answers</span><b>1s</b></li>
+        </ol>
+        <div class="deploy-card__foot">Deployed in 45s</div>
+      </div>
+  actions:
+    - text: Quick start
+      link: /getting-started/quick-start/
+      icon: right-arrow
+      variant: primary
+    - text: How deploys work
+      link: /deployments/how-it-works/
+      variant: minimal
+---
+
+import { Card, CardGrid, LinkCard } from '@astrojs/starlight/components';
+
+## Two clicks to know
+
+<CardGrid>
+  <Card title="Connect a server" icon="laptop">
+    Enter an IP address and the root password. A few minutes later the server has Nginx, PHP, Node.js, databases and a firewall, ready for sites.
+  </Card>
+  <Card title="Create & deploy" icon="rocket">
+    Pick a GitHub repository and a domain. The panel works out the rest, deploys the site and issues SSL. After that, a push to GitHub is enough.
+  </Card>
+</CardGrid>
+
+## Browse the docs
+
+<CardGrid>
+  <LinkCard title="Servers" description="Connecting, the server page, updates, disk space, restarting and wiping." href="/servers/connect/" />
+  <LinkCard title="Sites" description="Site types, WordPress, domains and SSL, environment, commands and logs." href="/sites/create/" />
+  <LinkCard title="Deployments" description="The deploy pipeline, deploy on push, CI hooks, retries and rollback." href="/deployments/how-it-works/" />
+  <LinkCard title="Databases" description="MySQL, PostgreSQL and per-site Redis, with a read-only data browser." href="/databases/overview/" />
+  <LinkCard title="Keep it healthy" description="Monitoring, alerts, backups to S3 and notifications." href="/operations/monitoring/" />
+  <LinkCard title="Troubleshooting" description="What to do when a server, a deploy or a site goes wrong." href="/help/troubleshooting/" />
+</CardGrid>

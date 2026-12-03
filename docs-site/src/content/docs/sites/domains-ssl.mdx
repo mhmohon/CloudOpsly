@@ -1,0 +1,44 @@
+---
+title: Domains and SSL
+description: Test domains, going live on your own domain, and free certificates.
+---
+
+import { Steps, Aside } from '@astrojs/starlight/components';
+
+## Test domains
+
+A site can start on a **test domain** such as `shop.203-0-113-10.sslip.io`. sslip.io is a free public DNS service that answers with the IP written in the name, so the site works straight away with no DNS setup.
+
+- Test domains need a server with an IPv4 address.
+- On a public IP, the site gets an SSL certificate during setup. On a private IP, such as a local virtual machine, SSL is skipped.
+
+## Go live on your domain
+
+**Go live** (or **Change domain** for a site already on a real domain) is in the site's header and Domain panel.
+
+<Steps>
+
+1. Point the domain at the server: an **A record** with the server's IPv4 address, and an **AAAA record** only if the server has IPv6.
+
+2. Press **Check DNS**. The panel reads the domain's records and says what they mean: it points here, here and somewhere else, to another server, only to Cloudflare's proxy, or nowhere yet.
+
+3. Press **Go live**. When the domain does not point here yet, the button reads **Go live anyway** and SSL waits until it does.
+
+</Steps>
+
+What changes:
+
+- Nginx answers on the new domain, and the old domain stops working.
+- **Laravel:** `APP_URL` is updated in `.env`.
+- **WordPress:** links in the database are rewritten and `home` and `siteurl` are set.
+- The old certificate is deleted, and one is issued for the new domain when its DNS is ready.
+
+<Aside type="caution" title="IPv6 records">
+  Let's Encrypt tries IPv6 first. An AAAA record that points somewhere else makes the certificate fail even when the A record is right. **Check DNS** flags this.
+</Aside>
+
+## SSL certificates
+
+Certificates come from Let's Encrypt and renew by themselves. The site page shows whether DNS points correctly. If it did not when the site was created, press **Issue SSL** once it does.
+
+The panel warns you when a certificate has fewer than 14 days left. See [Monitoring](/operations/monitoring/).

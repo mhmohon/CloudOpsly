@@ -1,0 +1,41 @@
+---
+title: Backups
+description: Scheduled backups of databases and sites to any S3-compatible storage.
+---
+
+import { Steps, Aside } from '@astrojs/starlight/components';
+
+Backups go to an S3-compatible bucket: AWS S3, Cloudflare R2, Backblaze B2, DigitalOcean Spaces, Wasabi or MinIO.
+
+<Steps>
+
+1. **Add storage** under **Settings → Backup storage**. The panel writes, reads back and deletes a test file before it saves the bucket.
+
+2. **Create a backup plan** on the **Backups** page: a server, which of its databases and sites, a schedule (hourly, daily or weekly) and how many backups to keep.
+
+3. **Run it now**, or wait for the schedule. Each run is listed with what it saved.
+
+</Steps>
+
+## What is saved
+
+| What | Saved as | Restored by |
+| --- | --- | --- |
+| MySQL database | A compressed dump | Loading it into the database. Tables in the backup are replaced; others are left alone. |
+| PostgreSQL database | A compressed dump | Loading it, which drops and re-creates each object. |
+| Site deployed from Git | Its `shared` folder: `.env`, storage and uploads. The code comes from Git. | Unpacking over the site's folder. |
+| WordPress and other sites | The whole site folder | The same. |
+
+After a run works, backups beyond the plan's count are removed.
+
+## Safety
+
+- **Your storage keys never leave the panel.** For each run, the panel gives the server a signed upload link per file, valid for 12 hours.
+- Downloads from the panel are links that last ten minutes.
+- A restore replaces data, so it asks you to type the database or site name.
+
+<Aside type="caution">
+  Backups are not encrypted by the panel. Use a bucket with encryption at rest. One file can be at most 5 GB.
+</Aside>
+
+Creating, running, downloading and restoring backups are for owners and admins. Everyone can see the plans and how they went.

@@ -1,0 +1,43 @@
+---
+title: Redis
+description: A private Redis user and databases for each site.
+---
+
+import { Aside } from '@astrojs/starlight/components';
+
+Each site can have its own Redis user. Tick **Use Redis** when creating the site (on by default for Laravel), or press **Add Redis** in the site's **Database & Redis** panel. Static sites are not offered it.
+
+## What a site gets
+
+| What | Details |
+| --- | --- |
+| User | Named after the site's Linux user, with a generated 40-character password. |
+| Keys | Only keys and channels starting with `<user>:`. |
+| Databases | Two numbers no other site uses: one for queues and Horizon, one for cache and sessions. |
+| Commands | Everything except the dangerous ones (`FLUSHALL`, `KEYS`, `CONFIG`, `ACL`, `MONITOR`, `DEBUG`…). |
+
+`FLUSHDB` is allowed, because `php artisan cache:clear` uses it. Since no two sites share a database, it only empties that site's own cache.
+
+## What is written where
+
+| Site type | Settings |
+| --- | --- |
+| Laravel | `.env`: the connection settings, `REDIS_PREFIX`, `HORIZON_PREFIX`, and `CACHE_STORE`, `QUEUE_CONNECTION` and `SESSION_DRIVER` set to `redis`. |
+| PHP, Node.js | `.env`: the connection settings and `REDIS_URL`. |
+| WordPress | `wp-config.php`: the `WP_REDIS_*` settings, for an object cache plugin such as Redis Object Cache. |
+
+The site is then reloaded, and its queue workers restarted, so the change takes effect.
+
+<Aside type="caution">
+  Switching a live Laravel site to Redis signs everyone out once, and jobs still waiting in the old queue are not moved over.
+</Aside>
+
+## The first site on a server
+
+Redis is installed without a password. The first time a site on a server gets Redis, the panel locks it down: the passwordless default user is switched off. From then on, anything on that server that connects to Redis without a user and password is refused, such as an app set up by hand. The **Add Redis** dialog warns about this.
+
+If Redis already has passwords the panel did not set, it stops and changes nothing.
+
+## Removing Redis
+
+**Remove Redis** (owners and admins) takes the settings out of the site first, so Laravel's cache, queue and sessions go back to `database`, then deletes the user and empties its databases.

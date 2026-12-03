@@ -1,0 +1,66 @@
+---
+title: How a deploy works
+description: Releases, the switch to live, the health check, and why a failed deploy never breaks the site.
+---
+
+import { Steps, Aside, FileTree } from '@astrojs/starlight/components';
+
+Every deploy builds the new code in a folder of its own while the old code keeps serving visitors. Only when the build has finished does the site switch over, and if the new code does not answer, it switches straight back.
+
+## Four ways to start a deploy
+
+| Trigger | Clicks |
+| --- | --- |
+| **Deploy** on the site page | One |
+| A push to the site's branch on GitHub | None. See [Deploy on push](/deployments/deploy-on-push/). |
+| Your CI calling the site's [deploy hook](/deployments/deploy-hook/) | None |
+| **Rollback** on an earlier deployment | One. See [Retry and roll back](/deployments/retry-rollback/). |
+
+## The steps
+
+<Steps>
+
+1. **Wait for the site's lock.** If a deploy is already running, the new one waits. If several pushes arrive while it waits, only the newest is deployed.
+2. **Fetch the commit** into a new folder under `releases/`, using a GitHub token that lasts one hour. The output shows download progress.
+3. **Link the shared files** into it: `.env`, `storage/` and uploads.
+4. **Run the deploy script** as the site user.
+5. **Switch `current`** to the new release. This is the moment the new code goes live.
+6. **Reload** PHP, or restart the Node.js app and the site's daemons.
+7. **Health check.** The home page must answer with 2xx, 3xx or 401. Node.js apps may also answer 404, since API-only apps often have nothing at `/`.
+8. **Clean up**, keeping the last five releases.
+
+</Steps>
+
+## On the server
+
+<FileTree>
+
+- /home/shop/
+  - current → releases/20261203-101500
+  - releases/
+    - 20261201-093000/
+    - 20261202-142200/
+    - 20261203-101500/ the live release
+  - shared/
+    - .env
+    - storage/
+
+</FileTree>
+
+## When a deploy fails
+
+| Fails at | What happens |
+| --- | --- |
+| Fetching, the deploy script (install, build, migrate) | `current` is never switched. The live site is untouched. The deployment is marked failed, with its full output. |
+| The health check | `current` is switched back to the previous release and services are reloaded. The deployment is marked failed. |
+
+<Aside type="caution" title="Database migrations">
+  Switching the code back does not undo a migration that already ran. Keep migrations compatible with the previous release, for example by adding columns before code uses them and removing them a deploy later.
+</Aside>
+
+## Results on GitHub
+
+For sites connected through the GitHub App, every deploy also shows on GitHub:
+
+- a **commit status** named `deploy: <domain>` on the deployed commit, linking to the deploy's log;
+- a **deployment** under the repository's **Environments**, linking to the log and, once live, the site.

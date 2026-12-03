@@ -1,0 +1,29 @@
+---
+title: Disk space
+description: Find what fills a server's disk and clean it up safely.
+---
+
+import { Aside } from '@astrojs/starlight/components';
+
+**Scan disk** on the server page measures the folders that usually hold a server's data, lists files over 10 MB, and measures four clean-ups. It takes from about a second to a minute.
+
+## Large files
+
+- Only these folders are scanned, and only files in them can be removed: `/home`, `/root`, `/var/log`, `/var/cache`, `/var/backups`, `/tmp`, `/var/tmp`, `/srv`, `/opt` and `/var/www`.
+- Files a site depends on are listed but kept: `.env`, SQLite and other database files, SSH keys and the site's tools.
+- **Delete** removes a file. **Empty** (logs only) clears a log but keeps the file.
+
+<Aside>
+  A deleted log keeps using its space until the program writing to it restarts. That is why logs are emptied rather than deleted.
+</Aside>
+
+## Clean-ups
+
+| Clean-up | Frees |
+| --- | --- |
+| Package downloads | Update packages already installed. |
+| System journal | Everything beyond the newest 100 MB. |
+| Old logs | Rotated logs in `/var/log`. |
+| Download caches | Composer's and npm's caches. |
+
+Every removal is recorded in **Recent activity**. Clean-ups and removing files are for owners and admins.

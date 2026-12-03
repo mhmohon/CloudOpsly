@@ -1,0 +1,38 @@
+---
+title: Environment, commands and logs
+description: Edit a site's .env, run one-off commands, and read its logs live.
+---
+
+import { Aside } from '@astrojs/starlight/components';
+
+## Environment
+
+The **Environment** tab edits the site's `.env`, which is shared between releases. Saving it caches Laravel's configuration again, then reloads PHP or restarts the Node.js app so the site uses the new settings. If no release is live yet, the next deploy uses them.
+
+The `.env` file cannot be fetched from the web, and other sites' users cannot read it.
+
+## Commands
+
+The **Commands** tab runs one-off commands such as `php artisan migrate:status` or `wp plugin list`. A command:
+
+- runs as the site's own user, never as root, with the site's PHP and Node.js versions first on the path;
+- runs in the live release (`current/`), in `public/` for WordPress, or in the site folder for other types;
+- waits for a running deploy to finish, and a deploy waits for it;
+- is kept with its full output, and stops after 15 minutes.
+
+<Aside type="caution">
+  Commands that wait for input get none and will hang until the 15-minute limit. Pass flags such as `--force` or `--no-interaction`.
+</Aside>
+
+## Logs
+
+The **Logs** tab reads the last 300 lines of the site's logs live from the server.
+
+| Site type | Logs shown |
+| --- | --- |
+| Laravel | The newest file in `storage/logs/`, then the Nginx error log |
+| Node.js | The app's own output, then the Nginx error log |
+| WordPress | `wp-content/debug.log`, then the Nginx error log |
+| Others | The Nginx error log |
+
+For Laravel, the errors from the most recent moment in the log are listed at the top without their stack traces, in the order they happened. The first one is usually the cause.

@@ -1,0 +1,37 @@
+---
+title: Introduction
+description: What Cloud Panel is, what it manages, and what it leaves to you.
+---
+
+import { CardGrid, Card, Aside } from '@astrojs/starlight/components';
+
+Cloud Panel hosts websites on servers you already have. You bring an Ubuntu server from any provider; the panel connects to it over SSH, installs what sites need, and from then on creates, deploys and looks after your sites.
+
+Nothing is typed on the server itself. Every change the panel makes runs as a **task**, with its full output kept, so you can always see what happened.
+
+## What it manages
+
+<CardGrid>
+  <Card title="Servers" icon="laptop">
+    Ubuntu 22.04, 24.04 and 26.04, on amd64 or arm64. Nginx, PHP 8.2–8.6, Node.js, MySQL, PostgreSQL, Redis, a firewall and automatic security updates.
+  </Card>
+  <Card title="Sites" icon="document">
+    Laravel, plain PHP, static and single-page apps, Node.js apps, and WordPress. Each site has its own Linux user, so sites cannot read each other's files.
+  </Card>
+  <Card title="Deployments" icon="rocket">
+    From GitHub, on a click, on every push, or from your CI. A failed deploy never takes the live site down.
+  </Card>
+  <Card title="Databases" icon="seti:db">
+    MySQL and PostgreSQL databases with their own users, and Redis per site. All of them listen on the server only.
+  </Card>
+</CardGrid>
+
+## What it does not do
+
+- It does not create servers at a provider. Create the server first, then connect it.
+- It deploys from GitHub only, not GitLab, Bitbucket or a plain Git URL.
+- Each site lives on one server.
+
+<Aside type="tip" title="New here?">
+  The [quick start](/getting-started/quick-start/) takes you from an empty server to a live site, then [Key ideas](/getting-started/concepts/) explains the words the rest of these docs use.
+</Aside>

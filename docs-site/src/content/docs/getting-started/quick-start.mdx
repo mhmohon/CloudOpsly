@@ -1,0 +1,42 @@
+---
+title: Quick start
+description: From a fresh Ubuntu server to a live site with SSL.
+---
+
+import { Steps, Aside } from '@astrojs/starlight/components';
+
+This takes about ten minutes, most of it waiting for the server to install its software.
+
+## Before you start
+
+- An Ubuntu **22.04, 24.04 or 26.04** server at any provider, with its IP address and root password. At least 1 GB of memory and 10 GB of free disk.
+- A GitHub repository to deploy, or nothing at all if you are starting with WordPress.
+- For a real domain: a DNS **A record** pointing at the server. You can skip this and use a free test domain first.
+
+## Steps
+
+<Steps>
+
+1. **Connect the server.** Go to **Servers → Connect server**, enter a name, the IP address and the root password, and click **Connect server**.
+
+   The password is used once to install the panel's own SSH key, then thrown away. See [Connect a server](/servers/connect/) for the other options.
+
+2. **Wait for setup.** The server page shows a live checklist while it installs Nginx, PHP, Node.js, the databases and the firewall. It takes a few minutes. When the status reads **Active**, you are ready.
+
+3. **Connect GitHub.** Go to **Settings → GitHub → Create GitHub App**, confirm on GitHub, and choose which repositories the panel may see. See [GitHub App](/settings/github/).
+
+   <Aside>Public repositories work without the App: type `owner/name` on the New site page.</Aside>
+
+4. **Create the site.** Go to **Sites → New site**, pick the server and the repository. The panel reads the repository and fills in the type, branch, PHP or Node version and deploy script for you.
+
+5. **Choose a domain.** Type your domain, or pick a **test domain** such as `shop.203-0-113-10.sslip.io` that works straight away with no DNS changes.
+
+6. **Click Create & deploy.** Each step shows on the site page as it runs: the site user, the database, the code, the `.env`, Nginx, the deploy script, a health check, and SSL.
+
+</Steps>
+
+## What next
+
+- Push to the site's branch. With **Deploy on push** on, the site deploys itself. See [Deploy on push](/deployments/deploy-on-push/).
+- When your real domain's DNS points at the server, use **Go live** to move the site from its test domain. See [Domains and SSL](/sites/domains-ssl/).
+- Set up [backups](/operations/backups/) and [notifications](/operations/notifications/).

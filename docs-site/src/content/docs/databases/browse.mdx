@@ -1,0 +1,18 @@
+---
+title: Browse data and run SQL
+description: A read-only view of any database, and a SQL box that cannot change data.
+---
+
+import { Aside } from '@astrojs/starlight/components';
+
+**Browse data**, on the Databases page and on a site's page, opens a read-only view of a database: its tables with row counts and sizes, and each table's columns and rows, 50 at a time, newest first.
+
+## SQL query
+
+The **SQL query** view runs SQL you type and shows the result of its last statement: up to 500 rows, stopping after 30 seconds.
+
+It runs as a database account that can only read the database you are viewing. So `DELETE`, `DROP` and the like are refused by the database itself, and other databases cannot be read.
+
+<Aside>
+  To change data, use a desktop client through an [SSH tunnel](/databases/overview/#connecting-from-a-desktop-client), or the site's **Commands** tab, for example `php artisan tinker`.
+</Aside>

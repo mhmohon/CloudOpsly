@@ -1,0 +1,62 @@
+---
+title: Troubleshooting
+description: Common problems with servers, deploys and sites, and how to fix them.
+---
+
+import { Aside } from '@astrojs/starlight/components';
+
+Every change the panel makes is a task with its full output. When something goes wrong, open the task from **Activity** or the page it belongs to: the reason is usually in the last few lines.
+
+## Connecting a server
+
+### "The password was rejected"
+
+Check the password, and that the provider allows root to log in with a password. Many images do not. Leave the password blank and [paste the command](/servers/connect/#servers-without-a-password) on the server instead.
+
+### The connection times out
+
+Check the IP address and the SSH port, and that your provider's firewall (security group) allows SSH from the panel's address.
+
+### Setup stopped with a warning about existing software
+
+The server already runs a web server or a database. Choose **Set up anyway**, or **Wipe and set up fresh** if the server holds nothing you need. See [When software is already installed](/servers/connect/#when-software-is-already-installed).
+
+## Deploys
+
+### The first setup failed
+
+Read the end of the output. The usual cause is a setting the app needs in production. Press **Edit .env**, add it, then **Try again**. The retry carries on from the step that failed.
+
+### The deploy failed at the health check
+
+The new release answered with an error, so the site was switched back to the previous one. Open the site's **Logs** tab: for Laravel, the errors from that moment are listed at the top. Common causes are a missing `.env` value, a migration that did not run, or a missing PHP extension.
+
+PHP sites must answer the home page with 2xx, 3xx or 401. A home page that answers 404 or 403 fails the check.
+
+### A push did not deploy
+
+- Is **Deploy on push** on, and was the push to the site's branch?
+- Does the panel have a **Public URL** that GitHub can reach?
+- With **Wait for GitHub checks** on, the deployment shows **Waiting for checks** or **Not deployed**, with the failing checks named.
+
+### A command hangs
+
+Commands get no input. Pass `--force`, `--no-interaction` or `-y`. Commands stop after 15 minutes.
+
+## Sites
+
+### SSL was not issued
+
+The domain must point at the server first. Press **Check DNS** on the site page. Look for an **AAAA** record pointing elsewhere: Let's Encrypt tries IPv6 first. Once DNS is right, press **Issue SSL**.
+
+### The site shows another site, or nothing
+
+Nginx answers only for domains it knows. Check the site's domain and aliases, and that DNS points at this server and not the old host.
+
+### A Cloudflare-proxied domain fails SSL
+
+With Cloudflare's proxy on, **Check DNS** shows Cloudflare's addresses rather than your server's. Turn the proxy off (grey cloud) until the certificate is issued, then turn it back on with SSL mode **Full (strict)**.
+
+<Aside type="tip">
+  Still stuck? Open the failed task, copy its output with the copy button, and share it with an admin. It shows every command the panel ran and what the server answered.
+</Aside>

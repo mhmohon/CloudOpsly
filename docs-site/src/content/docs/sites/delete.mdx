@@ -1,0 +1,22 @@
+---
+title: Delete a site
+description: What deleting a site removes, and what it keeps.
+---
+
+import { Aside } from '@astrojs/starlight/components';
+
+Deleting a site asks you to type its domain. Deleting sites is for owners and admins.
+
+**Removed:**
+
+- the whole folder `/home/<site user>`: code, every release, uploads, `.env` and the app's logs;
+- the site's Linux user, after stopping anything it runs;
+- its Nginx configuration, PHP pool or Node.js service, daemons, scheduled jobs and certificate;
+- its Nginx logs, including those for domains the site used before;
+- its Redis user and data.
+
+**Kept:** the database, which stays on the Databases page, unless you tick the box to delete it too.
+
+<Aside type="danger">
+  This cannot be undone. Download a [backup](/operations/backups/) first if you might need the uploads or data.
+</Aside>
