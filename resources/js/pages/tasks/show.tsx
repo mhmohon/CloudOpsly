@@ -5,6 +5,7 @@ import { TaskProgress } from '@/components/task-progress';
 import { TaskStatusBadge } from '@/components/task-status-badge';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
+import { RevealText } from '@/components/reveal-text';
 import { duration, timeAgo } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import { index, retry, show } from '@/routes/tasks';
@@ -34,8 +35,8 @@ export default function TaskShow({ task }: Readonly<{ task: TaskDetail }>) {
                 <header className="flex flex-wrap items-start justify-between gap-4">
                     <div className="space-y-1.5">
                         <div className="flex flex-wrap items-center gap-3">
-                            <h1 className="text-xl font-semibold tracking-tight">
-                                {task.name}
+                            <h1 className="text-[26px] leading-tight font-semibold tracking-[-0.025em] md:text-[30px]">
+                                <RevealText text={task.name} />
                             </h1>
                             <TaskStatusBadge status={task.status} />
                         </div>

@@ -10,10 +10,12 @@ import { Button } from '@/components/ui/button';
 import { timeAgo } from '@/lib/format';
 import { create, index, show } from '@/routes/sites';
 import type { DeploymentItem, SiteSummary } from '@/types';
+import { useMagnetic } from '@/hooks/use-magnetic';
 
 type Row = SiteSummary & { last_deployment: DeploymentItem | null };
 
 export default function SitesIndex({ sites }: Readonly<{ sites: Row[] }>) {
+    const cta = useMagnetic<HTMLButtonElement>();
     const busy = sites.some(
         (site) =>
             site.status === 'creating' ||
@@ -45,7 +47,7 @@ export default function SitesIndex({ sites }: Readonly<{ sites: Row[] }>) {
                         description="Websites hosted on your servers."
                     />
                     {sites.length > 0 && (
-                        <Button asChild>
+                        <Button asChild ref={cta}>
                             <Link href={create()}>
                                 <Plus aria-hidden />
                                 New site
@@ -74,7 +76,7 @@ export default function SitesIndex({ sites }: Readonly<{ sites: Row[] }>) {
                         </Button>
                     </div>
                 ) : (
-                    <div className="overflow-x-auto rounded-xl border">
+                    <div className="overflow-x-auto rounded-xl border bg-card shadow-card">
                         <table className="w-full text-sm">
                             <thead className="border-b bg-muted/40 text-left text-xs text-muted-foreground">
                                 <tr>

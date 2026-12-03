@@ -19,7 +19,7 @@ import {
     X,
 } from 'lucide-react';
 import type { FormEvent, ReactNode } from 'react';
-import { useEffect, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import InputError from '@/components/input-error';
 import { useIsAdmin } from '@/hooks/use-is-admin';
 import {
@@ -47,6 +47,7 @@ import { Label } from '@/components/ui/label';
 import { NativeSelect } from '@/components/ui/native-select';
 import { Spinner } from '@/components/ui/spinner';
 import { Textarea } from '@/components/ui/textarea';
+import { RevealText } from '@/components/reveal-text';
 import { useClipboard } from '@/hooks/use-clipboard';
 import { duration, timeAgo } from '@/lib/format';
 import { requestJson } from '@/lib/json';
@@ -97,6 +98,9 @@ import type {
     TaskSummary,
 } from '@/types';
 import { isFinished } from '@/types/tasks';
+import { useMagnetic } from '@/hooks/use-magnetic';
+import { TabBar } from '@/components/tab-bar';
+import { sectionEntrance } from '@/lib/motion';
 
 type Props = {
     site: SiteDetail;
@@ -148,6 +152,19 @@ export default function SiteShow(props: Readonly<Props>) {
         recentTasks,
     } = props;
     const [tab, setTab] = useState<Tab>('deployments');
+    const tabPanel = useRef<HTMLDivElement>(null);
+    const shownTab = useRef(tab);
+
+    // The page entrance brings in the first tab; a tab picked later comes in by itself.
+    useLayoutEffect(() => {
+        if (shownTab.current === tab || !tabPanel.current) {
+            return;
+        }
+
+        shownTab.current = tab;
+
+        return sectionEntrance(tabPanel.current);
+    }, [tab]);
 
     const busy =
         site.status === 'creating' ||
@@ -222,50 +239,40 @@ export default function SiteShow(props: Readonly<Props>) {
 
                         <Overview {...props} />
 
-                        <nav
-                            className="flex gap-1 overflow-x-auto overflow-y-hidden border-b"
-                            aria-label="Site sections"
-                        >
-                            {tabs.map(([value, label]) => (
-                                <button
-                                    key={value}
-                                    type="button"
-                                    onClick={() => setTab(value)}
-                                    aria-current={
-                                        tab === value ? 'page' : undefined
-                                    }
-                                    className={cn(
-                                        '-mb-px border-b-2 px-3 py-2 text-sm whitespace-nowrap transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none',
-                                        tab === value
-                                            ? 'border-primary font-medium'
-                                            : 'border-transparent text-muted-foreground hover:text-foreground',
-                                    )}
-                                >
-                                    {label}
-                                </button>
-                            ))}
-                        </nav>
+                        <TabBar
+                            tabs={tabs}
+                            value={tab}
+                            onChange={setTab}
+                            label="Site sections"
+                        />
 
-                        {tab === 'deployments' && (
-                            <Deployments
-                                site={site}
-                                deployments={deployments}
-                                recentTasks={recentTasks}
-                            />
-                        )}
-                        {tab === 'settings' && <Settings site={site} />}
-                        {tab === 'environment' && <Environment site={site} />}
-                        {tab === 'commands' && (
-                            <Commands
-                                site={site}
-                                commands={props.commands}
-                                latest={props.latestCommand}
-                            />
-                        )}
-                        {tab === 'logs' && <Logs site={site} />}
-                        {tab === 'processes' && (
-                            <Processes site={site} daemons={props.daemons} />
-                        )}
+                        <div ref={tabPanel} className="contents">
+                            {tab === 'deployments' && (
+                                <Deployments
+                                    site={site}
+                                    deployments={deployments}
+                                    recentTasks={recentTasks}
+                                />
+                            )}
+                            {tab === 'settings' && <Settings site={site} />}
+                            {tab === 'environment' && (
+                                <Environment site={site} />
+                            )}
+                            {tab === 'commands' && (
+                                <Commands
+                                    site={site}
+                                    commands={props.commands}
+                                    latest={props.latestCommand}
+                                />
+                            )}
+                            {tab === 'logs' && <Logs site={site} />}
+                            {tab === 'processes' && (
+                                <Processes
+                                    site={site}
+                                    daemons={props.daemons}
+                                />
+                            )}
+                        </div>
                     </>
                 )}
 
@@ -284,12 +291,13 @@ SiteShow.layout = {
 /* Header ------------------------------------------------------------------- */
 
 function Header({ site }: Readonly<{ site: SiteDetail }>) {
+    const deployButton = useMagnetic<HTMLButtonElement>();
     return (
         <header className="flex flex-wrap items-start justify-between gap-4">
             <div className="min-w-0 space-y-1.5">
                 <div className="flex flex-wrap items-center gap-3">
-                    <h1 className="truncate text-xl font-semibold tracking-tight">
-                        {site.domain}
+                    <h1 className="truncate text-[26px] leading-tight font-semibold tracking-[-0.025em] md:text-[30px]">
+                        <RevealText text={site.domain} />
                     </h1>
                     <SiteStatusBadge status={site.status} />
                     {site.is_test_domain && (
@@ -337,7 +345,11 @@ function Header({ site }: Readonly<{ site: SiteDetail }>) {
                         options={{ preserveScroll: true }}
                     >
                         {({ processing }) => (
-                            <Button type="submit" disabled={processing}>
+                            <Button
+                                ref={deployButton}
+                                type="submit"
+                                disabled={processing}
+                            >
                                 {processing ? (
                                     <Spinner />
                                 ) : (
@@ -1095,7 +1107,7 @@ function Deployments({
 
     return (
         <div className="space-y-6">
-            <ul className="divide-y rounded-xl border">
+            <ul className="divide-y rounded-xl border bg-card shadow-card">
                 {deployments.map((d) => (
                     <li
                         key={d.id}
@@ -1202,7 +1214,7 @@ function TaskList({
     }
 
     return (
-        <ul className="divide-y rounded-xl border text-sm">
+        <ul className="divide-y rounded-xl border bg-card text-sm shadow-card">
             {tasks.map((task) => (
                 <li
                     key={task.id}
@@ -1732,7 +1744,7 @@ function Commands({
             {commands.length > 1 && (
                 <section className="space-y-2">
                     <h2 className="text-sm font-medium">Earlier commands</h2>
-                    <ul className="divide-y rounded-xl border">
+                    <ul className="divide-y rounded-xl border bg-card shadow-card">
                         {commands.slice(1).map((item) => (
                             <li
                                 key={item.id}
@@ -1952,7 +1964,7 @@ function Processes({
     return (
         <div className="max-w-3xl space-y-8">
             {site.type === 'laravel' && (
-                <section className="flex flex-wrap items-center justify-between gap-4 rounded-xl border p-4">
+                <section className="flex flex-wrap items-center justify-between gap-4 rounded-xl border bg-card p-4 shadow-card">
                     <div>
                         <h3 className="font-medium">Scheduler</h3>
                         <p className="text-sm text-muted-foreground">
@@ -1988,7 +2000,7 @@ function Processes({
                     </p>
                 </div>
                 {daemons.length > 0 && (
-                    <ul className="divide-y rounded-xl border text-sm">
+                    <ul className="divide-y rounded-xl border bg-card text-sm shadow-card">
                         {daemons.map((daemon) => (
                             <li
                                 key={daemon.id}
@@ -2523,7 +2535,7 @@ function Panel({
     children,
 }: Readonly<{ title: string; children: ReactNode }>) {
     return (
-        <section className="rounded-xl border p-4">
+        <section className="rounded-xl border bg-card p-4 shadow-card">
             <h2 className="mb-3 text-sm font-medium">{title}</h2>
             {children}
         </section>

@@ -67,7 +67,7 @@ export function ServerUpdates({
     }
 
     return (
-        <section className="rounded-xl border p-5">
+        <section className="rounded-xl border bg-card p-5 shadow-card">
             <div className="mb-4 flex min-h-8 items-center justify-between gap-3">
                 <h2 className="font-medium">Updates</h2>
                 {isAdmin && <AutomaticUpdates server={server} busy={busy} />}

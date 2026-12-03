@@ -11,6 +11,7 @@ import {
 import { ServerStatusBadge } from '@/components/server-status-badge';
 import { DeploymentStatusBadge } from '@/components/status-badges';
 import { Button } from '@/components/ui/button';
+import { RevealText } from '@/components/reveal-text';
 import { timeAgo } from '@/lib/format';
 import { dashboard } from '@/routes';
 import { index as databasesIndex } from '@/routes/databases';
@@ -89,12 +90,12 @@ export default function Dashboard({
         <>
             <Head title="Dashboard" />
             <div className="flex flex-1 flex-col gap-6 p-4 md:p-6">
-                <h1 className="text-xl font-semibold tracking-tight">
-                    Dashboard
+                <h1 className="text-[26px] leading-tight font-semibold tracking-[-0.025em] md:text-[30px]">
+                    <RevealText text="Dashboard" />
                 </h1>
 
                 {gettingStarted && (
-                    <section className="rounded-xl border p-5">
+                    <section className="rounded-xl border bg-card p-5 shadow-card">
                         <h2 className="font-medium">Get started</h2>
                         <ol className="mt-3 grid gap-2 sm:grid-cols-3">
                             {steps.map((step, i) => (
@@ -189,7 +190,7 @@ export default function Dashboard({
                 )}
 
                 <div className="grid gap-6 lg:grid-cols-2">
-                    <section className="rounded-xl border p-4">
+                    <section className="rounded-xl border bg-card p-4 shadow-card">
                         <div className="mb-3 flex items-center justify-between">
                             <h2 className="font-medium">Recent deploys</h2>
                             <Button asChild variant="ghost" size="sm">
@@ -241,7 +242,7 @@ export default function Dashboard({
                         )}
                     </section>
 
-                    <section className="rounded-xl border p-4">
+                    <section className="rounded-xl border bg-card p-4 shadow-card">
                         <div className="mb-3 flex items-center justify-between">
                             <h2 className="font-medium">Servers</h2>
                             <Button asChild variant="ghost" size="sm">
@@ -334,7 +335,7 @@ function Stat({
     return (
         <Link
             href={href}
-            className="rounded-xl border p-4 transition-colors hover:bg-muted/40 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+            className="rounded-xl border bg-card p-4 shadow-card transition-[background-color,box-shadow,transform] duration-300 ease-(--ease-out-soft) hover:-translate-y-0.5 hover:bg-accent/40 hover:shadow-card-lg focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
         >
             <p className="text-sm text-muted-foreground">{label}</p>
             <p className="mt-1 text-2xl font-semibold tabular-nums">{value}</p>

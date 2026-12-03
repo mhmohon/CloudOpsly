@@ -14,6 +14,7 @@ import { Label } from '@/components/ui/label';
 import { NativeSelect } from '@/components/ui/native-select';
 import { Spinner } from '@/components/ui/spinner';
 import { Textarea } from '@/components/ui/textarea';
+import { RevealText } from '@/components/reveal-text';
 import { cn } from '@/lib/utils';
 import {
     index,
@@ -137,8 +138,8 @@ export default function DatabaseShow({
             <div className="flex flex-1 flex-col gap-6 p-4 md:p-6">
                 <header className="flex flex-wrap items-start justify-between gap-4">
                     <div className="min-w-0 space-y-1">
-                        <h1 className="truncate font-mono text-xl font-semibold">
-                            {database.name}
+                        <h1 className="truncate font-mono text-[26px] leading-tight font-semibold tracking-[-0.025em] md:text-[30px]">
+                            <RevealText text={database.name} />
                         </h1>
                         <p className="text-sm text-muted-foreground">
                             {database.engine_label} on {database.server.name}
@@ -249,7 +250,7 @@ export default function DatabaseShow({
 
                         <nav
                             aria-label="Tables"
-                            className="hidden h-fit space-y-2 rounded-xl border p-3 lg:block"
+                            className="hidden h-fit space-y-2 rounded-xl border bg-card p-3 shadow-card lg:block"
                         >
                             <div className="flex items-baseline justify-between px-1 text-sm font-medium">
                                 Tables
@@ -455,7 +456,7 @@ function DataGrid({
     return (
         <div
             className={cn(
-                'max-h-[65vh] overflow-auto rounded-xl border transition-opacity',
+                'max-h-[65vh] overflow-auto rounded-xl border bg-card shadow-card transition-opacity',
                 dimmed && 'opacity-60',
             )}
         >

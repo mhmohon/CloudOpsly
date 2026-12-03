@@ -124,7 +124,7 @@ export default function GitHubSettings({
                     />
 
                     {app === null ? (
-                        <div className="space-y-4 rounded-xl border p-5">
+                        <div className="space-y-4 rounded-xl border bg-card p-5 shadow-card">
                             <p className="text-sm">
                                 GitHub creates the app from settings the panel
                                 sends, so there is nothing to fill in. You
@@ -192,7 +192,7 @@ export default function GitHubSettings({
                             )}
                         </div>
                     ) : (
-                        <div className="space-y-5 rounded-xl border p-5">
+                        <div className="space-y-5 rounded-xl border bg-card p-5 shadow-card">
                             <dl className="grid grid-cols-[auto_1fr] gap-x-6 gap-y-2 text-sm">
                                 <dt className="text-muted-foreground">App</dt>
                                 <dd>
@@ -438,7 +438,7 @@ function ManualApp({
     ];
 
     return (
-        <details className="group rounded-xl border p-5">
+        <details className="group rounded-xl border bg-card p-5 shadow-card">
             <summary className="cursor-pointer text-sm font-medium">
                 Created the app by hand on GitHub instead?
             </summary>

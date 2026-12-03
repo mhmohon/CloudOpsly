@@ -39,6 +39,7 @@ import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Spinner } from '@/components/ui/spinner';
+import { RevealText } from '@/components/reveal-text';
 import { useClipboard } from '@/hooks/use-clipboard';
 import { timeAgo } from '@/lib/format';
 import { cn } from '@/lib/utils';
@@ -130,8 +131,8 @@ export default function ServerShow({
                 <header className="flex flex-wrap items-start justify-between gap-4">
                     <div className="space-y-1.5">
                         <div className="flex flex-wrap items-center gap-3">
-                            <h1 className="text-xl font-semibold tracking-tight">
-                                {server.name}
+                            <h1 className="text-[26px] leading-tight font-semibold tracking-[-0.025em] md:text-[30px]">
+                                <RevealText text={server.name} />
                             </h1>
                             <ServerStatusBadge status={server.status} />
                         </div>
@@ -247,7 +248,7 @@ function WaitingForKey({
     }
 
     return (
-        <section className="space-y-4 rounded-xl border p-5">
+        <section className="space-y-4 rounded-xl border bg-card p-5 shadow-card">
             <div className="flex items-start gap-3">
                 <Terminal
                     className="mt-0.5 size-5 shrink-0 text-muted-foreground"
@@ -326,7 +327,7 @@ function PreflightResult({
     preflight,
 }: Readonly<{ server: ServerDetail; preflight: Preflight }>) {
     return (
-        <section className="space-y-4 rounded-xl border p-5">
+        <section className="space-y-4 rounded-xl border bg-card p-5 shadow-card">
             <div className="space-y-1">
                 <h2 className="font-medium">
                     {preflight.passed
@@ -1915,7 +1916,7 @@ function Panel({
     children,
 }: Readonly<{ title: string; action?: ReactNode; children: ReactNode }>) {
     return (
-        <section className="rounded-xl border p-5">
+        <section className="rounded-xl border bg-card p-5 shadow-card">
             <div className="mb-4 flex min-h-8 items-center justify-between gap-3">
                 <h2 className="font-medium">{title}</h2>
                 {action}

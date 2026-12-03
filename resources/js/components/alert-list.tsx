@@ -14,7 +14,7 @@ export function AlertList({
     showSubject = true,
 }: Readonly<{ alerts: AlertSummary[]; showSubject?: boolean }>) {
     return (
-        <ul className="divide-y rounded-xl border">
+        <ul className="divide-y rounded-xl border bg-card shadow-card">
             {alerts.map((alert) => {
                 const resolved = alert.resolved_at !== null;
                 const Icon = resolved

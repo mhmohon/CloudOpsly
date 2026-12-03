@@ -30,6 +30,7 @@ import {
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Spinner } from '@/components/ui/spinner';
+import { RevealText } from '@/components/reveal-text';
 import { useIsAdmin } from '@/hooks/use-is-admin';
 import { duration, timeAgo } from '@/lib/format';
 import { formatBytes } from '@/lib/json';
@@ -87,8 +88,8 @@ export default function BackupPlanPage({
             <div className="flex flex-1 flex-col gap-6 p-4 md:p-6">
                 <header className="flex flex-wrap items-start justify-between gap-4">
                     <div className="space-y-1.5">
-                        <h1 className="text-xl font-semibold tracking-tight">
-                            {plan.name}
+                        <h1 className="text-[26px] leading-tight font-semibold tracking-[-0.025em] md:text-[30px]">
+                            <RevealText text={plan.name} />
                         </h1>
                         <p className="flex flex-wrap gap-x-4 gap-y-1 text-sm text-muted-foreground">
                             {plan.server && (
@@ -141,7 +142,7 @@ export default function BackupPlanPage({
                 </header>
 
                 {editing && (
-                    <section className="rounded-xl border p-5">
+                    <section className="rounded-xl border bg-card p-5 shadow-card">
                         <BackupPlanForm
                             plan={plan}
                             options={options}
@@ -160,7 +161,7 @@ export default function BackupPlanPage({
                                 : ''}
                         </p>
                     ) : (
-                        <ul className="divide-y rounded-xl border">
+                        <ul className="divide-y rounded-xl border bg-card shadow-card">
                             {backups.map((backup) => (
                                 <BackupRow
                                     key={backup.id}

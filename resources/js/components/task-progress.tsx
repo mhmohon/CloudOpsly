@@ -66,7 +66,10 @@ export function StepList({ steps }: Readonly<{ steps: TaskDetail['steps'] }>) {
     ).length;
 
     return (
-        <section aria-label="Steps" className="h-fit rounded-xl border p-4">
+        <section
+            aria-label="Steps"
+            className="h-fit rounded-xl border bg-card p-4 shadow-card"
+        >
             <h2 className="mb-3 flex items-baseline justify-between text-sm font-medium">
                 Steps
                 <span className="text-xs font-normal text-muted-foreground tabular-nums">

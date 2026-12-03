@@ -13,6 +13,7 @@ import {
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Spinner } from '@/components/ui/spinner';
+import { RevealText } from '@/components/reveal-text';
 import { cn } from '@/lib/utils';
 import { create, index, store } from '@/routes/servers';
 import type { SoftwareOptions } from '@/types';
@@ -64,8 +65,8 @@ export default function ServersCreate({
                 className="mx-auto flex w-full max-w-2xl flex-col gap-8 p-4 md:p-6"
             >
                 <header className="space-y-1">
-                    <h1 className="text-xl font-semibold tracking-tight">
-                        Connect a server
+                    <h1 className="text-[26px] leading-tight font-semibold tracking-[-0.025em] md:text-[30px]">
+                        <RevealText text="Connect a server" />
                     </h1>
                     <p className="text-sm text-muted-foreground">
                         Use a fresh Ubuntu 22.04, 24.04 or 26.04 server from any

@@ -82,7 +82,7 @@ export default function BackupStorageSettings({
                             backup plan under Backups.
                         </p>
                     ) : (
-                        <ul className="divide-y rounded-xl border">
+                        <ul className="divide-y rounded-xl border bg-card shadow-card">
                             {storages.map((storage) => (
                                 <li
                                     key={storage.id}

@@ -204,7 +204,7 @@ export function RepositoryPicker({
         const [owner, name] = selected.full_name.split('/');
 
         return (
-            <div className="flex items-center gap-3 rounded-xl border p-3">
+            <div className="flex items-center gap-3 rounded-xl border bg-card p-3 shadow-card">
                 <RepoIcon />
                 <div className="min-w-0 flex-1">
                     <p className="truncate text-sm">
@@ -233,7 +233,7 @@ export function RepositoryPicker({
     }
 
     return (
-        <section className="overflow-hidden rounded-xl border">
+        <section className="overflow-hidden rounded-xl border bg-card shadow-card">
             <header className="flex items-start gap-3 border-b bg-muted/30 p-4">
                 <span className="grid size-10 shrink-0 place-items-center rounded-lg border bg-background">
                     <Rocket className="size-5" aria-hidden />

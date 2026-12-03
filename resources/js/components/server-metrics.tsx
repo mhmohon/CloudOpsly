@@ -81,7 +81,7 @@ export function ServerMetrics({ serverId }: Readonly<{ serverId: number }>) {
     const points = data?.points ?? [];
 
     return (
-        <section className="rounded-xl border p-5 [--viz-series:#257de0] lg:col-span-2 dark:[--viz-series:#338ced]">
+        <section className="rounded-xl border bg-card p-5 shadow-card [--viz-series:#257de0] lg:col-span-2 dark:[--viz-series:#338ced]">
             <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
                 <h2 className="flex items-center gap-2 font-medium">
                     Monitoring

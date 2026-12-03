@@ -95,7 +95,7 @@ export default function DatabasesIndex({
                         </p>
                     </div>
                 ) : (
-                    <div className="overflow-x-auto rounded-xl border">
+                    <div className="overflow-x-auto rounded-xl border bg-card shadow-card">
                         <table className="w-full text-sm">
                             <thead className="border-b bg-muted/40 text-left text-xs text-muted-foreground">
                                 <tr>

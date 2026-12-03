@@ -51,7 +51,7 @@ export default function SshKeys({ keys, servers }: Readonly<Props>) {
                             below.
                         </p>
                     ) : (
-                        <ul className="divide-y rounded-xl border">
+                        <ul className="divide-y rounded-xl border bg-card shadow-card">
                             {keys.map((key) => (
                                 <li
                                     key={key.id}

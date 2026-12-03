@@ -6,10 +6,12 @@ import { ServerStatusBadge } from '@/components/server-status-badge';
 import { Button } from '@/components/ui/button';
 import { create, index, show } from '@/routes/servers';
 import type { ServerListItem } from '@/types';
+import { useMagnetic } from '@/hooks/use-magnetic';
 
 export default function ServersIndex({
     servers,
 }: Readonly<{ servers: ServerListItem[] }>) {
+    const cta = useMagnetic<HTMLButtonElement>();
     const isAdmin = useIsAdmin();
     return (
         <>
@@ -21,7 +23,7 @@ export default function ServersIndex({
                         description="Ubuntu servers the panel manages over SSH."
                     />
                     {isAdmin && servers.length > 0 && (
-                        <Button asChild>
+                        <Button asChild ref={cta}>
                             <Link href={create()}>
                                 <Plus aria-hidden />
                                 Connect server
@@ -56,7 +58,7 @@ export default function ServersIndex({
                             <li key={server.id}>
                                 <Link
                                     href={show(server.id)}
-                                    className="flex h-full flex-col gap-3 rounded-xl border p-4 transition-colors hover:bg-muted/40 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                                    className="flex h-full flex-col gap-3 rounded-xl border bg-card p-4 shadow-card transition-[background-color,box-shadow,transform] duration-300 ease-(--ease-out-soft) hover:-translate-y-0.5 hover:bg-accent/40 hover:shadow-card-lg focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
                                 >
                                     <div className="flex items-start justify-between gap-3">
                                         <div className="min-w-0">

@@ -49,7 +49,7 @@ export default function Backups({ plans, ...options }: Readonly<Props>) {
                 </div>
 
                 {plans.length > 0 && (
-                    <ul className="divide-y rounded-xl border">
+                    <ul className="divide-y rounded-xl border bg-card shadow-card">
                         {plans.map((plan) => (
                             <li key={plan.id}>
                                 <Link
@@ -112,7 +112,7 @@ export default function Backups({ plans, ...options }: Readonly<Props>) {
                 )}
 
                 {isAdmin && creating && (
-                    <section className="space-y-4 rounded-xl border p-5">
+                    <section className="space-y-4 rounded-xl border bg-card p-5 shadow-card">
                         <h2 className="font-medium">New backup plan</h2>
                         {options.servers.length === 0 ? (
                             <p className="text-sm text-muted-foreground">

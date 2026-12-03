@@ -96,7 +96,7 @@ export default function Team({
                         description="Everyone here shares this panel's servers and sites."
                     />
 
-                    <ul className="divide-y rounded-xl border">
+                    <ul className="divide-y rounded-xl border bg-card shadow-card">
                         {members.map((member) => (
                             <li
                                 key={member.id}
@@ -261,7 +261,7 @@ export default function Team({
                                 <h3 className="text-sm font-medium">
                                     Waiting to join
                                 </h3>
-                                <ul className="divide-y rounded-xl border">
+                                <ul className="divide-y rounded-xl border bg-card shadow-card">
                                     {invitations.map((invitation) => (
                                         <li
                                             key={invitation.id}

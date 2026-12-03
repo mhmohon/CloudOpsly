@@ -24,6 +24,7 @@ import { Label } from '@/components/ui/label';
 import { NativeSelect } from '@/components/ui/native-select';
 import { Spinner } from '@/components/ui/spinner';
 import { Textarea } from '@/components/ui/textarea';
+import { RevealText } from '@/components/reveal-text';
 import { cn, firstError } from '@/lib/utils';
 import { inspect } from '@/routes/github';
 import { create as createServer } from '@/routes/servers';
@@ -265,8 +266,8 @@ export default function SitesCreate({
                 className="mx-auto flex w-full max-w-3xl flex-col gap-8 p-4 md:p-6"
             >
                 <header className="space-y-1">
-                    <h1 className="text-xl font-semibold tracking-tight">
-                        New site
+                    <h1 className="text-[26px] leading-tight font-semibold tracking-[-0.025em] md:text-[30px]">
+                        <RevealText text="New site" />
                     </h1>
                     <p className="text-sm text-muted-foreground">
                         Pick a repository and a domain. The panel creates the
@@ -278,7 +279,7 @@ export default function SitesCreate({
                 <div
                     role="tablist"
                     aria-label="Source"
-                    className="grid grid-cols-2 gap-1 rounded-xl border p-1"
+                    className="grid grid-cols-2 gap-1 rounded-xl border bg-secondary p-1"
                 >
                     {(
                         [
