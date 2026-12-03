@@ -56,7 +56,26 @@ it('reads and saves the environment file', function () {
     $this->put(route('sites.environment.update', $site), ['contents' => "APP_NAME=New\n"])->assertRedirect();
     $script = Task::sole()->script;
     expect($script)->toContain("APP_NAME=New\n")
-        ->and($script)->toContain('php artisan optimize');
+        ->and($script)->toContain('as_site php artisan optimize:clear')
+        ->and($script)->toContain('as_site php artisan config:cache')
+        ->and(strpos($script, 'optimize:clear'))->toBeLessThan(strpos($script, 'config:cache'));
+});
+
+it('runs only the cache steps chosen when saving the environment', function () {
+    $site = Site::factory()->create();
+
+    $this->put(route('sites.environment.update', $site), ['contents' => "A=1\n", 'clear_caches' => false, 'cache_config' => true])->assertRedirect();
+    $script = Task::latest('id')->first()->script;
+    expect($script)->toContain('php artisan config:cache')->and($script)->not->toContain('optimize:clear');
+
+    $this->put(route('sites.environment.update', $site), ['contents' => "A=1\n", 'clear_caches' => true, 'cache_config' => false])->assertRedirect();
+    $script = Task::latest('id')->first()->script;
+    expect($script)->toContain('php artisan optimize:clear')->and($script)->not->toContain('config:cache');
+
+    $this->put(route('sites.environment.update', $site), ['contents' => "A=1\n", 'clear_caches' => false, 'cache_config' => false])->assertRedirect();
+    $script = Task::latest('id')->first()->script;
+    expect($script)->not->toContain('optimize:clear')->and($script)->not->toContain('config:cache')
+        ->and($script)->toContain('The site is using the new settings.');
 });
 
 it('removes the Nginx logs of the site and of every domain it had before', function () {

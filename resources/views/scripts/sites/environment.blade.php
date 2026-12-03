@@ -17,9 +17,13 @@ if [ ! -e "$SITE_ROOT/current" ]; then
     exit 0
 fi
 
-@if ($type->value === 'laravel')
-step "Reloading the configuration"
-(cd "$SITE_ROOT/current" && as_site php artisan optimize)
+@if ($type->value === 'laravel' && $clearCaches)
+step "Clearing the caches"
+(cd "$SITE_ROOT/current" && as_site php artisan optimize:clear)
+@endif
+@if ($type->value === 'laravel' && $cacheConfig)
+step "Caching the configuration"
+(cd "$SITE_ROOT/current" && as_site php artisan config:cache)
 @endif
 @include('scripts.sites.partials.reload')
 echo "The site is using the new settings."

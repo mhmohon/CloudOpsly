@@ -2,6 +2,7 @@ import { Form, Head, Link, router, useForm, usePoll } from '@inertiajs/react';
 import {
     AlertTriangle,
     Check,
+    CircleAlert,
     Copy,
     ExternalLink,
     Eye,
@@ -13,6 +14,7 @@ import {
     RotateCcw,
     RotateCw,
     ShieldCheck,
+    ShieldOff,
     Terminal,
     Trash2,
     X,
@@ -142,14 +144,18 @@ type RedisDetails = {
     status: 'creating' | 'active' | 'failed' | 'removing';
 };
 
-type Tab =
-    | 'wordpress'
-    | 'deployments'
-    | 'settings'
-    | 'environment'
-    | 'processes'
-    | 'commands'
-    | 'logs';
+const TABS = [
+    'overview',
+    'wordpress',
+    'deployments',
+    'settings',
+    'environment',
+    'processes',
+    'commands',
+    'logs',
+] as const;
+
+type Tab = (typeof TABS)[number];
 
 export default function SiteShow(props: Readonly<Props>) {
     const isAdmin = useIsAdmin();
@@ -160,9 +166,49 @@ export default function SiteShow(props: Readonly<Props>) {
         deployments,
         recentTasks,
     } = props;
-    const [tab, setTab] = useState<Tab>(
-        site.type === 'wordpress' ? 'wordpress' : 'deployments',
-    );
+    const [tab, setTab] = useState<Tab>(() => {
+        const fromHash =
+            typeof window === 'undefined' ? '' : window.location.hash.slice(1);
+
+        const available: Record<Tab, boolean> = {
+            overview: true,
+            wordpress: site.type === 'wordpress',
+            deployments: true,
+            settings: true,
+            environment: site.has_environment,
+            processes: site.uses_releases,
+            commands: true,
+            logs: true,
+        };
+
+        return (TABS as readonly string[]).includes(fromHash) &&
+            available[fromHash as Tab]
+            ? (fromHash as Tab)
+            : 'overview';
+    });
+
+    const openTab = setTab;
+
+    // Keep the open tab in the address (#environment), so a reload or a shared link
+    // opens it. A save redirects back without the hash, so put it back after each visit.
+    useEffect(() => {
+        const sync = () => {
+            const hash = tab === 'overview' ? '' : `#${tab}`;
+
+            if (window.location.hash !== hash) {
+                window.history.replaceState(
+                    window.history.state,
+                    '',
+                    `${window.location.pathname}${window.location.search}${hash}`,
+                );
+            }
+        };
+
+        sync();
+
+        // A save on this page fires no "navigate", only "finish", after the address is written.
+        return router.on('finish', sync);
+    }, [tab]);
     const [selectedDeployment, setSelectedDeployment] = useState<number | null>(
         null,
     );
@@ -203,6 +249,7 @@ export default function SiteShow(props: Readonly<Props>) {
     }, [busy, start, stop]);
 
     const tabs: [Tab, string, number?][] = [
+        ['overview', 'Overview'],
         ...(site.type === 'wordpress'
             ? ([['wordpress', 'WordPress']] as [Tab, string][])
             : []),
@@ -234,7 +281,11 @@ export default function SiteShow(props: Readonly<Props>) {
             <div className="flex flex-1 flex-col gap-4">
                 <Header site={site} />
 
-                <Facts site={site} deployments={deployments} />
+                <Facts
+                    site={site}
+                    deployments={deployments}
+                    database={props.database}
+                />
 
                 {setupTask && site.status !== 'active' && (
                     <SetupProgress site={site} task={setupTask} />
@@ -250,21 +301,20 @@ export default function SiteShow(props: Readonly<Props>) {
                                 )}
                                 onOpen={(id) => {
                                     setSelectedDeployment(id);
-                                    setTab('deployments');
+                                    openTab('deployments');
                                 }}
                             />
                         )}
 
-                        <Overview {...props} />
-
                         <TabBar
                             tabs={tabs}
                             value={tab}
-                            onChange={setTab}
+                            onChange={openTab}
                             label="Site sections"
                         />
 
                         <div ref={tabPanel} className="contents">
+                            {tab === 'overview' && <Overview {...props} />}
                             {tab === 'wordpress' && (
                                 <WordPressTools
                                     site={site}
@@ -305,10 +355,7 @@ export default function SiteShow(props: Readonly<Props>) {
                                 </div>
                             )}
                             {tab === 'environment' && (
-                                <Panel
-                                    title="Environment"
-                                    description="The site's .env file."
-                                >
+                                <Panel title="Environment">
                                     <Environment site={site} />
                                 </Panel>
                             )}
@@ -422,69 +469,156 @@ function Header({ site }: Readonly<{ site: SiteDetail }>) {
     );
 }
 
-/** The few facts people look for first, on sunken tiles under the title. */
+/**
+ * How the site is doing right now, on sunken tiles under the title. The title line
+ * already names the type, runtime, server and branch, so these show live state.
+ */
 function Facts({
     site,
     deployments,
-}: Readonly<{ site: SiteDetail; deployments: DeploymentItem[] }>) {
+    database,
+}: Readonly<{
+    site: SiteDetail;
+    deployments: DeploymentItem[];
+    database: Props['database'];
+}>) {
     const last = deployments[0] ?? null;
-    const facts: { label: string; value: ReactNode }[] = [
-        {
-            label: 'Server',
-            value: site.server ? (
-                <Link
-                    href={showServer(site.server.id)}
-                    className="hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
-                >
-                    {site.server.name}
-                </Link>
-            ) : (
-                '—'
-            ),
-        },
-        site.repository
+    const okIcon = 'size-4 shrink-0 text-ok';
+    const facts: { label: string; value: ReactNode; detail?: ReactNode }[] = [
+        site.ssl_status === 'issued'
             ? {
-                  label: 'Branch',
-                  value: <span className="font-mono">{site.branch}</span>,
+                  label: 'HTTPS',
+                  value: (
+                      <>
+                          <ShieldCheck className={okIcon} aria-hidden /> On
+                      </>
+                  ),
+                  detail: site.ssl_expires_at
+                      ? `Renews itself, valid until ${new Date(site.ssl_expires_at).toLocaleDateString()}`
+                      : 'Renews itself',
               }
-            : { label: 'Type', value: site.type_label },
-        ...(site.php_version
-            ? [{ label: 'PHP', value: site.php_version }]
-            : []),
-        ...(site.node_version
-            ? [{ label: 'Node.js', value: site.node_version }]
-            : []),
-        ...(site.uses_releases
-            ? [
-                  {
-                      label: 'Last deploy',
-                      value: last ? (
-                          <span className="flex flex-wrap items-center gap-2">
-                              {timeAgo(last.created_at)}
-                              <DeploymentStatusBadge status={last.status} />
-                          </span>
+            : site.ssl_status === 'pending'
+              ? {
+                    label: 'HTTPS',
+                    value: (
+                        <>
+                            <Spinner /> Issuing
+                        </>
+                    ),
+                }
+              : {
+                    label: 'HTTPS',
+                    value: (
+                        <>
+                            <ShieldOff
+                                className={cn(
+                                    'size-4 shrink-0',
+                                    site.ssl_status === 'failed'
+                                        ? 'text-err'
+                                        : 'text-muted-foreground',
+                                )}
+                                aria-hidden
+                            />
+                            {site.ssl_status === 'failed' ? 'Failed' : 'Off'}
+                        </>
+                    ),
+                    detail:
+                        site.ssl_status === 'failed'
+                            ? (site.ssl_error ?? 'See Overview to try again')
+                            : 'Turn it on from Overview',
+                },
+        site.uptime === null
+            ? {
+                  label: 'Uptime',
+                  value: 'Not checked',
+                  detail: 'Every 5 minutes',
+              }
+            : site.uptime.status === 'up'
+              ? {
+                    label: 'Uptime',
+                    value: (
+                        <>
+                            <Check className={okIcon} aria-hidden /> Up
+                        </>
+                    ),
+                    detail: `${site.uptime.response_ms !== null ? `${site.uptime.response_ms} ms, ` : ''}${timeAgo(site.uptime.checked_at)}`,
+                }
+              : {
+                    label: 'Uptime',
+                    value: (
+                        <>
+                            <CircleAlert
+                                className="size-4 shrink-0 text-err"
+                                aria-hidden
+                            />{' '}
+                            Down
+                        </>
+                    ),
+                    detail: site.uptime.error,
+                },
+        site.uses_releases
+            ? {
+                  label: 'Last deploy',
+                  value: last ? timeAgo(last.created_at) : 'Not yet',
+                  detail: last ? (
+                      <DeploymentStatusBadge status={last.status} />
+                  ) : undefined,
+              }
+            : {
+                  label: 'Server',
+                  value: site.server ? (
+                      <Link
+                          href={showServer(site.server.id)}
+                          className="truncate hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                      >
+                          {site.server.name}
+                      </Link>
+                  ) : (
+                      '—'
+                  ),
+              },
+        database
+            ? {
+                  label: 'Database',
+                  value: (
+                      <span className="truncate font-mono text-[14px]">
+                          {database.name}
+                      </span>
+                  ),
+                  detail:
+                      database.status === 'active' ? (
+                          <Link
+                              href={showDatabase(database.id)}
+                              className="font-semibold text-lime-text hover:underline"
+                          >
+                              Browse {database.engine}
+                          </Link>
                       ) : (
-                          'Not yet'
+                          database.engine
                       ),
-                  },
-              ]
-            : []),
+              }
+            : { label: 'Database', value: 'None' },
     ];
 
     return (
-        <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+        <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
             {facts.map((fact) => (
                 <div
                     key={fact.label}
                     data-animate
-                    className="min-w-0 rounded-[14px] bg-secondary p-3.5 shadow-[inset_0_0_0_1px_var(--border)]"
+                    className="min-w-0 rounded-[14px] bg-secondary px-3.5 py-3 shadow-[inset_0_0_0_1px_var(--border)]"
                 >
                     <div className="text-[12px] text-muted-foreground">
                         {fact.label}
                     </div>
-                    <div className="mt-1 truncate text-[17px] font-semibold tracking-[-0.01em]">
+                    <div className="mt-0.5 flex min-w-0 items-center gap-1.5 text-[16px] font-semibold tracking-[-0.01em]">
                         {fact.value}
                     </div>
+                    {fact.detail && (
+                        <div className="mt-0.5 truncate text-[12px] text-muted-foreground">
+                            {fact.detail}
+                        </div>
+                    )}
                 </div>
             ))}
         </div>
@@ -1370,6 +1504,10 @@ function TaskList({
 
 /* Settings ----------------------------------------------------------------- */
 
+/** A checkbox with its label and help on a sunken tile, the whole tile clickable. */
+const optionTile =
+    'flex cursor-pointer items-start gap-3 rounded-[14px] bg-secondary p-3.5 text-[13.5px] shadow-[inset_0_0_0_1px_var(--border)]';
+
 function Settings({
     site,
     onSaved,
@@ -1405,8 +1543,7 @@ function Settings({
     const nodeChanged =
         site.node_version !== null &&
         form.data.node_version !== site.node_version;
-    const tile =
-        'flex cursor-pointer items-start gap-3 rounded-[14px] bg-secondary p-3.5 text-[13.5px] shadow-[inset_0_0_0_1px_var(--border)]';
+    const tile = optionTile;
 
     return (
         <form onSubmit={submit} className="space-y-5">
@@ -1814,6 +1951,9 @@ function Environment({
     const [original, setOriginal] = useState('');
     const [error, setError] = useState<string | null>(null);
     const [saving, setSaving] = useState(false);
+    const [clearCaches, setClearCaches] = useState(true);
+    const [cacheConfig, setCacheConfig] = useState(true);
+    const laravel = site.type === 'laravel';
 
     useEffect(() => {
         fetch(environment(site.id).url, {
@@ -1836,7 +1976,13 @@ function Environment({
         event.preventDefault();
         router.put(
             updateEnvironment(site.id).url,
-            { contents: contents ?? '' },
+            {
+                contents: contents ?? '',
+                ...(laravel && {
+                    clear_caches: clearCaches,
+                    cache_config: cacheConfig,
+                }),
+            },
             {
                 preserveScroll: true,
                 onStart: () => setSaving(true),
@@ -1882,9 +2028,7 @@ function Environment({
                     The site&apos;s{' '}
                     <code className="font-mono text-xs">.env</code>, read live
                     from the server. It is shared by every release.
-                    {site.type === 'laravel'
-                        ? ' Saving re-caches the configuration.'
-                        : ' Saving restarts the app.'}
+                    {!laravel && ' Saving restarts the app.'}
                 </p>
             )}
             <Label htmlFor="env" className="sr-only">
@@ -1897,6 +2041,55 @@ function Environment({
                 className="min-h-96 bg-secondary font-mono text-xs leading-relaxed"
                 spellCheck={false}
             />
+            {laravel && !notLive && (
+                <fieldset className="space-y-2">
+                    <legend className="mb-2 text-[13px] font-semibold">
+                        After saving
+                    </legend>
+                    <div className="grid gap-3 sm:grid-cols-2">
+                        <label className={optionTile}>
+                            <Checkbox
+                                checked={clearCaches}
+                                onCheckedChange={(on) =>
+                                    setClearCaches(on === true)
+                                }
+                                className="mt-0.5"
+                            />
+                            <span>
+                                <span className="font-semibold">
+                                    Clear the caches
+                                </span>
+                                <code className="mt-0.5 block font-mono text-[12px] text-muted-foreground">
+                                    php artisan optimize:clear
+                                </code>
+                            </span>
+                        </label>
+                        <label className={optionTile}>
+                            <Checkbox
+                                checked={cacheConfig}
+                                onCheckedChange={(on) =>
+                                    setCacheConfig(on === true)
+                                }
+                                className="mt-0.5"
+                            />
+                            <span>
+                                <span className="font-semibold">
+                                    Cache the configuration
+                                </span>
+                                <code className="mt-0.5 block font-mono text-[12px] text-muted-foreground">
+                                    php artisan config:cache
+                                </code>
+                            </span>
+                        </label>
+                    </div>
+                    {!cacheConfig && !clearCaches && (
+                        <p className="text-[12.5px] text-muted-foreground">
+                            If the configuration is cached, the site keeps using
+                            the old values until the next deploy.
+                        </p>
+                    )}
+                </fieldset>
+            )}
             <SaveBar
                 dirty={contents !== original}
                 processing={saving}

@@ -194,7 +194,11 @@ final class SiteScripts
         return Script::render('scripts.sites.nginx', self::base($site));
     }
 
-    public static function environment(Site $site, string $contents): Script
+    /**
+     * Saves .env, then on Laravel sites runs `optimize:clear` and/or `config:cache`
+     * in the live release, in that order, so the new values are what the site reads.
+     */
+    public static function environment(Site $site, string $contents, bool $clearCaches = true, bool $cacheConfig = true): Script
     {
         $contents = rtrim(str_replace("\r\n", "\n", $contents))."\n";
 
@@ -202,6 +206,8 @@ final class SiteScripts
             ...self::base($site),
             'contents' => Script::raw(rtrim($contents, "\n")),
             'terminator' => Script::raw('PANEL_ENV_'.Str::upper(Str::random(16))),
+            'clearCaches' => $clearCaches,
+            'cacheConfig' => $cacheConfig,
         ]);
     }
 

@@ -223,8 +223,18 @@ class SiteActionController extends Controller
         $this->ensureEditable($site);
         abort_unless($site->type->hasEnvironment(), 404);
 
-        $contents = $request->validate(['contents' => ['present', 'nullable', 'string', 'max:65000']])['contents'] ?? '';
-        $manager->writeEnvironment($site, $contents, $request->user());
+        $contents = $request->validate([
+            'contents' => ['present', 'nullable', 'string', 'max:65000'],
+            'clear_caches' => ['sometimes', 'boolean'],
+            'cache_config' => ['sometimes', 'boolean'],
+        ])['contents'] ?? '';
+        $manager->writeEnvironment(
+            $site,
+            $contents,
+            $request->user(),
+            clearCaches: $request->boolean('clear_caches', true),
+            cacheConfig: $request->boolean('cache_config', true),
+        );
 
         Inertia::flash('toast', ['type' => 'success', 'message' => $site->status === SiteStatus::Failed
             ? 'Saving the environment. Try the setup again to use it.'

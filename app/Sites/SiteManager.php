@@ -228,13 +228,13 @@ class SiteManager
         );
     }
 
-    public function writeEnvironment(Site $site, string $contents, ?User $user = null): Task
+    public function writeEnvironment(Site $site, string $contents, ?User $user = null, bool $clearCaches = true, bool $cacheConfig = true): Task
     {
         // After a failed setup the save shares the server's lock with the setup task,
         // so a retry started right after it always sees the saved file.
         $beforeRetry = $site->status === SiteStatus::Failed;
 
-        return $this->queue($site, 'Update environment for '.$site->domain, SiteScripts::environment($site, $contents), null, 'environment', $user, serverLock: $beforeRetry);
+        return $this->queue($site, 'Update environment for '.$site->domain, SiteScripts::environment($site, $contents, $clearCaches, $cacheConfig), null, 'environment', $user, serverLock: $beforeRetry);
     }
 
     public function syncDaemons(Site $site, ?User $user = null): Task
