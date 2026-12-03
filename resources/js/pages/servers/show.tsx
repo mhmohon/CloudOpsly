@@ -1187,6 +1187,12 @@ function Stats({
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [server.id]);
 
+    // /boot and /boot/efi are small, rarely change and only add noise here; the Storage
+    // tab still lists them, and disk alerts still watch them.
+    const shownDisks = (stats?.disks ?? []).filter(
+        (disk) => disk.mount !== '/boot' && !disk.mount.startsWith('/boot/'),
+    );
+
     return (
         <Panel
             title="Resources"
@@ -1240,8 +1246,8 @@ function Stats({
                             unit="GB"
                         />
                     )}
-                    {stats.disks && stats.disks.length > 0 ? (
-                        stats.disks.map((disk) => (
+                    {shownDisks.length > 0 ? (
+                        shownDisks.map((disk) => (
                             <Meter
                                 key={disk.mount}
                                 label={
