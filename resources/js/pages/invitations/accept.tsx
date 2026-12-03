@@ -14,6 +14,7 @@ type Props = {
     token: string;
     email: string | null;
     role: string | null;
+    newWorkspace: boolean;
     inviter: string | null;
     invalid: boolean;
     passwordRules: string;
@@ -23,6 +24,7 @@ export default function AcceptInvitation({
     token,
     email,
     role,
+    newWorkspace,
     inviter,
     invalid,
     passwordRules,
@@ -69,13 +71,24 @@ export default function AcceptInvitation({
                     className="mt-px size-4 shrink-0 text-lime-text"
                     aria-hidden
                 />
-                <span>
-                    {inviter ?? 'An admin'} invited you as{' '}
-                    <span className="font-semibold text-foreground">
-                        {role}
+                {newWorkspace ? (
+                    <span>
+                        {inviter ?? 'An admin'} invited you to{' '}
+                        <span className="font-semibold text-foreground">
+                            a workspace of your own
+                        </span>
+                        , for your own servers, sites and GitHub. Nobody else
+                        sees them.
                     </span>
-                    .
-                </span>
+                ) : (
+                    <span>
+                        {inviter ?? 'An admin'} invited you as{' '}
+                        <span className="font-semibold text-foreground">
+                            {role}
+                        </span>
+                        .
+                    </span>
+                )}
             </p>
             <Form
                 {...accept.form(token)}

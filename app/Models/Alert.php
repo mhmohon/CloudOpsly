@@ -16,6 +16,16 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  */
 class Alert extends Model
 {
+    protected static function booted(): void
+    {
+        // An alert is about a server, a site, or both: it belongs to their workspace.
+        static::addGlobalScope('workspace', function (Builder $query) {
+            if (Workspace::currentId() !== null) {
+                $query->where(fn (Builder $query) => $query->whereHas('server')->orWhereHas('site'));
+            }
+        });
+    }
+
     public const CRITICAL = 'critical';
 
     public const WARNING = 'warning';
@@ -53,6 +63,14 @@ class Alert extends Model
     public function isOpen(): bool
     {
         return $this->resolved_at === null;
+    }
+
+    /**
+     * The workspace whose servers or sites the alert is about.
+     */
+    public function workspaceId(): ?int
+    {
+        return $this->server->workspace_id ?? $this->site?->server->workspace_id;
     }
 
     /** @return BelongsTo<Server, $this> */

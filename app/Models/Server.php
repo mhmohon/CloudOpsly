@@ -27,10 +27,13 @@ use Illuminate\Support\Str;
  */
 class Server extends Model
 {
+    use Concerns\BelongsToWorkspace;
+
     /** @use HasFactory<ServerFactory> */
     use HasFactory;
 
     protected $fillable = [
+        'workspace_id',
         'name',
         'ip_address',
         'ssh_port',

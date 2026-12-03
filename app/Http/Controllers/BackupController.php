@@ -12,6 +12,7 @@ use App\Models\BackupStorage;
 use App\Models\Database;
 use App\Models\Server;
 use App\Models\Site;
+use App\Models\Workspace;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -122,9 +123,10 @@ class BackupController extends Controller
     private function validated(Request $request, ?BackupPlan $plan = null): array
     {
         $input = $request->validate([
-            'name' => ['required', 'string', 'max:100', Rule::unique('backup_plans', 'name')->ignore($plan?->id)],
-            'server_id' => ['required', 'integer', Rule::exists('servers', 'id')],
-            'backup_storage_id' => ['required', 'integer', Rule::exists('backup_storages', 'id')],
+            'name' => ['required', 'string', 'max:100', Rule::unique('backup_plans', 'name')->ignore($plan?->id)
+                ->whereIn('server_id', Server::query()->pluck('id')->all())],
+            'server_id' => ['required', 'integer', Rule::exists('servers', 'id')->where('workspace_id', Workspace::requireCurrentId())],
+            'backup_storage_id' => ['required', 'integer', Rule::exists('backup_storages', 'id')->where('workspace_id', Workspace::requireCurrentId())],
             'databases' => ['array'],
             'databases.*' => ['integer'],
             'sites' => ['array'],

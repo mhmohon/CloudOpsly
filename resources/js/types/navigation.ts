@@ -13,6 +13,8 @@ export type NavItem = {
     isActive?: boolean;
     /** Shown only to owners and admins. */
     adminOnly?: boolean;
+    /** Only for owners and admins of the panel owner's workspace. */
+    panelAdminOnly?: boolean;
     /** A count shown beside the title, such as open alerts. */
     badge?: number;
     /** A green "Live" chip beside the title, while something runs. */

@@ -24,6 +24,7 @@ class TeamInvitation extends Mailable
         return new Content(markdown: 'mail.team-invitation', with: [
             'inviter' => $this->invitation->inviter->name ?? 'An admin',
             'role' => $this->invitation->role->label(),
+            'newWorkspace' => $this->invitation->new_workspace,
             'days' => Invitation::VALID_DAYS,
         ]);
     }

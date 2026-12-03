@@ -9,6 +9,7 @@ use App\Enums\DatabaseEngine;
 use App\Enums\ServerStatus;
 use App\Models\Database;
 use App\Models\Server;
+use App\Models\Workspace;
 use App\Ssh\SshException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -51,7 +52,7 @@ class DatabaseController extends Controller
     public function store(Request $request, DatabaseManager $manager): RedirectResponse
     {
         $input = $request->validate([
-            'server_id' => ['required', 'integer', Rule::exists('servers', 'id')->where('status', ServerStatus::Active->value)],
+            'server_id' => ['required', 'integer', Rule::exists('servers', 'id')->where('status', ServerStatus::Active->value)->where('workspace_id', Workspace::requireCurrentId())],
             'engine' => ['required', Rule::enum(DatabaseEngine::class)],
             'name' => [
                 'required', 'string', 'regex:/^[a-z][a-z0-9_]{1,31}$/',

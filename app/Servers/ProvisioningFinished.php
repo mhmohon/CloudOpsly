@@ -46,7 +46,7 @@ final class ProvisioningFinished implements TaskCallback
             Log::warning("Server {$server->id} is ready, but its stats could not be read.", ['exception' => $e]);
         }
 
-        if (SshKey::query()->exists()) {
+        if (SshKey::query()->inWorkspace((int) $server->workspace_id)->exists()) {
             SshKeySync::queue($server, $task->user);
         }
     }

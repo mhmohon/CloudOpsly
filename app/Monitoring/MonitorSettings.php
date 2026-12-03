@@ -3,9 +3,11 @@
 namespace App\Monitoring;
 
 use App\Models\Setting;
+use App\Models\Workspace;
 
 /**
- * What the monitor checks and who it tells. Kept as one JSON setting.
+ * What the monitor checks and who it tells, for each workspace. Kept as one JSON setting.
+ * Without a workspace: the current person's, or outside a request the primary one.
  *
  * @phpstan-type Values array{enabled: bool, disk: int, memory: int, cpu: int, ssl_days: int, notify: bool}
  */
@@ -29,9 +31,9 @@ final class MonitorSettings
     /**
      * @return Values
      */
-    public static function all(): array
+    public static function all(?int $workspaceId = null): array
     {
-        $saved = json_decode((string) Setting::get(self::KEY), true);
+        $saved = json_decode((string) Setting::get(Setting::workspaceKey(self::KEY, $workspaceId)), true);
 
         /** @var Values */
         return [...self::DEFAULTS, ...(is_array($saved) ? array_intersect_key($saved, self::DEFAULTS) : [])];
@@ -40,13 +42,26 @@ final class MonitorSettings
     /**
      * @param  array<string, mixed>  $values
      */
-    public static function save(array $values): void
+    public static function save(array $values, ?int $workspaceId = null): void
     {
-        Setting::put(self::KEY, (string) json_encode([...self::all(), ...array_intersect_key($values, self::DEFAULTS)]));
+        Setting::put(Setting::workspaceKey(self::KEY, $workspaceId), (string) json_encode([...self::all($workspaceId), ...array_intersect_key($values, self::DEFAULTS)]));
     }
 
-    public static function get(string $key): mixed
+    /**
+     * The workspaces with monitoring turned on.
+     *
+     * @return list<int>
+     */
+    public static function watchedWorkspaces(): array
     {
-        return self::all()[$key];
+        return array_values(Workspace::query()->orderBy('id')->get()
+            ->filter(fn (Workspace $workspace) => (bool) self::get('enabled', $workspace->id))
+            ->map(fn (Workspace $workspace) => $workspace->id)
+            ->all());
+    }
+
+    public static function get(string $key, ?int $workspaceId = null): mixed
+    {
+        return self::all($workspaceId)[$key];
     }
 }

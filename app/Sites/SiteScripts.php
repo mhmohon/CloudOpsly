@@ -87,7 +87,7 @@ final class SiteScripts
             'issueSsl' => $issueSsl,
             'wordpress' => $wordpress,
             // The site user gets the keys from Settings, so people can log in as it.
-            'sshKeys' => SshKey::lines(),
+            'sshKeys' => SshKey::lines((int) $site->server->workspace_id),
         ], $resumeFrom);
     }
 

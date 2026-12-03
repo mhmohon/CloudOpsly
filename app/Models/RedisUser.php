@@ -18,6 +18,11 @@ use Illuminate\Support\Str;
  */
 class RedisUser extends Model
 {
+    use Concerns\BelongsToWorkspaceThrough;
+
+    /** The parent that decides which workspace a row belongs to. */
+    public const WORKSPACE_THROUGH = 'server';
+
     /** @use HasFactory<RedisUserFactory> */
     use HasFactory;
 

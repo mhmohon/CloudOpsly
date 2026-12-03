@@ -6,7 +6,8 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Str;
 
 /**
- * Panel-wide settings, such as the public URL GitHub sends webhooks to.
+ * Panel-wide settings, such as the public URL GitHub sends webhooks to, and each
+ * workspace's own settings, stored under keys that start with the workspace.
  */
 class Setting extends Model
 {
@@ -28,6 +29,17 @@ class Setting extends Model
     public static function put(string $key, ?string $value): void
     {
         self::query()->updateOrCreate(['key' => $key], ['value' => $value]);
+    }
+
+    /**
+     * The key a workspace's own setting is stored under. Without a workspace: the
+     * current person's, or outside a request the primary one.
+     */
+    public static function workspaceKey(string $key, ?int $workspaceId = null): string
+    {
+        $workspaceId ??= Workspace::currentId() ?? Workspace::primaryId();
+
+        return "workspace:{$workspaceId}:{$key}";
     }
 
     /**

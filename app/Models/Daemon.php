@@ -10,6 +10,11 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  */
 class Daemon extends Model
 {
+    use Concerns\BelongsToWorkspaceThrough;
+
+    /** The parent that decides which workspace a row belongs to. */
+    public const WORKSPACE_THROUGH = 'site';
+
     protected $fillable = ['site_id', 'command', 'processes', 'status'];
 
     protected function casts(): array

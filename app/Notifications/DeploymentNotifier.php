@@ -20,7 +20,7 @@ class DeploymentNotifier
 {
     public function notify(Deployment $deployment): void
     {
-        $settings = NotificationSettings::load();
+        $settings = NotificationSettings::load($deployment->site->server->workspace_id);
 
         if (! $settings->hasChannels() || ! $this->wanted($deployment, $settings)) {
             return;

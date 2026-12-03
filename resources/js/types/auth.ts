@@ -17,6 +17,8 @@ export type Auth = {
     user: User;
     /** Owners and admins: they add, remove and wipe servers, and manage settings and the team. */
     isAdmin: boolean;
+    /** Owners and admins of the panel owner's workspace: they also see the queue. */
+    isPanelAdmin: boolean;
 };
 
 export type Passkey = {

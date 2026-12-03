@@ -7,6 +7,7 @@ use App\Http\Controllers\Controller;
 use App\Mail\TeamInvitation;
 use App\Models\Invitation;
 use App\Models\User;
+use App\Models\Workspace;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
@@ -20,8 +21,9 @@ use Inertia\Response;
 use Throwable;
 
 /**
- * The people who share the panel's servers and sites. Everyone sees the team;
- * owners and admins invite, change roles and remove people.
+ * The people who share a workspace's servers and sites. Everyone sees their team;
+ * owners and admins invite, change roles and remove people. The panel owner can also
+ * invite people to workspaces of their own, which nobody else sees into.
  */
 class TeamController extends Controller
 {
@@ -31,7 +33,21 @@ class TeamController extends Controller
         $me = $request->user();
 
         return Inertia::render('settings/team', [
-            'members' => User::query()->orderByRaw("case role when 'owner' then 0 when 'admin' then 1 else 2 end")->orderBy('name')->get()
+            'workspace' => $me->workspace?->only('name', 'primary'),
+            'canInviteWorkspace' => $me->isPanelOwner(),
+            // The panel owner sees the other workspaces, but not into them.
+            'workspaces' => $me->isPanelOwner()
+                ? Workspace::query()->whereKeyNot($me->workspace_id)->withCount(['users', 'servers'])->orderBy('name')->get()
+                    ->map(fn (Workspace $workspace) => [
+                        'id' => $workspace->id,
+                        'name' => $workspace->name,
+                        'owner' => $workspace->users()->where('role', UserRole::Owner->value)->value('email'),
+                        'members' => $workspace->users_count,
+                        'servers' => $workspace->servers_count,
+                        'created' => $workspace->created_at?->diffForHumans(),
+                    ])
+                : [],
+            'members' => User::query()->where('workspace_id', $me->workspace_id)->orderByRaw("case role when 'owner' then 0 when 'admin' then 1 else 2 end")->orderBy('name')->get()
                 ->map(fn (User $user) => [
                     'id' => $user->id,
                     'name' => $user->name,
@@ -45,6 +61,7 @@ class TeamController extends Controller
                     'id' => $invitation->id,
                     'email' => $invitation->email,
                     'role' => $invitation->role->value,
+                    'new_workspace' => $invitation->new_workspace,
                     'invited_by' => $invitation->inviter?->name,
                     'expired' => $invitation->isExpired(),
                     'expires' => $invitation->expires_at->diffForHumans(),
@@ -59,24 +76,50 @@ class TeamController extends Controller
     {
         Gate::authorize('admin');
 
+        $separate = $request->boolean('new_workspace');
+
+        if ($separate) {
+            Gate::authorize('panel-owner');
+        }
+
         $input = $request->validate([
             'email' => ['required', 'email', 'max:255'],
-            'role' => ['required', Rule::enum(UserRole::class)->only(UserRole::assignable())],
+            'role' => [Rule::requiredIf(! $separate), 'nullable', Rule::enum(UserRole::class)->only(UserRole::assignable())],
         ]);
         $email = Str::lower($input['email']);
 
-        if (User::query()->whereRaw('lower(email) = ?', [$email])->exists()) {
-            throw ValidationException::withMessages(['email' => 'This person is already on the team.']);
+        /** @var User $me */
+        $me = $request->user();
+        $existing = User::query()->whereRaw('lower(email) = ?', [$email])->first(['id', 'workspace_id']);
+
+        if ($existing !== null) {
+            throw ValidationException::withMessages(['email' => $existing->workspace_id === $me->workspace_id
+                ? 'This person is already on the team.'
+                : 'This email already has an account on this panel, in another workspace.']);
         }
 
-        return $this->send($request, $email, UserRole::from($input['role']), "Invited {$email}.");
+        if (Invitation::query()->withoutGlobalScope('workspace')->where('email', $email)->where('workspace_id', '!=', $me->workspace_id)->exists()) {
+            throw ValidationException::withMessages(['email' => 'This email is already invited to another workspace.']);
+        }
+
+        return $this->send(
+            $request,
+            $email,
+            $separate ? UserRole::Owner : UserRole::from($input['role']),
+            $separate ? "Invited {$email} to a workspace of their own." : "Invited {$email}.",
+            $separate,
+        );
     }
 
     public function resend(Request $request, Invitation $invitation): RedirectResponse
     {
         Gate::authorize('admin');
 
-        return $this->send($request, $invitation->email, $invitation->role, "Sent a new link to {$invitation->email}. The old one no longer works.");
+        if ($invitation->new_workspace) {
+            Gate::authorize('panel-owner');
+        }
+
+        return $this->send($request, $invitation->email, $invitation->role, "Sent a new link to {$invitation->email}. The old one no longer works.", $invitation->new_workspace);
     }
 
     public function revoke(Invitation $invitation): RedirectResponse
@@ -116,11 +159,11 @@ class TeamController extends Controller
         return back();
     }
 
-    private function send(Request $request, string $email, UserRole $role, string $message): RedirectResponse
+    private function send(Request $request, string $email, UserRole $role, string $message, bool $newWorkspace = false): RedirectResponse
     {
         /** @var User $me */
         $me = $request->user();
-        [$invitation, $token] = Invitation::issue($email, $role, $me);
+        [$invitation, $token] = Invitation::issue($email, $role, $me, $newWorkspace);
         $url = Invitation::url($token);
 
         try {
@@ -142,6 +185,12 @@ class TeamController extends Controller
      */
     private function assertManageable(Request $request, User $user, string $action): void
     {
+        /** @var User $me */
+        $me = $request->user();
+
+        // People in other workspaces are not found from this one.
+        abort_if($user->workspace_id !== $me->workspace_id, 404);
+
         if ($user->isOwner()) {
             abort(403, "You cannot {$action} the owner.");
         }

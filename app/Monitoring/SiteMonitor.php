@@ -30,7 +30,8 @@ class SiteMonitor
     {
         $sites = Site::query()->with('server')
             ->where('status', SiteStatus::Active)
-            ->whereHas('server', fn ($query) => $query->where('status', ServerStatus::Active))
+            ->whereHas('server', fn ($query) => $query->where('status', ServerStatus::Active)
+                ->whereIn('workspace_id', MonitorSettings::watchedWorkspaces()))
             ->get();
 
         foreach ($sites->chunk(20) as $chunk) {
@@ -126,7 +127,7 @@ class SiteMonitor
 
         $days = (int) floor(now()->diffInDays($expires, false));
 
-        if ($days >= MonitorSettings::get('ssl_days')) {
+        if ($days >= MonitorSettings::get('ssl_days', $site->server->workspace_id)) {
             $this->alerts->resolve($key);
 
             return;

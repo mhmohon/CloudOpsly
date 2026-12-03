@@ -32,11 +32,13 @@ class AlertNotifier
      */
     private function send(Alert $alert, bool $resolved): array
     {
-        if (! MonitorSettings::get('notify')) {
+        $workspaceId = $alert->workspaceId();
+
+        if (! MonitorSettings::get('notify', $workspaceId)) {
             return [];
         }
 
-        $settings = NotificationSettings::load();
+        $settings = NotificationSettings::load($workspaceId);
 
         if (! $settings->hasChannels()) {
             return [];

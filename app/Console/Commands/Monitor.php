@@ -9,6 +9,7 @@ use App\Jobs\WatchPushes;
 use App\Models\Alert;
 use App\Models\Server;
 use App\Models\ServerMetric;
+use App\Models\Workspace;
 use App\Monitoring\MonitorSettings;
 use Illuminate\Console\Command;
 
@@ -33,13 +34,15 @@ class Monitor extends Command
         ServerMetric::query()->where('created_at', '<', now()->subDays(self::KEEP_METRICS_DAYS))->delete();
         Alert::query()->whereNotNull('resolved_at')->where('resolved_at', '<', now()->subDays(self::KEEP_ALERTS_DAYS))->delete();
 
-        if (! MonitorSettings::get('enabled')) {
+        $watched = MonitorSettings::watchedWorkspaces();
+
+        if ($watched === [] && Workspace::query()->exists()) {
             $this->components->info('Monitoring is turned off in Settings.');
 
             return self::SUCCESS;
         }
 
-        $servers = Server::query()->where('status', ServerStatus::Active)->get();
+        $servers = Server::query()->where('status', ServerStatus::Active)->whereIn('workspace_id', $watched)->get();
 
         foreach ($servers as $server) {
             MonitorServer::dispatch($server);

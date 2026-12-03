@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Concerns\PasswordValidationRules;
 use App\Models\Invitation;
 use App\Models\User;
+use App\Models\Workspace;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -14,7 +15,8 @@ use Inertia\Inertia;
 use Inertia\Response;
 
 /**
- * Where an invited person chooses their name and password and joins the team.
+ * Where an invited person chooses their name and password and joins the team, or
+ * starts a workspace of their own.
  */
 class InvitationController extends Controller
 {
@@ -28,6 +30,7 @@ class InvitationController extends Controller
             'token' => $token,
             'email' => $invitation?->email,
             'role' => $invitation?->role->label(),
+            'newWorkspace' => $invitation !== null && $invitation->new_workspace,
             'inviter' => $invitation?->inviter?->name,
             'invalid' => $invitation === null,
             'passwordRules' => Password::defaults()->toPasswordRulesString(),
@@ -45,9 +48,13 @@ class InvitationController extends Controller
         ]);
 
         $user = DB::transaction(function () use ($invitation, $input) {
+            $workspaceId = $invitation->new_workspace
+                ? Workspace::query()->create(['name' => "{$input['name']}'s workspace"])->id
+                : $invitation->workspace_id;
+
             $user = User::create(['name' => $input['name'], 'email' => $invitation->email, 'password' => $input['password']]);
             // The link reached them at this address, so it counts as verified.
-            $user->forceFill(['role' => $invitation->role, 'email_verified_at' => now()])->save();
+            $user->forceFill(['role' => $invitation->role, 'workspace_id' => $workspaceId, 'email_verified_at' => now()])->save();
             $invitation->delete();
 
             return $user;

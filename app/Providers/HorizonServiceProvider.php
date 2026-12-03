@@ -23,6 +23,7 @@ class HorizonServiceProvider extends HorizonApplicationServiceProvider
 
     protected function gate(): void
     {
-        Gate::define('viewHorizon', fn (?User $user = null) => $user?->isAdmin() ?? false);
+        // Queued jobs carry every workspace's work, so only the primary workspace's admins see them.
+        Gate::define('viewHorizon', fn (?User $user = null) => $user?->isPanelAdmin() ?? false);
     }
 }

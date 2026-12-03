@@ -9,6 +9,7 @@ use App\Models\GithubApp;
 use App\Models\GithubInstallation;
 use App\Models\Setting;
 use App\Models\Site;
+use App\Models\Workspace;
 use App\Sites\RepositoryInspector;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -16,17 +17,20 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 use Inertia\Response;
 
 class GitHubController extends Controller
 {
-    public function show(): Response
+    public function show(Request $request): Response
     {
         $app = GithubApp::current();
 
         return Inertia::render('settings/github', [
             'publicUrl' => Setting::publicUrl(),
+            // The public URL is the whole panel's, so only the primary workspace's admins change it.
+            'canEditPublicUrl' => $request->user()?->isPanelAdmin() === true,
             'appUrl' => rtrim((string) config('app.url'), '/'),
             'app' => $app?->only('name', 'slug', 'owner_login', 'html_url'),
             'installUrl' => $app !== null ? AppSetup::installUrl($app) : null,
@@ -51,8 +55,20 @@ class GitHubController extends Controller
 
         Setting::put(Setting::PUBLIC_URL, $url === null ? null : rtrim($url, '/'));
 
-        $app = GithubApp::current();
         $message = 'Public URL saved.';
+
+        // Every workspace's app sends its webhooks to the panel's public URL.
+        foreach (GithubApp::query()->withoutGlobalScope('workspace')->when(GithubApp::current(), fn ($query, GithubApp $mine) => $query->whereKeyNot($mine->id))->get() as $other) {
+            if ($url !== null && $other->webhook_secret !== '') {
+                try {
+                    $github->updateWebhookUrl($other, rtrim($url, '/').'/webhooks/github', null);
+                } catch (GitHubException $e) {
+                    Log::warning('Could not update a GitHub App\'s webhook address.', ['app' => $other->slug, 'exception' => $e]);
+                }
+            }
+        }
+
+        $app = GithubApp::current();
 
         if ($app !== null && $url !== null) {
             // An app made while the panel was on localhost has no webhook, and so no secret yet.
@@ -192,7 +208,6 @@ class GitHubController extends Controller
 
         try {
             $count = $setup->syncInstallations($app);
-            Cache::forget('github:repositories');
             Inertia::flash('toast', ['type' => 'success', 'message' => "Connected to {$count} GitHub account".($count === 1 ? '' : 's').'.']);
         } catch (GitHubException $e) {
             Inertia::flash('toast', ['type' => 'error', 'message' => $e->getMessage()]);
@@ -217,7 +232,7 @@ class GitHubController extends Controller
 
     public function repositories(GitHubClient $github): JsonResponse
     {
-        $repositories = Cache::remember('github:repositories', 300, function () use ($github) {
+        $repositories = Cache::remember(GitHubClient::repositoriesCacheKey(Workspace::requireCurrentId()), 300, function () use ($github) {
             $all = [];
 
             foreach (GithubInstallation::all() as $installation) {
@@ -238,7 +253,7 @@ class GitHubController extends Controller
     {
         $input = $request->validate([
             'repository' => ['required', 'string', 'regex:/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/'],
-            'installation_id' => ['nullable', 'integer', 'exists:github_installations,id'],
+            'installation_id' => ['nullable', 'integer', Rule::exists('github_installations', 'id')->where('workspace_id', Workspace::requireCurrentId())],
             'branch' => ['nullable', 'string', 'max:255'],
         ]);
 

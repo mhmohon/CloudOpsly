@@ -31,7 +31,7 @@ import type { NavGroup } from '@/types';
  */
 export function useNavigation(): NavGroup[] {
     const isAdmin = useIsAdmin();
-    const { openAlerts, pulse } = usePage().props;
+    const { openAlerts, pulse, auth } = usePage().props;
 
     const groups: NavGroup[] = [
         {
@@ -68,6 +68,8 @@ export function useNavigation(): NavGroup[] {
                     href: '/horizon',
                     icon: Gauge,
                     adminOnly: true,
+                    // The queue carries every workspace's jobs.
+                    panelAdminOnly: true,
                     external: true,
                 },
             ],
@@ -95,7 +97,11 @@ export function useNavigation(): NavGroup[] {
     return groups
         .map((group) => ({
             ...group,
-            items: group.items.filter((item) => isAdmin || !item.adminOnly),
+            items: group.items.filter(
+                (item) =>
+                    (isAdmin || !item.adminOnly) &&
+                    (auth.isPanelAdmin || !item.panelAdminOnly),
+            ),
         }))
         .filter((group) => group.items.length > 0);
 }

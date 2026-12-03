@@ -62,7 +62,7 @@ class AutoDeployCheck
         $items = [];
         $repository = (string) $site->repository;
         $expected = Setting::panelUrl().'/webhooks/github';
-        $app = GithubApp::current();
+        $app = GithubApp::forWorkspace((int) $site->server->workspace_id);
 
         if ($app === null || $app->webhook_secret === '') {
             $items[] = self::item('GitHub App', 'failed', $app === null

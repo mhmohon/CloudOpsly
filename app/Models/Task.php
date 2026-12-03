@@ -29,6 +29,11 @@ use InvalidArgumentException;
  */
 class Task extends Model
 {
+    use Concerns\BelongsToWorkspaceThrough;
+
+    /** The parent that decides which workspace a row belongs to. */
+    public const WORKSPACE_THROUGH = 'server';
+
     /** @use HasFactory<TaskFactory> */
     use HasFactory;
 

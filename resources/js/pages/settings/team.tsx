@@ -1,8 +1,10 @@
 import { Form, Head, router } from '@inertiajs/react';
-import { Check, Copy, Mail, RefreshCw, Trash2, X } from 'lucide-react';
+import { Boxes, Check, Copy, Mail, RefreshCw, Trash2, X } from 'lucide-react';
+import { useState } from 'react';
 import InputError from '@/components/input-error';
 import { Monogram } from '@/components/kit/monogram';
 import { Panel, PanelFoot } from '@/components/kit/panel';
+import { Segmented } from '@/components/kit/segmented';
 import { Tag } from '@/components/kit/tag';
 import type { TagTone } from '@/components/kit/tag';
 import { Button } from '@/components/ui/button';
@@ -37,19 +39,32 @@ type Invitation = {
     id: number;
     email: string;
     role: UserRole;
+    new_workspace: boolean;
     invited_by: string | null;
     expired: boolean;
     expires: string;
 };
 
+type OtherWorkspace = {
+    id: number;
+    name: string;
+    owner: string | null;
+    members: number;
+    servers: number;
+    created: string | null;
+};
+
 type Props = {
+    workspace: { name: string; primary: boolean } | null;
+    canInviteWorkspace: boolean;
+    workspaces: OtherWorkspace[];
     members: Member[];
     invitations: Invitation[];
     inviteLink: { email: string; url: string } | null;
 };
 
 const ROLE_HELP: Record<UserRole, string> = {
-    owner: 'Set the panel up. Can do everything.',
+    owner: 'Owns the workspace. Can do everything.',
     admin: 'Can do everything, including adding, removing and wiping servers, and managing the team.',
     user: 'Uses the servers and sites: deploys, commands, logs, environment and databases. Cannot add, remove, wipe or restart servers, delete sites or databases, or change settings.',
 };
@@ -67,12 +82,17 @@ const ROLE_TONE: Record<UserRole, TagTone> = {
 };
 
 export default function Team({
+    workspace,
+    canInviteWorkspace,
+    workspaces,
     members,
     invitations,
     inviteLink,
 }: Readonly<Props>) {
     const isAdmin = useIsAdmin();
     const [copied, copy] = useClipboard();
+    const [access, setAccess] = useState<'team' | 'workspace'>('team');
+    const separate = canInviteWorkspace && access === 'workspace';
 
     function remove(member: Member) {
         if (
@@ -99,8 +119,8 @@ export default function Team({
             <Head title="Team" />
             <div className="grid grid-cols-1 items-start gap-4 xl:grid-cols-12">
                 <Panel
-                    title="Team"
-                    description="Everyone here shares this panel's servers and sites."
+                    title={workspace?.name ?? 'Team'}
+                    description="Everyone here shares this workspace's servers, sites and GitHub. Other workspaces can't see them."
                     action={
                         <span className="text-[12.5px] text-muted-foreground tabular-nums">
                             {members.length}{' '}
@@ -249,6 +269,28 @@ export default function Team({
                             title="Invite someone"
                             description="They get an email with a link to choose their name and password. The link works once, for 7 days."
                         >
+                            {canInviteWorkspace && (
+                                <div className="mb-4 grid gap-2">
+                                    <Segmented
+                                        label="Access"
+                                        options={[
+                                            ['team', 'Join this workspace'],
+                                            [
+                                                'workspace',
+                                                'Their own workspace',
+                                            ],
+                                        ]}
+                                        value={access}
+                                        onChange={setAccess}
+                                        className="w-full [&>button]:flex-1"
+                                    />
+                                    <p className="text-[12.5px] text-muted-foreground">
+                                        {separate
+                                            ? 'They get an empty workspace of their own, with their own servers, sites and GitHub. They can invite their own team. Neither of you sees into the other’s workspace.'
+                                            : 'They share this workspace’s servers, sites and GitHub, with the role you choose.'}
+                                    </p>
+                                </div>
+                            )}
                             {inviteLink && (
                                 <div className="mb-4 space-y-2.5 rounded-[14px] bg-lime-soft p-3.5 text-[13px]">
                                     <p>
@@ -290,7 +332,18 @@ export default function Team({
                             >
                                 {({ processing, errors }) => (
                                     <>
-                                        <div className="grid gap-4 sm:grid-cols-[1fr_8rem] xl:grid-cols-1">
+                                        <input
+                                            type="hidden"
+                                            name="new_workspace"
+                                            value={separate ? '1' : '0'}
+                                        />
+                                        <div
+                                            className={
+                                                separate
+                                                    ? 'grid gap-4'
+                                                    : 'grid gap-4 sm:grid-cols-[1fr_8rem] xl:grid-cols-1'
+                                            }
+                                        >
                                             <div className="grid content-start gap-2">
                                                 <Label htmlFor="invite_email">
                                                     Email
@@ -306,26 +359,28 @@ export default function Team({
                                                     message={errors.email}
                                                 />
                                             </div>
-                                            <div className="grid content-start gap-2">
-                                                <Label htmlFor="invite_role">
-                                                    Role
-                                                </Label>
-                                                <NativeSelect
-                                                    id="invite_role"
-                                                    name="role"
-                                                    defaultValue="user"
-                                                >
-                                                    <option value="user">
-                                                        User
-                                                    </option>
-                                                    <option value="admin">
-                                                        Admin
-                                                    </option>
-                                                </NativeSelect>
-                                                <InputError
-                                                    message={errors.role}
-                                                />
-                                            </div>
+                                            {!separate && (
+                                                <div className="grid content-start gap-2">
+                                                    <Label htmlFor="invite_role">
+                                                        Role
+                                                    </Label>
+                                                    <NativeSelect
+                                                        id="invite_role"
+                                                        name="role"
+                                                        defaultValue="user"
+                                                    >
+                                                        <option value="user">
+                                                            User
+                                                        </option>
+                                                        <option value="admin">
+                                                            Admin
+                                                        </option>
+                                                    </NativeSelect>
+                                                    <InputError
+                                                        message={errors.role}
+                                                    />
+                                                </div>
+                                            )}
                                         </div>
                                         <FormFoot className="mt-5">
                                             <Button
@@ -368,11 +423,11 @@ export default function Team({
                                                     {invitation.email}
                                                 </p>
                                                 <p className="text-[12.5px] text-muted-foreground">
-                                                    {
-                                                        ROLE_LABEL[
-                                                            invitation.role
-                                                        ]
-                                                    }
+                                                    {invitation.new_workspace
+                                                        ? 'Own workspace'
+                                                        : ROLE_LABEL[
+                                                              invitation.role
+                                                          ]}
                                                     {invitation.invited_by &&
                                                         `, invited by ${invitation.invited_by}`}
                                                     {' · '}
@@ -415,6 +470,49 @@ export default function Team({
                                                 >
                                                     <X />
                                                 </Button>
+                                            </div>
+                                        </li>
+                                    ))}
+                                </ul>
+                            </Panel>
+                        )}
+
+                        {canInviteWorkspace && workspaces.length > 0 && (
+                            <Panel
+                                title="Other workspaces"
+                                description="People you invited to workspaces of their own. You can't see their servers or sites."
+                                action={
+                                    <span className="text-[12.5px] text-muted-foreground tabular-nums">
+                                        {workspaces.length}
+                                    </span>
+                                }
+                                flush
+                            >
+                                <ul className="row-list border-t px-5">
+                                    {workspaces.map((other) => (
+                                        <li key={other.id}>
+                                            <Monogram
+                                                name={other.name}
+                                                icon={Boxes}
+                                                round
+                                            />
+                                            <div className="min-w-0 flex-1">
+                                                <p className="truncate text-[13.5px] font-semibold">
+                                                    {other.name}
+                                                </p>
+                                                <p className="truncate text-[12.5px] text-muted-foreground">
+                                                    {other.owner ?? 'No owner'}
+                                                    {' · '}
+                                                    {other.members}{' '}
+                                                    {other.members === 1
+                                                        ? 'person'
+                                                        : 'people'}
+                                                    {', '}
+                                                    {other.servers}{' '}
+                                                    {other.servers === 1
+                                                        ? 'server'
+                                                        : 'servers'}
+                                                </p>
                                             </div>
                                         </li>
                                     ))}

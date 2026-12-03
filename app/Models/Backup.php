@@ -15,6 +15,11 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  */
 class Backup extends Model
 {
+    use Concerns\BelongsToWorkspaceThrough;
+
+    /** The parent that decides which workspace a row belongs to. */
+    public const WORKSPACE_THROUGH = 'server';
+
     public const RUNNING = 'running';
 
     public const SUCCEEDED = 'succeeded';

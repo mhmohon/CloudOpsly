@@ -17,6 +17,11 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  */
 class ServerMetric extends Model
 {
+    use Concerns\BelongsToWorkspaceThrough;
+
+    /** The parent that decides which workspace a row belongs to. */
+    public const WORKSPACE_THROUGH = 'server';
+
     public const UPDATED_AT = null;
 
     protected $fillable = ['server_id', 'cpu', 'memory', 'disk', 'load', 'created_at'];

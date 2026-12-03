@@ -5,11 +5,15 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Model;
 
 /**
- * The panel's own private GitHub App. There is at most one.
+ * A workspace's own private GitHub App, made on the GitHub account of whoever connects it.
+ * A workspace has at most one.
  */
 class GithubApp extends Model
 {
+    use Concerns\BelongsToWorkspace;
+
     protected $fillable = [
+        'workspace_id',
         'app_id',
         'slug',
         'name',
@@ -33,8 +37,18 @@ class GithubApp extends Model
         ];
     }
 
+    /**
+     * The current person's workspace's app. Null outside a logged-in request.
+     */
     public static function current(): ?self
     {
-        return self::query()->latest('id')->first();
+        $workspaceId = Workspace::currentId();
+
+        return $workspaceId === null ? null : self::forWorkspace($workspaceId);
+    }
+
+    public static function forWorkspace(int $workspaceId): ?self
+    {
+        return self::query()->inWorkspace($workspaceId)->latest('id')->first();
     }
 }

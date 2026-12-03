@@ -19,17 +19,17 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
 
 /**
- * Receives GitHub's push, CI and installation events. Nothing is trusted before the
- * signature matches the App's webhook secret.
+ * Receives GitHub's push, CI and installation events for every workspace's App. Nothing is
+ * trusted before the signature matches one App's webhook secret, and that App's workspace
+ * is the only one an event can touch.
  */
 class GitHubWebhookController extends Controller
 {
     public function __invoke(Request $request, Deployer $deployer, AppSetup $setup, Alerts $alerts): JsonResponse
     {
-        $app = GithubApp::current();
-        $signature = (string) $request->header('X-Hub-Signature-256');
+        $app = self::signedBy($request->getContent(), (string) $request->header('X-Hub-Signature-256'));
 
-        if ($app === null || $app->webhook_secret === '' || ! self::validSignature($request->getContent(), $signature, $app->webhook_secret)) {
+        if ($app === null) {
             return response()->json(['message' => 'Invalid signature.'], 401);
         }
 
@@ -38,11 +38,20 @@ class GitHubWebhookController extends Controller
 
         return match ($event) {
             'ping' => response()->json(['message' => 'pong']),
-            'push' => $this->push($payload, $deployer, $alerts),
+            'push' => $this->push($app, $payload, $deployer, $alerts),
             'installation', 'installation_repositories' => $this->installation($app, $setup),
-            'check_suite', 'status' => $this->checks($event, $payload),
+            'check_suite', 'status' => $this->checks($app, $event, $payload),
             default => response()->json(['message' => "Ignored {$event}."]),
         };
+    }
+
+    /**
+     * The App whose webhook secret signed this body, if any.
+     */
+    public static function signedBy(string $payload, string $signature): ?GithubApp
+    {
+        return GithubApp::query()->withoutGlobalScope('workspace')->where('webhook_secret', '!=', '')->get()
+            ->first(fn (GithubApp $app) => $app->webhook_secret !== '' && self::validSignature($payload, $signature, $app->webhook_secret));
     }
 
     public static function validSignature(string $payload, string $header, string $secret): bool
@@ -70,7 +79,7 @@ class GitHubWebhookController extends Controller
     /**
      * @param  array<string, mixed>  $payload
      */
-    private function push(array $payload, Deployer $deployer, Alerts $alerts): JsonResponse
+    private function push(GithubApp $app, array $payload, Deployer $deployer, Alerts $alerts): JsonResponse
     {
         $ref = (string) data_get($payload, 'ref');
 
@@ -82,6 +91,7 @@ class GitHubWebhookController extends Controller
         $repository = (string) data_get($payload, 'repository.full_name');
 
         $sites = Site::query()
+            ->whereHas('server', fn ($query) => $query->inWorkspace((int) $app->workspace_id))
             ->whereRaw('lower(repository) = ?', [strtolower($repository)])
             ->where('branch', $branch)
             ->where('auto_deploy', true)
@@ -110,7 +120,7 @@ class GitHubWebhookController extends Controller
      *
      * @param  array<string, mixed>  $payload
      */
-    private function checks(string $event, array $payload): JsonResponse
+    private function checks(GithubApp $app, string $event, array $payload): JsonResponse
     {
         if ($event === 'check_suite' && data_get($payload, 'action') !== 'completed') {
             return response()->json(['message' => 'Ignored an unfinished check suite.']);
@@ -122,7 +132,8 @@ class GitHubWebhookController extends Controller
         $waiting = Deployment::query()
             ->where('status', DeploymentStatus::Waiting)
             ->where('commit_sha', $sha)
-            ->whereHas('site', fn ($query) => $query->whereRaw('lower(repository) = ?', [$repository]))
+            ->whereHas('site', fn ($query) => $query->whereRaw('lower(repository) = ?', [$repository])
+                ->whereHas('server', fn ($query) => $query->inWorkspace((int) $app->workspace_id)))
             ->pluck('id');
 
         $waiting->each(fn (int $id) => EvaluateChecks::dispatch($id));

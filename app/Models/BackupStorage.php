@@ -14,7 +14,10 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  */
 class BackupStorage extends Model
 {
+    use Concerns\BelongsToWorkspace;
+
     protected $fillable = [
+        'workspace_id',
         'name',
         'endpoint',
         'region',

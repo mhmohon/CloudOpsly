@@ -31,6 +31,7 @@ import {
 
 type Props = {
     publicUrl: string | null;
+    canEditPublicUrl: boolean;
     appUrl: string;
     app: {
         name: string;
@@ -63,6 +64,7 @@ const permissionLabels: Record<string, string> = {
 
 export default function GitHubSettings({
     publicUrl,
+    canEditPublicUrl,
     appUrl,
     app,
     installUrl,
@@ -370,58 +372,73 @@ export default function GitHubSettings({
                             )
                         }
                     >
-                        <Form
-                            {...publicUrlRoute.form()}
-                            options={{ preserveScroll: true }}
-                        >
-                            {({ processing, errors, isDirty }) => (
-                                <>
-                                    <div className="grid gap-2">
-                                        <Label htmlFor="public_url">
-                                            Public URL
-                                        </Label>
-                                        <Input
-                                            id="public_url"
-                                            name="public_url"
-                                            defaultValue={publicUrl ?? ''}
-                                            placeholder="https://panel.example.com"
-                                            className="font-mono"
-                                        />
-                                        <InputError
-                                            message={errors.public_url}
-                                        />
-                                        {!reachable && (
-                                            <p className="text-[12.5px] text-muted-foreground">
-                                                Testing on this computer? Run a
-                                                tunnel such as{' '}
-                                                <code className="rounded-[5px] bg-secondary px-1 py-0.5 font-mono text-[11.5px] text-foreground">
-                                                    cloudflared tunnel --url{' '}
-                                                    {appUrl}
-                                                </code>{' '}
-                                                and paste the address it prints.
-                                            </p>
-                                        )}
-                                    </div>
-                                    <FormFoot
-                                        className="mt-4"
-                                        status={
-                                            isDirty
-                                                ? 'Unsaved changes'
-                                                : undefined
-                                        }
-                                    >
-                                        <Button
-                                            type="submit"
-                                            variant="outline"
-                                            disabled={processing}
+                        {!canEditPublicUrl ? (
+                            <p className="text-[13px] text-muted-foreground">
+                                {publicUrl ? (
+                                    <code className="rounded-[5px] bg-secondary px-1 py-0.5 font-mono text-[12px] text-foreground">
+                                        {publicUrl}
+                                    </code>
+                                ) : (
+                                    'Not set yet.'
+                                )}{' '}
+                                The whole panel shares this address, so only the
+                                panel owner’s workspace changes it.
+                            </p>
+                        ) : (
+                            <Form
+                                {...publicUrlRoute.form()}
+                                options={{ preserveScroll: true }}
+                            >
+                                {({ processing, errors, isDirty }) => (
+                                    <>
+                                        <div className="grid gap-2">
+                                            <Label htmlFor="public_url">
+                                                Public URL
+                                            </Label>
+                                            <Input
+                                                id="public_url"
+                                                name="public_url"
+                                                defaultValue={publicUrl ?? ''}
+                                                placeholder="https://panel.example.com"
+                                                className="font-mono"
+                                            />
+                                            <InputError
+                                                message={errors.public_url}
+                                            />
+                                            {!reachable && (
+                                                <p className="text-[12.5px] text-muted-foreground">
+                                                    Testing on this computer?
+                                                    Run a tunnel such as{' '}
+                                                    <code className="rounded-[5px] bg-secondary px-1 py-0.5 font-mono text-[11.5px] text-foreground">
+                                                        cloudflared tunnel --url{' '}
+                                                        {appUrl}
+                                                    </code>{' '}
+                                                    and paste the address it
+                                                    prints.
+                                                </p>
+                                            )}
+                                        </div>
+                                        <FormFoot
+                                            className="mt-4"
+                                            status={
+                                                isDirty
+                                                    ? 'Unsaved changes'
+                                                    : undefined
+                                            }
                                         >
-                                            {processing && <Spinner />}
-                                            Save
-                                        </Button>
-                                    </FormFoot>
-                                </>
-                            )}
-                        </Form>
+                                            <Button
+                                                type="submit"
+                                                variant="outline"
+                                                disabled={processing}
+                                            >
+                                                {processing && <Spinner />}
+                                                Save
+                                            </Button>
+                                        </FormFoot>
+                                    </>
+                                )}
+                            </Form>
+                        )}
                     </Panel>
 
                     <div className="flex items-start gap-2.5 rounded-[14px] bg-secondary p-3.5 text-[12.5px] text-muted-foreground shadow-[inset_0_0_0_1px_var(--border)]">

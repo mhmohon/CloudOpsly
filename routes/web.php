@@ -145,7 +145,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::middleware('can:admin')->group(function () {
             Route::post('import', 'import')->name('import');
             Route::get('/', 'show')->name('show');
-            Route::put('public-url', 'updatePublicUrl')->name('public-url');
+            Route::put('public-url', 'updatePublicUrl')->middleware('can:panel-admin')->name('public-url');
             Route::get('register', 'register')->name('register');
             Route::get('callback', 'callback')->name('callback');
             Route::get('installed', 'installed')->name('installed');

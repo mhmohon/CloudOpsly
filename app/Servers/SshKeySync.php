@@ -10,7 +10,7 @@ use App\Models\User;
 use App\Scripts\Script;
 
 /**
- * Installs the SSH keys from Settings for a server's login user and every site user.
+ * Installs the workspace's SSH keys from Settings for a server's login user and every site user.
  */
 final class SshKeySync
 {
@@ -30,7 +30,7 @@ final class SshKeySync
     public static function script(Server $server): Script
     {
         return Script::render('scripts.ssh-keys', [
-            'sshKeys' => SshKey::lines(),
+            'sshKeys' => SshKey::lines((int) $server->workspace_id),
             'users' => self::users($server),
         ]);
     }
@@ -48,13 +48,15 @@ final class SshKeySync
     }
 
     /**
-     * Queue an update on every ready server.
+     * Queue an update on every ready server in the person's workspace.
      *
      * @return int the number of servers
      */
     public static function queueAll(?User $user = null): int
     {
-        $servers = Server::query()->where('status', ServerStatus::Active)->get();
+        $servers = Server::query()->where('status', ServerStatus::Active)
+            ->when($user !== null, fn ($query) => $query->inWorkspace((int) $user->workspace_id))
+            ->get();
 
         foreach ($servers as $server) {
             self::queue($server, $user);

@@ -9,12 +9,14 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Support\Str;
 
 /**
- * An invitation to join the panel's workspace. The link carries a random token; only
- * its hash is stored, so a leaked database does not hand out working links.
+ * An invitation to join a workspace, or, from the panel owner, to a workspace of the
+ * person's own. The link carries a random token; only its hash is stored, so a leaked
+ * database does not hand out working links.
  *
  * @property int $id
  * @property string $email
  * @property UserRole $role
+ * @property bool $new_workspace
  * @property string $token_hash
  * @property int|null $invited_by
  * @property CarbonImmutable $expires_at
@@ -23,14 +25,17 @@ use Illuminate\Support\Str;
  */
 class Invitation extends Model
 {
+    use Concerns\BelongsToWorkspace;
+
     public const VALID_DAYS = 7;
 
-    protected $fillable = ['email', 'role', 'token_hash', 'invited_by', 'expires_at'];
+    protected $fillable = ['workspace_id', 'email', 'role', 'new_workspace', 'token_hash', 'invited_by', 'expires_at'];
 
     protected function casts(): array
     {
         return [
             'role' => UserRole::class,
+            'new_workspace' => 'boolean',
             'expires_at' => 'datetime',
         ];
     }
@@ -40,12 +45,14 @@ class Invitation extends Model
      *
      * @return array{0: self, 1: string} the invitation and its one-time token
      */
-    public static function issue(string $email, UserRole $role, ?User $by): array
+    public static function issue(string $email, UserRole $role, ?User $by, bool $newWorkspace = false): array
     {
         $token = Str::random(48);
 
         $invitation = self::query()->updateOrCreate(['email' => Str::lower($email)], [
-            'role' => $role,
+            // Someone getting a workspace of their own owns it.
+            'role' => $newWorkspace ? UserRole::Owner : $role,
+            'new_workspace' => $newWorkspace,
             'token_hash' => self::hash($token),
             'invited_by' => $by?->id,
             'expires_at' => now()->addDays(self::VALID_DAYS),
@@ -56,7 +63,7 @@ class Invitation extends Model
 
     public static function findByToken(string $token): ?self
     {
-        return self::query()->where('token_hash', self::hash($token))->first();
+        return self::query()->withoutGlobalScope('workspace')->where('token_hash', self::hash($token))->first();
     }
 
     public static function hash(string $token): string

@@ -51,7 +51,7 @@ class ServerMonitor
         $this->alerts->resolve($key.'unreachable');
 
         $metric = self::record($server, $stats);
-        $settings = MonitorSettings::all();
+        $settings = MonitorSettings::all($server->workspace_id);
 
         $this->checkDisk($server, $stats, $settings['disk']);
         $this->checkSustained($server, 'memory', $metric->memory, $settings['memory'], 'Memory is almost full',

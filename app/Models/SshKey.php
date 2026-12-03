@@ -11,16 +11,18 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  */
 class SshKey extends Model
 {
-    protected $fillable = ['name', 'public_key', 'fingerprint', 'user_id'];
+    use Concerns\BelongsToWorkspace;
+
+    protected $fillable = ['workspace_id', 'name', 'public_key', 'fingerprint', 'user_id'];
 
     /**
-     * The authorized_keys lines to install, oldest first.
+     * The authorized_keys lines to install on a workspace's servers, oldest first.
      *
      * @return list<string>
      */
-    public static function lines(): array
+    public static function lines(int $workspaceId): array
     {
-        return array_values(self::query()->orderBy('id')->get()->map(fn (self $key): string => $key->public_key)->all());
+        return array_values(self::query()->inWorkspace($workspaceId)->orderBy('id')->get()->map(fn (self $key): string => $key->public_key)->all());
     }
 
     /** @return BelongsTo<User, $this> */

@@ -38,6 +38,9 @@ class AppServiceProvider extends ServiceProvider
         // Adding, removing, wiping and restarting servers, deleting sites and databases,
         // and the panel's settings and team. Users with the "user" role do the rest.
         Gate::define('admin', fn (User $user) => $user->isAdmin());
+        // Creating workspaces is the panel owner's; panel-wide settings are the primary workspace's admins'.
+        Gate::define('panel-owner', fn (User $user) => $user->isPanelOwner());
+        Gate::define('panel-admin', fn (User $user) => $user->isPanelAdmin());
     }
 
     /**

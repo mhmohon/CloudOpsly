@@ -12,7 +12,10 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  */
 class GithubInstallation extends Model
 {
+    use Concerns\BelongsToWorkspace;
+
     protected $fillable = [
+        'workspace_id',
         'installation_id',
         'account_login',
         'account_type',

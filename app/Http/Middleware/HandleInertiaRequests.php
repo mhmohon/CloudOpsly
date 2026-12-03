@@ -52,6 +52,8 @@ class HandleInertiaRequests extends Middleware
                 // Owners and admins see the buttons for adding, removing and wiping servers,
                 // deleting sites and databases, and the panel's settings and team.
                 'isAdmin' => (bool) $request->user()?->isAdmin(),
+                // Admins of the panel owner's workspace also see the queue and panel-wide settings.
+                'isPanelAdmin' => (bool) $request->user()?->isPanelAdmin(),
             ],
             // The commit the panel runs, shown at the foot of the sidebar.
             'appVersion' => fn () => $request->user() !== null ? app(AppVersion::class)->toArray() : null,

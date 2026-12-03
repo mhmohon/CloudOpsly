@@ -7,7 +7,7 @@ use Illuminate\Contracts\Encryption\DecryptException;
 use Illuminate\Support\Facades\Crypt;
 
 /**
- * Where deploy notifications go. Webhook URLs are secrets, so they are stored encrypted.
+ * Where a workspace's deploy and alert notifications go. Webhook URLs are secrets, so they are stored encrypted.
  */
 final class NotificationSettings
 {
@@ -29,22 +29,25 @@ final class NotificationSettings
         public readonly bool $onSuccess = false,
     ) {}
 
-    public static function load(): self
+    /**
+     * A workspace's settings: the current person's when none is given.
+     */
+    public static function load(?int $workspaceId = null): self
     {
         return new self(
-            slackUrl: self::secret(self::SLACK),
-            discordUrl: self::secret(self::DISCORD),
-            emails: self::splitEmails((string) Setting::get(self::EMAILS, '')),
-            onSuccess: Setting::get(self::ON_SUCCESS) === '1',
+            slackUrl: self::secret(Setting::workspaceKey(self::SLACK, $workspaceId)),
+            discordUrl: self::secret(Setting::workspaceKey(self::DISCORD, $workspaceId)),
+            emails: self::splitEmails((string) Setting::get(Setting::workspaceKey(self::EMAILS, $workspaceId), '')),
+            onSuccess: Setting::get(Setting::workspaceKey(self::ON_SUCCESS, $workspaceId)) === '1',
         );
     }
 
-    public function save(): void
+    public function save(?int $workspaceId = null): void
     {
-        Setting::put(self::SLACK, $this->slackUrl !== null ? Crypt::encryptString($this->slackUrl) : null);
-        Setting::put(self::DISCORD, $this->discordUrl !== null ? Crypt::encryptString($this->discordUrl) : null);
-        Setting::put(self::EMAILS, implode(', ', $this->emails));
-        Setting::put(self::ON_SUCCESS, $this->onSuccess ? '1' : '0');
+        Setting::put(Setting::workspaceKey(self::SLACK, $workspaceId), $this->slackUrl !== null ? Crypt::encryptString($this->slackUrl) : null);
+        Setting::put(Setting::workspaceKey(self::DISCORD, $workspaceId), $this->discordUrl !== null ? Crypt::encryptString($this->discordUrl) : null);
+        Setting::put(Setting::workspaceKey(self::EMAILS, $workspaceId), implode(', ', $this->emails));
+        Setting::put(Setting::workspaceKey(self::ON_SUCCESS, $workspaceId), $this->onSuccess ? '1' : '0');
     }
 
     public function hasChannels(): bool

@@ -18,6 +18,11 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  */
 class BackupPlan extends Model
 {
+    use Concerns\BelongsToWorkspaceThrough;
+
+    /** The parent that decides which workspace a row belongs to. */
+    public const WORKSPACE_THROUGH = 'server';
+
     public const FREQUENCIES = ['hourly', 'daily', 'weekly'];
 
     protected $fillable = [

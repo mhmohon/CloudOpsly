@@ -36,6 +36,7 @@ class UserFactory extends Factory
             'two_factor_confirmed_at' => null,
             // Most tests exercise the panel's actions, which admins may all take.
             'role' => UserRole::Admin,
+            'workspace_id' => fn () => WorkspaceFactory::shared(),
         ];
     }
 

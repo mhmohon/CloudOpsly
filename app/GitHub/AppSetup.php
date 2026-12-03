@@ -8,7 +8,7 @@ use App\Models\Setting;
 use Illuminate\Support\Str;
 
 /**
- * Creates the panel's GitHub App from a manifest and keeps its installations in sync.
+ * Creates a workspace's GitHub App from a manifest and keeps its installations in sync.
  */
 class AppSetup
 {
@@ -128,7 +128,7 @@ class AppSetup
      */
     public static function permissionsUrl(GithubApp $app): string
     {
-        $ownedByOrganization = GithubInstallation::query()
+        $ownedByOrganization = GithubInstallation::query()->inWorkspace((int) $app->workspace_id)
             ->where('account_login', $app->owner_login)
             ->where('account_type', 'Organization')
             ->exists();
@@ -153,9 +153,10 @@ class AppSetup
         foreach ($this->github->appInstallations($app) as $installation) {
             $seen[] = (int) $installation['id'];
 
-            GithubInstallation::updateOrCreate(
+            GithubInstallation::query()->withoutGlobalScope('workspace')->updateOrCreate(
                 ['installation_id' => (int) $installation['id']],
                 [
+                    'workspace_id' => $app->workspace_id,
                     'account_login' => (string) ($installation['account']['login'] ?? 'unknown'),
                     'account_type' => (string) ($installation['account']['type'] ?? 'User'),
                     'avatar_url' => $installation['account']['avatar_url'] ?? null,
@@ -168,7 +169,8 @@ class AppSetup
             GitHubClient::forgetInstallationToken((int) $installation['id']);
         }
 
-        GithubInstallation::query()->whereNotIn('installation_id', $seen)->delete();
+        GithubInstallation::query()->inWorkspace((int) $app->workspace_id)->whereNotIn('installation_id', $seen)->delete();
+        GitHubClient::forgetRepositories((int) $app->workspace_id);
 
         return count($seen);
     }

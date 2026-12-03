@@ -4,6 +4,7 @@ namespace App\Console\Commands;
 
 use App\Enums\UserRole;
 use App\Models\User;
+use App\Models\Workspace;
 use Illuminate\Console\Attributes\Description;
 use Illuminate\Console\Attributes\Signature;
 use Illuminate\Console\Command;
@@ -50,7 +51,8 @@ class CreateUser extends Command
 
         $user = User::create(['name' => $name, 'email' => $email, 'password' => $password]);
         $role = User::query()->whereKeyNot($user->id)->exists() ? $role : UserRole::Owner;
-        $user->forceFill(['email_verified_at' => now(), 'role' => $role])->save();
+        // People added here join the primary workspace, the panel owner's.
+        $user->forceFill(['email_verified_at' => now(), 'role' => $role, 'workspace_id' => Workspace::primaryId()])->save();
 
         $this->components->info("{$email} can now log in, as {$role->label()}.");
 

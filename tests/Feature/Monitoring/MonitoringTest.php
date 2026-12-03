@@ -241,7 +241,7 @@ it('lists open and resolved alerts', function () {
     $this->actingAs(User::factory()->member()->create());
     Alert::create(['key' => 'a', 'type' => 'disk', 'severity' => 'warning', 'server_id' => $this->server->id, 'title' => 'Disk', 'message' => 'm', 'opened_at' => now(), 'last_seen_at' => now()]);
     Alert::create(['key' => 'b', 'type' => 'disk', 'severity' => 'critical', 'server_id' => $this->server->id, 'title' => 'Down', 'message' => 'm', 'opened_at' => now(), 'last_seen_at' => now()]);
-    Alert::create(['key' => 'c', 'type' => 'disk', 'severity' => 'warning', 'title' => 'Old', 'message' => 'm', 'opened_at' => now()->subDay(), 'last_seen_at' => now(), 'resolved_at' => now()]);
+    Alert::create(['key' => 'c', 'type' => 'disk', 'severity' => 'warning', 'server_id' => $this->server->id, 'title' => 'Old', 'message' => 'm', 'opened_at' => now()->subDay(), 'last_seen_at' => now(), 'resolved_at' => now()]);
 
     $this->get(route('alerts.index'))->assertInertia(fn (Assert $page) => $page
         ->component('alerts/index')

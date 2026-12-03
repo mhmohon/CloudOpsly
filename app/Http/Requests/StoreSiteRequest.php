@@ -7,6 +7,7 @@ use App\Enums\ServerStatus;
 use App\Enums\SiteType;
 use App\Models\Server;
 use App\Models\Site;
+use App\Models\Workspace;
 use App\Sites\SiteNaming;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
@@ -54,7 +55,7 @@ class StoreSiteRequest extends FormRequest
         $server = $this->targetServer();
 
         return [
-            'server_id' => ['required', 'integer', Rule::exists('servers', 'id')->where('status', ServerStatus::Active->value)],
+            'server_id' => ['required', 'integer', Rule::exists('servers', 'id')->where('status', ServerStatus::Active->value)->where('workspace_id', Workspace::requireCurrentId())],
             'type' => ['required', Rule::enum(SiteType::class)],
             'domain_mode' => ['nullable', 'in:live,test'],
             'test_label' => ['nullable', 'string', 'max:40'],
@@ -62,7 +63,7 @@ class StoreSiteRequest extends FormRequest
             'aliases' => ['array', 'max:10'],
             'aliases.*' => ['string', 'distinct', 'regex:'.SiteNaming::DOMAIN_PATTERN, 'different:domain', Rule::unique('sites', 'domain')],
             'repository' => [Rule::requiredIf($type !== SiteType::WordPress), 'nullable', 'string', 'regex:'.self::REPOSITORY_PATTERN],
-            'installation_id' => ['nullable', 'integer', 'exists:github_installations,id'],
+            'installation_id' => ['nullable', 'integer', Rule::exists('github_installations', 'id')->where('workspace_id', Workspace::requireCurrentId())],
             'branch' => [Rule::requiredIf($this->input('repository') !== null), 'nullable', 'string', 'regex:'.self::BRANCH_PATTERN],
             'php_version' => [
                 Rule::requiredIf($type?->usesPhp() ?? false), 'nullable', 'string',

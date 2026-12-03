@@ -117,7 +117,7 @@ class GitHubClient
             return Crypt::decryptString($cached);
         }
 
-        $app = GithubApp::current() ?? throw new GitHubException('The GitHub App has not been set up.');
+        $app = GithubApp::forWorkspace((int) $installation->workspace_id) ?? throw new GitHubException('The GitHub App has not been set up.');
 
         $token = (string) ($this->json(
             $this->asApp($app)->withBody('{}', 'application/json')->post(self::API."/app/installations/{$installation->installation_id}/access_tokens")
@@ -130,6 +130,19 @@ class GitHubClient
         Cache::put($key, Crypt::encryptString($token), self::TOKEN_TTL_SECONDS);
 
         return $token;
+    }
+
+    /**
+     * Where a workspace's list of repositories is cached for the new-site form.
+     */
+    public static function repositoriesCacheKey(int $workspaceId): string
+    {
+        return "github:repositories:{$workspaceId}";
+    }
+
+    public static function forgetRepositories(int $workspaceId): void
+    {
+        Cache::forget(self::repositoriesCacheKey($workspaceId));
     }
 
     public static function forgetInstallationToken(int $installationId): void
