@@ -31,7 +31,7 @@ export default function TaskShow({ task }: Readonly<{ task: TaskDetail }>) {
     return (
         <>
             <Head title={task.name} />
-            <div className="flex flex-1 flex-col gap-6 p-4 md:p-6">
+            <div className="flex flex-1 flex-col gap-4">
                 <header className="flex flex-wrap items-start justify-between gap-4">
                     <div className="space-y-1.5">
                         <div className="flex flex-wrap items-center gap-3">

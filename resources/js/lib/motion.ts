@@ -180,7 +180,7 @@ export function shellIntro(): () => void {
         }
 
         tl.from(
-            document.querySelectorAll('[data-top-bar] > *'),
+            document.querySelectorAll('[data-top-bar] > div > *'),
             {
                 y: -12,
                 opacity: 0,

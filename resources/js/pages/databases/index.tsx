@@ -72,7 +72,7 @@ export default function DatabasesIndex({
     return (
         <>
             <Head title="Databases" />
-            <div className="flex flex-1 flex-col gap-6 p-4 md:p-6">
+            <div className="flex flex-1 flex-col gap-4">
                 <div className="flex flex-wrap items-start justify-between gap-4">
                     <Heading
                         title="Databases"

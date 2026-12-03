@@ -30,7 +30,7 @@ export default function TasksIndex({
     return (
         <>
             <Head title="Activity" />
-            <div className="flex flex-1 flex-col gap-6 p-4 md:p-6">
+            <div className="flex flex-1 flex-col gap-4">
                 <Heading
                     title="Activity"
                     description="Every script the panel has run on your servers, newest first."

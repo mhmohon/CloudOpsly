@@ -263,7 +263,7 @@ export default function SitesCreate({
             <Head title="New site" />
             <form
                 onSubmit={submit}
-                className="mx-auto flex w-full max-w-3xl flex-col gap-8 p-4 md:p-6"
+                className="mx-auto flex w-full max-w-3xl flex-col gap-6"
             >
                 <header className="space-y-1">
                     <h1 className="text-[26px] leading-tight font-semibold tracking-[-0.025em] md:text-[30px]">

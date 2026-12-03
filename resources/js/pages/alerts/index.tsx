@@ -24,7 +24,7 @@ export default function Alerts({
     return (
         <>
             <Head title="Alerts" />
-            <div className="flex flex-1 flex-col gap-8 p-4 md:p-6">
+            <div className="flex flex-1 flex-col gap-4">
                 <Heading
                     title="Alerts"
                     description="Every five minutes the panel checks each server's disk, memory, CPU and services, whether each site answers, and when its certificate expires. Failed backups show here too."

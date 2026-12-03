@@ -85,7 +85,7 @@ export default function BackupPlanPage({
     return (
         <>
             <Head title={plan.name} />
-            <div className="flex flex-1 flex-col gap-6 p-4 md:p-6">
+            <div className="flex flex-1 flex-col gap-4">
                 <header className="flex flex-wrap items-start justify-between gap-4">
                     <div className="space-y-1.5">
                         <h1 className="text-[26px] leading-tight font-semibold tracking-[-0.025em] md:text-[30px]">

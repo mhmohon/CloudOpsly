@@ -2,8 +2,10 @@
 
 namespace App\Http\Controllers;
 
+use App\Enums\DeploymentStatus;
 use App\Enums\ServerStatus;
 use App\Enums\SiteStatus;
+use App\Models\Alert;
 use App\Models\Database;
 use App\Models\Deployment;
 use App\Models\GithubApp;
@@ -19,6 +21,13 @@ class DashboardController extends Controller
     public function __invoke(): Response
     {
         $servers = Server::query()->withCount('sites')->orderBy('name')->get();
+
+        // Deploys a day over the last two weeks, oldest first, for the dashboard's trend.
+        $since = now()->startOfDay()->subDays(13);
+        $byDay = Deployment::query()->where('created_at', '>=', $since)->get(['created_at', 'status'])->toBase()
+            ->groupBy(fn (Deployment $d) => $d->created_at->toDateString());
+        $days = collect(range(0, 13))->map(fn (int $i) => $since->copy()->addDays($i)->toDateString());
+        $recent = $byDay->only($days->slice(7)->all())->flatten(1);
 
         return Inertia::render('dashboard', [
             'counts' => [
@@ -48,6 +57,14 @@ class DashboardController extends Controller
                     ->where('later.status', 'succeeded'))
                 ->latest('id')->limit(5)->get()
                 ->map(fn (Task $task) => TaskController::summary($task)),
+            'trend' => [
+                'deploys' => $days->map(fn (string $day) => $byDay->get($day)?->count() ?? 0)->values(),
+                'week' => $recent->count(),
+                'previousWeek' => $byDay->only($days->take(7)->all())->flatten(1)->count(),
+                'weekFailed' => $recent->where('status', DeploymentStatus::Failed)->count(),
+            ],
+            'alerts' => Alert::query()->open()->latest('opened_at')->limit(4)
+                ->get(['id', 'severity', 'title', 'message', 'opened_at', 'server_id', 'site_id']),
             'setup' => [
                 'github' => GithubApp::current() !== null,
                 'publicUrl' => Setting::publicUrl() !== null,

@@ -15,6 +15,12 @@ declare module '@inertiajs/core' {
             sidebarOpen: boolean;
             canRegister: boolean;
             openAlerts: number;
+            palette?: {
+                servers: { id: number; name: string; ip_address: string }[];
+                sites: { id: number; domain: string }[];
+                databases: { id: number; name: string }[];
+            } | null;
+            pulse: { servers: number; online: number; running: number } | null;
             appVersion: AppVersionInfo | null;
             [key: string]: unknown;
         };

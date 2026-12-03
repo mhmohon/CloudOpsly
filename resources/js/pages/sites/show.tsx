@@ -211,7 +211,7 @@ export default function SiteShow(props: Readonly<Props>) {
     return (
         <>
             <Head title={site.domain} />
-            <div className="flex flex-1 flex-col gap-6 p-4 md:p-6">
+            <div className="flex flex-1 flex-col gap-4">
                 <Header site={site} />
 
                 {setupTask && site.status !== 'active' && (

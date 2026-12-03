@@ -54,6 +54,38 @@
     --color-lime-text: var(--lime-text);
     --color-lime-soft: var(--lime-soft);
     --color-raised: var(--raised);
+    --color-wash: var(--wash);
+    --color-hairline: var(--border);
+    --color-hairline-2: var(--input);
+
+    /* Status: text colour plus a soft tint behind it. */
+    --color-ok: var(--ok);
+    --color-ok-tint: var(--ok-tint);
+    --color-err: var(--err);
+    --color-err-tint: var(--err-tint);
+    --color-warn: var(--warn);
+    --color-warn-tint: var(--warn-tint);
+    --color-info: var(--info);
+    --color-info-tint: var(--info-tint);
+    --color-pos: var(--pos);
+
+    /* KPI tiles, one tint each. */
+    --color-kpi-1: var(--kpi-1);
+    --color-kpi-2: var(--kpi-2);
+    --color-kpi-3: var(--kpi-3);
+    --color-kpi-4: var(--kpi-4);
+
+    /* Categories: monograms, legends. */
+    --color-cat-1: var(--cat-1);
+    --color-cat-1-soft: var(--cat-1-soft);
+    --color-cat-2: var(--cat-2);
+    --color-cat-2-soft: var(--cat-2-soft);
+    --color-cat-3: var(--cat-3);
+    --color-cat-3-soft: var(--cat-3-soft);
+    --color-cat-4: var(--cat-4);
+    --color-cat-4-soft: var(--cat-4-soft);
+    --color-cat-5: var(--cat-5);
+    --color-cat-5-soft: var(--cat-5-soft);
 
     --color-destructive: var(--destructive);
     --color-destructive-foreground: var(--destructive-foreground);
@@ -120,6 +152,31 @@
     --lime-glow: 0 8px 18px -12px #6e9600e6, inset 0 -1px 0 #00000014;
     --elevation: 0 1px 1px #1e260a0a, 0 10px 26px -18px #1e260a4d;
     --elevation-lg: 0 2px 6px #1e260a14, 0 34px 70px -26px #1e260a66;
+
+    --wash: #26300e12;
+    --pos: #2b9a4a;
+    --ok: #1d7438;
+    --err: #b8322a;
+    --warn: #875800;
+    --info: #1f5fb3;
+    --ok-tint: #2b9a4a21;
+    --err-tint: #d24a3c1f;
+    --warn-tint: #de96142b;
+    --info-tint: #2f7fc91f;
+    --kpi-1: #e2f2b0;
+    --kpi-2: #d8e9f4;
+    --kpi-3: #f4e7c6;
+    --kpi-4: #d7ede4;
+    --cat-1: #78a80a;
+    --cat-1-soft: #e3f1b7;
+    --cat-2: #2f88cf;
+    --cat-2-soft: #d5e7f5;
+    --cat-3: #d1901a;
+    --cat-3-soft: #f5e6c3;
+    --cat-4: #dc5f3c;
+    --cat-4-soft: #f8dcd1;
+    --cat-5: #1a9583;
+    --cat-5-soft: #cfece6;
 }
 
 .dark {
@@ -163,6 +220,31 @@
     --lime-glow: 0 8px 18px -12px #6e9600e6, inset 0 -1px 0 #00000014;
     --elevation: 0 1px 2px #00000059, 0 14px 30px -20px #000c;
     --elevation-lg: 0 2px 6px #00000073, 0 40px 80px -28px #000000e6;
+
+    --wash: #ffffff12;
+    --pos: #5fd37f;
+    --ok: #72d98f;
+    --err: #ff8173;
+    --warn: #f2bd55;
+    --info: #84bcff;
+    --ok-tint: #5fd37f24;
+    --err-tint: #ff746624;
+    --warn-tint: #f2bd5524;
+    --info-tint: #6db2f026;
+    --kpi-1: #263012;
+    --kpi-2: #142532;
+    --kpi-3: #32290f;
+    --kpi-4: #12291f;
+    --cat-1: #b4e23c;
+    --cat-1-soft: #2a3414;
+    --cat-2: #63b0ef;
+    --cat-2-soft: #172a3a;
+    --cat-3: #f0b548;
+    --cat-3-soft: #352a12;
+    --cat-4: #ff8d6a;
+    --cat-4-soft: #3a2018;
+    --cat-5: #3fc8b2;
+    --cat-5-soft: #13302b;
 }
 
 @layer base {
@@ -199,6 +281,98 @@
 .reveal-char {
     display: inline-block;
     will-change: transform;
+}
+
+/*
+ * Tables and row lists, as the rest of the panel draws them: uppercase column labels,
+ * 52px rows on hairlines, a wash on hover. Wrap a table in .data-table-wrap to let it
+ * scroll sideways on narrow screens.
+ */
+@layer components {
+    .data-table-wrap {
+        overflow-x: auto;
+    }
+
+    .data-table {
+        width: 100%;
+        border-collapse: collapse;
+        font-size: 13.5px;
+    }
+
+    .data-table th {
+        height: 38px;
+        padding: 0 12px;
+        text-align: left;
+        font-size: 11px;
+        font-weight: 700;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+        color: var(--muted-foreground);
+        white-space: nowrap;
+    }
+
+    .data-table td {
+        height: 54px;
+        padding: 8px 12px;
+        border-top: 1px solid var(--border);
+        vertical-align: middle;
+    }
+
+    .data-table th:first-child,
+    .data-table td:first-child {
+        padding-left: 20px;
+    }
+
+    .data-table th:last-child,
+    .data-table td:last-child {
+        padding-right: 20px;
+    }
+
+    .data-table .num {
+        text-align: right;
+        font-variant-numeric: tabular-nums;
+    }
+
+    .data-table tbody tr {
+        transition: background-color 150ms;
+    }
+
+    .data-table tbody tr:hover {
+        background: var(--wash);
+    }
+
+    .row-list > li {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        min-height: 57px;
+        padding: 9px 0;
+        border-top: 1px solid var(--border);
+    }
+
+    .row-list > li:first-child {
+        border-top: 0;
+    }
+}
+
+/* The dot in a live chip: a soft ring that breathes around it. */
+.live-dot {
+    position: relative;
+    flex: none;
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--dot, var(--pos));
+}
+
+.live-dot::after {
+    content: '';
+    position: absolute;
+    inset: -4px;
+    border-radius: 50%;
+    background: var(--dot, var(--pos));
+    opacity: 0.3;
+    animation: breathe 2.4s ease-in-out infinite;
 }
 
 @keyframes breathe {
