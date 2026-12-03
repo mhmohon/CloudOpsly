@@ -1,9 +1,11 @@
 import { usePasskeyRegister } from '@laravel/passkeys/react';
+import { Plus } from 'lucide-react';
 import { useState } from 'react';
 import InputError from '@/components/input-error';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { Spinner } from '@/components/ui/spinner';
 
 type Props = {
     onSuccess: () => void;
@@ -58,25 +60,23 @@ export default function PasskeyRegistration({ onSuccess }: Props) {
 
     if (!isSupported) {
         return (
-            <div className="text-sm text-muted-foreground">
+            <p className="text-[12.5px] text-muted-foreground">
                 Passkeys are not supported in this browser.
-            </div>
+            </p>
         );
     }
 
     if (!showForm) {
         return (
             <Button variant="outline" onClick={() => setShowForm(true)}>
+                <Plus aria-hidden />
                 Add passkey
             </Button>
         );
     }
 
     return (
-        <form
-            onSubmit={handleSubmit}
-            className="space-y-4 rounded-lg border border-border bg-muted/50 p-4"
-        >
+        <form onSubmit={handleSubmit} className="space-y-4">
             <div className="grid gap-2">
                 <Label htmlFor="passkey-name">Passkey name</Label>
                 <Input
@@ -85,22 +85,23 @@ export default function PasskeyRegistration({ onSuccess }: Props) {
                     value={name}
                     onChange={(e) => setName(e.target.value)}
                     placeholder="e.g., MacBook Pro, iPhone"
-                    className="mt-1 block w-full border-foreground/20"
+                    className="md:max-w-sm"
                     autoFocus
                 />
-                <p className="text-xs text-muted-foreground">
+                <p className="text-[12.5px] text-muted-foreground">
                     A name helps you identify this passkey later.
                 </p>
             </div>
 
             {error && <InputError message={error} />}
 
-            <div className="flex gap-2">
-                <Button type="submit" disabled={isLoading || !name.trim()}>
-                    {isLoading ? 'Registering...' : 'Register passkey'}
-                </Button>
+            <div className="flex flex-wrap justify-end gap-2">
                 <Button type="button" variant="ghost" onClick={handleCancel}>
                     Cancel
+                </Button>
+                <Button type="submit" disabled={isLoading || !name.trim()}>
+                    {isLoading && <Spinner />}
+                    {isLoading ? 'Registering...' : 'Register passkey'}
                 </Button>
             </div>
         </form>

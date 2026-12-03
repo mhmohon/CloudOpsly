@@ -5,41 +5,131 @@ import type { Appearance } from '@/hooks/use-appearance';
 import { useAppearance } from '@/hooks/use-appearance';
 import { cn } from '@/lib/utils';
 
+const choices: {
+    value: Appearance;
+    icon: LucideIcon;
+    label: string;
+    hint: string;
+}[] = [
+    { value: 'light', icon: Sun, label: 'Light', hint: 'Pale paper, dark ink' },
+    {
+        value: 'dark',
+        icon: Moon,
+        label: 'Dark',
+        hint: 'Deep green-black, calm after hours',
+    },
+    {
+        value: 'system',
+        icon: Monitor,
+        label: 'Match device',
+        hint: 'Changes when your device does',
+    },
+];
+
+/**
+ * Three large choice cards, each with a small picture of the theme. The chosen one has a
+ * lime ring. They are radio buttons underneath, so arrow keys move the choice.
+ */
 export default function AppearanceToggleTab({
     className = '',
     ...props
 }: HTMLAttributes<HTMLDivElement>) {
     const { appearance, updateAppearance } = useAppearance();
 
-    const tabs: { value: Appearance; icon: LucideIcon; label: string }[] = [
-        { value: 'light', icon: Sun, label: 'Light' },
-        { value: 'dark', icon: Moon, label: 'Dark' },
-        { value: 'system', icon: Monitor, label: 'System' },
-    ];
-
     return (
         <div
-            className={cn(
-                'inline-flex gap-1 rounded-lg bg-neutral-100 p-1 dark:bg-neutral-800',
-                className,
-            )}
+            role="radiogroup"
+            aria-label="Theme"
+            className={cn('grid grid-cols-1 gap-3 sm:grid-cols-3', className)}
             {...props}
         >
-            {tabs.map(({ value, icon: Icon, label }) => (
-                <button
-                    key={value}
-                    onClick={() => updateAppearance(value)}
-                    className={cn(
-                        'flex items-center rounded-md px-3.5 py-1.5 transition-colors',
-                        appearance === value
-                            ? 'bg-white shadow-xs dark:bg-neutral-700 dark:text-neutral-100'
-                            : 'text-neutral-500 hover:bg-neutral-200/60 hover:text-black dark:text-neutral-400 dark:hover:bg-neutral-700/60',
-                    )}
-                >
-                    <Icon className="-ml-1 h-4 w-4" />
-                    <span className="ml-1.5 text-sm">{label}</span>
-                </button>
-            ))}
+            {choices.map(({ value, icon: Icon, label, hint }) => {
+                const on = appearance === value;
+
+                return (
+                    <label
+                        key={value}
+                        className={cn(
+                            'group relative flex cursor-pointer flex-col gap-3 rounded-[14px] border bg-secondary p-2.5 pb-3 transition-[transform,box-shadow,border-color] duration-300 ease-(--ease-out-soft) hover:-translate-y-0.5 hover:shadow-card-lg has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring',
+                            on
+                                ? 'border-lime shadow-[0_0_0_1px_var(--primary)]'
+                                : 'hover:border-input',
+                        )}
+                    >
+                        <input
+                            type="radio"
+                            name="appearance"
+                            value={value}
+                            checked={on}
+                            onChange={() => updateAppearance(value)}
+                            className="sr-only"
+                        />
+                        <ThemePreview theme={value} />
+                        <span className="flex items-start gap-2 px-1">
+                            <Icon
+                                className={cn(
+                                    'mt-0.5 size-4 shrink-0',
+                                    on
+                                        ? 'text-lime-text'
+                                        : 'text-muted-foreground',
+                                )}
+                                aria-hidden
+                            />
+                            <span className="min-w-0">
+                                <span className="block text-[14px] font-semibold">
+                                    {label}
+                                </span>
+                                <span className="block text-[12.5px] text-muted-foreground">
+                                    {hint}
+                                </span>
+                            </span>
+                        </span>
+                    </label>
+                );
+            })}
         </div>
+    );
+}
+
+/**
+ * A tiny page in the theme's own colours: a sidebar strip, a bar and a lime button. The
+ * colours are fixed on purpose, so each card shows its theme whichever one is on.
+ */
+function ThemePreview({ theme }: Readonly<{ theme: Appearance }>) {
+    const light = (
+        <div className="flex h-full w-full bg-[#f3f3ee]">
+            <div className="w-1/5 bg-[#e6e6df]" />
+            <div className="flex flex-1 flex-col justify-center gap-2 px-3">
+                <div className="h-2.5 w-4/5 rounded-full bg-[#ffffff] shadow-[0_0_0_1px_#0000000f]" />
+                <div className="h-2.5 w-2/5 rounded-full bg-[#c6f04b]" />
+            </div>
+        </div>
+    );
+    const dark = (
+        <div className="flex h-full w-full bg-[#111511]">
+            <div className="w-1/5 bg-[#0b0e0b]" />
+            <div className="flex flex-1 flex-col justify-center gap-2 px-3">
+                <div className="h-2.5 w-4/5 rounded-full bg-[#262c25]" />
+                <div className="h-2.5 w-2/5 rounded-full bg-[#c6f04b]" />
+            </div>
+        </div>
+    );
+
+    return (
+        <span
+            aria-hidden
+            className="relative block h-16 overflow-hidden rounded-[10px] shadow-[inset_0_0_0_1px_var(--border)]"
+        >
+            {theme === 'light' && light}
+            {theme === 'dark' && dark}
+            {theme === 'system' && (
+                <>
+                    <span className="absolute inset-0">{dark}</span>
+                    <span className="absolute inset-0 [clip-path:polygon(0_0,55%_0,35%_100%,0_100%)]">
+                        {light}
+                    </span>
+                </>
+            )}
+        </span>
     );
 }

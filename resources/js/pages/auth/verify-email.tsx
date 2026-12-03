@@ -1,5 +1,5 @@
-// Components
 import { Form, Head } from '@inertiajs/react';
+import { CircleCheck, Mail } from 'lucide-react';
 import TextLink from '@/components/text-link';
 import { Button } from '@/components/ui/button';
 import { Spinner } from '@/components/ui/spinner';
@@ -12,26 +12,35 @@ export default function VerifyEmail({ status }: { status?: string }) {
             <Head title="Email verification" />
 
             {status === 'verification-link-sent' && (
-                <div className="mb-4 text-center text-sm font-medium text-green-600">
+                <p
+                    role="status"
+                    className="mb-6 flex items-start gap-2.5 rounded-[11px] bg-ok-tint px-3.5 py-3 text-[13px] font-semibold text-ok"
+                >
+                    <CircleCheck
+                        className="mt-px size-4 shrink-0"
+                        aria-hidden
+                    />
                     A new verification link has been sent to the email address
                     you provided during registration.
-                </div>
+                </p>
             )}
 
-            <Form {...send.form()} className="space-y-6 text-center">
+            <Form {...send.form()} className="flex flex-col gap-5">
                 {({ processing }) => (
                     <>
-                        <Button disabled={processing} variant="secondary">
-                            {processing && <Spinner />}
+                        <Button
+                            size="lg"
+                            className="w-full"
+                            disabled={processing}
+                        >
+                            {processing ? <Spinner /> : <Mail aria-hidden />}
                             Resend verification email
                         </Button>
 
-                        <TextLink
-                            href={logout()}
-                            className="mx-auto block text-sm"
-                        >
-                            Log out
-                        </TextLink>
+                        <p className="text-center text-[13px] text-muted-foreground">
+                            Wrong account?{' '}
+                            <TextLink href={logout()}>Log out</TextLink>
+                        </p>
                     </>
                 )}
             </Form>
@@ -40,7 +49,7 @@ export default function VerifyEmail({ status }: { status?: string }) {
 }
 
 VerifyEmail.layout = {
-    title: 'Email verification',
+    title: 'Check your inbox',
     description:
-        'Please verify your email address by clicking on the link we just emailed to you.',
+        'We emailed you a link. Click it to verify your address, then come back here.',
 };

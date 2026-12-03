@@ -40,7 +40,7 @@ export function AppVersion() {
                 <span className="truncate">· {timeAgo(appVersion.date)}</span>
             )}
             {appVersion.stale && (
-                <span className="ml-auto shrink-0 rounded bg-amber-500/15 px-1.5 text-[10px] text-amber-800 dark:text-amber-300">
+                <span className="ml-auto shrink-0 rounded bg-warn-tint px-1.5 text-[10px] font-semibold text-warn">
                     old build
                 </span>
             )}

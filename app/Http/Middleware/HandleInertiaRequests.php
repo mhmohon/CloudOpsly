@@ -2,9 +2,16 @@
 
 namespace App\Http\Middleware;
 
+use App\Enums\ServerStatus;
+use App\Enums\TaskStatus;
 use App\Models\Alert;
+use App\Models\Database;
+use App\Models\Server;
+use App\Models\Site;
+use App\Models\Task;
 use App\Support\AppVersion;
 use Illuminate\Http\Request;
+use Inertia\Inertia;
 use Inertia\Middleware;
 
 class HandleInertiaRequests extends Middleware
@@ -50,6 +57,18 @@ class HandleInertiaRequests extends Middleware
             'appVersion' => fn () => $request->user() !== null ? app(AppVersion::class)->toArray() : null,
             // The sidebar shows how many alerts are open.
             'openAlerts' => fn () => $request->user() !== null ? Alert::query()->open()->count() : 0,
+            // The top bar's live chip: how many servers answer, and what is running now.
+            'pulse' => fn () => $request->user() !== null ? [
+                'servers' => Server::query()->count(),
+                'online' => Server::query()->where('status', ServerStatus::Active)->count(),
+                'running' => Task::query()->where('status', TaskStatus::Running)->count(),
+            ] : null,
+            // What the search palette can jump to. Loaded only when the palette opens.
+            'palette' => Inertia::optional(fn () => $request->user() !== null ? [
+                'servers' => Server::query()->orderBy('name')->get(['id', 'name', 'ip_address']),
+                'sites' => Site::query()->orderBy('domain')->get(['id', 'domain']),
+                'databases' => Database::query()->orderBy('name')->get(['id', 'name']),
+            ] : null),
             'canRegister' => fn () => $request->user() === null && EnsureRegistrationIsOpen::isOpen(),
             'sidebarOpen' => ! $request->hasCookie('sidebar_state') || $request->cookie('sidebar_state') === 'true',
         ];

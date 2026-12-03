@@ -1,4 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
+import { Panel } from '@/components/kit/panel';
+import { Segmented } from '@/components/kit/segmented';
+import { Button } from '@/components/ui/button';
 import { Spinner } from '@/components/ui/spinner';
 import { requestJson } from '@/lib/json';
 import { cn } from '@/lib/utils';
@@ -43,7 +46,10 @@ const GAP_FACTOR = 3;
  * CPU, memory, disk and load over time, from the monitor's readings. Four small charts
  * share one time axis, and hovering one shows the same moment on all of them.
  */
-export function ServerMetrics({ serverId }: Readonly<{ serverId: number }>) {
+export function ServerMetrics({
+    serverId,
+    className,
+}: Readonly<{ serverId: number; className?: string }>) {
     const [range, setRange] = useState<Range>('24h');
     const [data, setData] = useState<MetricsResponse | null>(null);
     const [error, setError] = useState<string | null>(null);
@@ -81,53 +87,45 @@ export function ServerMetrics({ serverId }: Readonly<{ serverId: number }>) {
     const points = data?.points ?? [];
 
     return (
-        <section className="rounded-xl border p-5 [--viz-series:#257de0] lg:col-span-2 dark:[--viz-series:#338ced]">
-            <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-                <h2 className="flex items-center gap-2 font-medium">
+        <Panel
+            className={cn('[--viz-series:var(--cat-2)]', className)}
+            title={
+                <>
                     Monitoring
                     {loading && <Spinner className="size-3.5" />}
-                </h2>
-                <div className="flex flex-wrap items-center gap-2">
-                    <div
-                        className="inline-flex rounded-md border p-0.5 text-xs"
-                        role="group"
-                        aria-label="Time range"
-                    >
-                        {RANGES.map((option) => (
-                            <button
-                                key={option.value}
-                                type="button"
-                                onClick={() => setRange(option.value)}
-                                aria-pressed={range === option.value}
-                                className={cn(
-                                    'rounded px-2.5 py-1 transition-colors',
-                                    range === option.value
-                                        ? 'bg-muted font-medium text-foreground'
-                                        : 'text-muted-foreground hover:text-foreground',
-                                )}
-                            >
-                                {option.label}
-                            </button>
-                        ))}
-                    </div>
-                    <button
+                </>
+            }
+            description="CPU, memory, disk and load, read every five minutes"
+            action={
+                <div className="flex flex-wrap items-center justify-end gap-2">
+                    <Segmented
+                        label="Time range"
+                        size="sm"
+                        value={range}
+                        onChange={setRange}
+                        options={RANGES.map(
+                            (option) => [option.value, option.label] as const,
+                        )}
+                    />
+                    <Button
                         type="button"
+                        variant="ghost"
+                        size="sm"
                         onClick={() => setTable(!table)}
-                        className="text-xs text-muted-foreground underline-offset-2 hover:underline"
                     >
                         {table ? 'Show charts' : 'Show as table'}
-                    </button>
+                    </Button>
                 </div>
-            </div>
-
+            }
+        >
             {error && (
-                <p className="text-sm text-red-600 dark:text-red-400">
+                <p role="alert" className="text-sm text-err">
                     {error}
                 </p>
             )}
 
             {!error && data && points.length === 0 && (
-                <p className="rounded-lg border border-dashed p-5 text-sm text-muted-foreground">
+                <p className="rounded-[14px] bg-secondary p-5 text-sm text-muted-foreground shadow-[inset_0_0_0_1px_var(--border)]">
                     No readings yet. The panel reads this server every five
                     minutes while the scheduler runs, so the charts fill in from
                     the next reading.
@@ -151,7 +149,7 @@ export function ServerMetrics({ serverId }: Readonly<{ serverId: number }>) {
                     ))}
                 </div>
             )}
-        </section>
+        </Panel>
     );
 }
 
@@ -241,7 +239,7 @@ function Chart({
             <div className="mb-1 flex items-baseline justify-between gap-3 text-sm">
                 <span className="text-muted-foreground">{series.title}</span>
                 <span className="tabular-nums">
-                    <span className="font-medium">
+                    <span className="font-semibold">
                         {latest !== null ? format(latest) : '—'}
                     </span>
                     {peak !== null && (
@@ -291,7 +289,7 @@ function Chart({
                                 x2={width - PAD.right}
                                 y1={y(threshold)}
                                 y2={y(threshold)}
-                                className="stroke-amber-500/70"
+                                className="stroke-warn/70"
                                 strokeWidth={1}
                                 strokeDasharray="4 3"
                             >
@@ -375,7 +373,7 @@ function Chart({
                 )}
                 {hoverX !== null && nearest !== null && (
                     <div
-                        className="pointer-events-none absolute top-0 z-10 rounded-md border bg-popover px-2 py-1 text-xs whitespace-nowrap shadow-sm"
+                        className="pointer-events-none absolute top-0 z-10 rounded-[9px] border bg-popover px-2 py-1 text-xs whitespace-nowrap shadow-card-lg"
                         style={{
                             left: Math.min(
                                 Math.max(hoverX - 60, 0),
@@ -410,15 +408,18 @@ function MetricsTable({ points }: Readonly<{ points: MetricPoint[] }>) {
     const rows = [...points].reverse().slice(0, 288);
 
     return (
-        <div className="max-h-80 overflow-auto rounded-lg border">
+        <div className="max-h-80 overflow-auto rounded-[14px] shadow-[inset_0_0_0_1px_var(--border)]">
             <table className="w-full text-left text-xs tabular-nums">
-                <thead className="sticky top-0 bg-background text-muted-foreground">
+                <thead className="sticky top-0 bg-card text-[11px] tracking-[0.04em] text-muted-foreground uppercase">
                     <tr>
-                        <th className="px-3 py-2 font-medium">Time</th>
+                        <th scope="col" className="px-3 py-2 font-semibold">
+                            Time
+                        </th>
                         {SERIES.map((s) => (
                             <th
                                 key={s.key}
-                                className="px-3 py-2 text-right font-medium"
+                                scope="col"
+                                className="px-3 py-2 text-right font-semibold"
                             >
                                 {s.title}
                             </th>

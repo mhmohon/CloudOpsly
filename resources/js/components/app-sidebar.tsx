@@ -1,19 +1,8 @@
-import { Link, usePage } from '@inertiajs/react';
-import {
-    Activity,
-    Archive,
-    Bell,
-    Database,
-    Gauge,
-    Globe,
-    KeyRound,
-    LayoutGrid,
-    Server,
-    Users,
-} from 'lucide-react';
+import { Link } from '@inertiajs/react';
+import { Search } from 'lucide-react';
 import AppLogo from '@/components/app-logo';
 import { AppVersion } from '@/components/app-version';
-import { NavFooter } from '@/components/nav-footer';
+import { openPalette } from '@/components/command-palette';
 import { NavMain } from '@/components/nav-main';
 import { NavUser } from '@/components/nav-user';
 import {
@@ -21,115 +10,48 @@ import {
     SidebarContent,
     SidebarFooter,
     SidebarHeader,
-    SidebarMenu,
-    SidebarMenuButton,
-    SidebarMenuItem,
+    SidebarTrigger,
 } from '@/components/ui/sidebar';
+import { useNavigation } from '@/hooks/use-navigation';
 import { dashboard } from '@/routes';
-import { index as alerts } from '@/routes/alerts';
-import { index as backups } from '@/routes/backups';
-import { index as databases } from '@/routes/databases';
-import { index as servers } from '@/routes/servers';
-import { index as sites } from '@/routes/sites';
-import { edit as sshKeys } from '@/routes/ssh-keys';
-import { index as activity } from '@/routes/tasks';
-import { index as team } from '@/routes/team';
-import { useIsAdmin } from '@/hooks/use-is-admin';
-import type { NavItem } from '@/types';
-
-const mainNavItems: NavItem[] = [
-    {
-        title: 'Dashboard',
-        href: dashboard(),
-        icon: LayoutGrid,
-    },
-    {
-        title: 'Servers',
-        href: servers(),
-        icon: Server,
-    },
-    {
-        title: 'Sites',
-        href: sites(),
-        icon: Globe,
-    },
-    {
-        title: 'Databases',
-        href: databases(),
-        icon: Database,
-    },
-    {
-        title: 'Backups',
-        href: backups(),
-        icon: Archive,
-    },
-    {
-        title: 'Alerts',
-        href: alerts(),
-        icon: Bell,
-    },
-    {
-        title: 'SSH keys',
-        href: sshKeys(),
-        icon: KeyRound,
-        adminOnly: true,
-    },
-    {
-        title: 'Team',
-        href: team(),
-        icon: Users,
-    },
-    {
-        title: 'Activity',
-        href: activity(),
-        icon: Activity,
-    },
-];
-
-// Horizon's own dashboard, outside Inertia. Admin-only on the server too.
-const footerNavItems: NavItem[] = [
-    {
-        title: 'Queue',
-        href: '/horizon',
-        icon: Gauge,
-        adminOnly: true,
-    },
-];
 
 export function AppSidebar() {
-    const isAdmin = useIsAdmin();
-    const { openAlerts } = usePage().props;
-    const items = mainNavItems
-        .filter((item) => isAdmin || !item.adminOnly)
-        .map((item) =>
-            item.title === 'Alerts' ? { ...item, badge: openAlerts } : item,
-        );
-    const footerItems = footerNavItems.filter(
-        (item) => isAdmin || !item.adminOnly,
-    );
+    const groups = useNavigation();
 
     return (
-        <Sidebar collapsible="icon" variant="inset">
-            <SidebarHeader>
-                <SidebarMenu>
-                    <SidebarMenuItem>
-                        <SidebarMenuButton size="lg" asChild>
-                            <Link href={dashboard()} prefetch>
-                                <AppLogo />
-                            </Link>
-                        </SidebarMenuButton>
-                    </SidebarMenuItem>
-                </SidebarMenu>
+        <Sidebar collapsible="icon" variant="sidebar">
+            <SidebarHeader className="gap-0 px-3.5 pt-4 pb-0 group-data-[collapsible=icon]:px-3">
+                <div className="flex h-[41px] items-center justify-between gap-2 px-0.5 group-data-[collapsible=icon]:h-auto group-data-[collapsible=icon]:flex-col group-data-[collapsible=icon]:gap-2.5 group-data-[collapsible=icon]:p-0">
+                    <Link
+                        href={dashboard()}
+                        prefetch
+                        className="flex min-w-0 items-center gap-2.5 rounded-[11px] focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                    >
+                        <AppLogo />
+                    </Link>
+                    <SidebarTrigger className="hidden size-8 shrink-0 rounded-[9px] text-muted-foreground shadow-[inset_0_0_0_1px_var(--input)] hover:text-foreground md:inline-flex" />
+                </div>
+
+                <button
+                    type="button"
+                    onClick={openPalette}
+                    className="mt-2.5 flex h-10 items-center gap-2.5 rounded-[11px] bg-secondary pr-[7px] pl-3 text-[13.5px] text-muted-foreground shadow-[inset_0_0_0_1px_var(--border)] transition-colors group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:p-0 hover:bg-raised hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                >
+                    <Search className="size-4 shrink-0" aria-hidden />
+                    <span className="flex-1 text-left whitespace-nowrap group-data-[collapsible=icon]:sr-only">
+                        Search…
+                    </span>
+                    <kbd className="grid h-6 place-items-center rounded-[7px] bg-wash px-1.5 text-[11px] font-semibold text-secondary-foreground/80 shadow-[inset_0_0_0_1px_var(--border)] group-data-[collapsible=icon]:hidden">
+                        ⌘K
+                    </kbd>
+                </button>
             </SidebarHeader>
 
-            <SidebarContent>
-                <NavMain items={items} />
+            <SidebarContent className="mt-2.5 [scrollbar-width:none] gap-0">
+                <NavMain groups={groups} />
             </SidebarContent>
 
-            <SidebarFooter>
-                {footerItems.length > 0 && (
-                    <NavFooter items={footerItems} className="mt-auto" />
-                )}
+            <SidebarFooter className="gap-1 px-3.5 pt-0 pb-3.5 group-data-[collapsible=icon]:px-3">
                 <AppVersion />
                 <NavUser />
             </SidebarFooter>
