@@ -1,9 +1,9 @@
 import { AlertTriangle, Check, Circle, LoaderCircle, X } from 'lucide-react';
 import { useLayoutEffect, useRef } from 'react';
 import { Panel } from '@/components/kit/panel';
+import { LogViewer } from '@/components/log-viewer';
 import { cn } from '@/lib/utils';
 import type { StepStatus, TaskDetail } from '@/types';
-import { isFinished } from '@/types/tasks';
 
 const stepIcons: Record<
     StepStatus,
@@ -43,19 +43,10 @@ const stepIcons: Record<
 };
 
 /**
- * A task's step checklist beside its live output.
+ * A task's log, its steps as sections that open and close, following the output live.
  */
 export function TaskProgress({ task }: Readonly<{ task: TaskDetail }>) {
-    return (
-        <div className="grid gap-4 lg:grid-cols-[minmax(14rem,18rem)_1fr]">
-            {task.steps.length > 0 && <StepList steps={task.steps} />}
-            <TaskOutput
-                text={task.output}
-                live={!isFinished(task.status)}
-                className={cn(task.steps.length === 0 && 'lg:col-span-2')}
-            />
-        </div>
-    );
+    return <LogViewer task={task} fileName={`task-${task.id}`} />;
 }
 
 export function StepList({ steps }: Readonly<{ steps: TaskDetail['steps'] }>) {
