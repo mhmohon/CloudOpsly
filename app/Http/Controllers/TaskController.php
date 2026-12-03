@@ -11,6 +11,7 @@ use App\Models\Task;
 use App\Servers\Provisioner;
 use App\Sites\Deployer;
 use App\Sites\SiteCreator;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -36,6 +37,14 @@ class TaskController extends Controller
         return Inertia::render('tasks/show', [
             'task' => self::detail($task),
         ]);
+    }
+
+    /**
+     * A task's steps and output, for pages that show a log without leaving the page.
+     */
+    public function log(Task $task): JsonResponse
+    {
+        return response()->json(self::detail($task));
     }
 
     public function retry(Request $request, Task $task, Provisioner $provisioner): RedirectResponse

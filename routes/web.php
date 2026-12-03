@@ -15,6 +15,7 @@ use App\Http\Controllers\ServerUpdateController;
 use App\Http\Controllers\SiteActionController;
 use App\Http\Controllers\SiteController;
 use App\Http\Controllers\SiteRedisController;
+use App\Http\Controllers\SiteWordPressController;
 use App\Http\Controllers\TaskController;
 use Illuminate\Support\Facades\Route;
 
@@ -106,6 +107,13 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::delete('deploy-hook', 'removeDeployHook')->name('deploy-hook.destroy');
     });
 
+    // WordPress health and one-click fixes. They run as the site user, like commands, so everyone may use them.
+    Route::controller(SiteWordPressController::class)->prefix('sites/{site}/wordpress')->name('sites.wordpress.')->group(function () {
+        Route::get('status', 'status')->name('status');
+        Route::post('fix', 'fix')->name('fix');
+        Route::post('plugins', 'plugin')->name('plugins');
+    });
+
     // Adding Redis and changing its password are for everyone, like databases; removing it is for admins.
     Route::controller(SiteRedisController::class)->prefix('sites/{site}/redis')->name('sites.redis.')->group(function () {
         Route::post('/', 'store')->name('store');
@@ -143,6 +151,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
 
     Route::get('activity', [TaskController::class, 'index'])->name('tasks.index');
     Route::get('activity/{task}', [TaskController::class, 'show'])->name('tasks.show');
+    Route::get('activity/{task}/log', [TaskController::class, 'log'])->name('tasks.log');
     Route::post('activity/{task}/retry', [TaskController::class, 'retry'])->name('tasks.retry');
 });
 

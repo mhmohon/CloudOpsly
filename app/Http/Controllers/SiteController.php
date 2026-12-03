@@ -19,6 +19,7 @@ use App\Sites\Deployer;
 use App\Sites\Dns;
 use App\Sites\SiteCreator;
 use App\Sites\SiteManager;
+use App\Sites\WordPress\WordPressFix;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -94,10 +95,15 @@ class SiteController extends Controller
         return to_route('sites.show', $site);
     }
 
-    public function show(Site $site, Dns $dns): Response
+    public function show(Request $request, Site $site, Dns $dns): Response
     {
         $site->load('server', 'database', 'redisUser', 'daemons', 'setupTask');
-        $deployments = $site->deployments()->with('task', 'user:id,name')->latest('id')->limit(20)->get();
+        // "Load more" asks for more deployments, 20 at a time.
+        $limit = max(20, min(200, (int) $request->query('deployments', 20)));
+        $deployments = $site->deployments()->with('task', 'user:id,name')->latest('id')->limit($limit)->get();
+        $wordpressTasks = $site->type === SiteType::WordPress
+            ? $site->server->tasks()->where('meta->kind', 'wordpress')->where('meta->site_id', $site->id)->latest('id')->limit(8)->get()
+            : collect();
         $retained = Deployer::retainedReleases($site);
         $active = $deployments->first(fn (Deployment $d) => $d->task !== null && ! $d->task->status->isFinished());
         // A rollback reuses an earlier release, so only the newest deployment of the live release is marked live.
@@ -157,6 +163,13 @@ class SiteController extends Controller
                     && in_array($d->release, $retained, true),
                 'live' => $d->id === $liveId,
             ]),
+            'deploymentsTotal' => $site->deployments()->count(),
+            'wordpressFixes' => $site->type === SiteType::WordPress
+                ? array_map(fn (WordPressFix $fix) => $fix->toArray(), WordPressFix::cases())
+                : [],
+            'wordpressTasks' => $wordpressTasks->map(fn (Task $task) => TaskController::summary($task))->values(),
+            // The newest fix run, with its log, so it can be followed live on the WordPress tab.
+            'wordpressTask' => ($latest = $wordpressTasks->first()) !== null ? TaskController::detail($latest) : null,
             'database' => $site->database !== null
                 ? [...$site->database->only('id', 'name', 'username', 'status'), 'engine' => $site->database->engine->label()]
                 : null,

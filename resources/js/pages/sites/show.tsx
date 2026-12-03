@@ -6,8 +6,6 @@ import {
     ExternalLink,
     Eye,
     FileText,
-    GitCommit,
-    History,
     Globe,
     Lock,
     Plus,
@@ -62,7 +60,6 @@ import {
     domain as changeDomain,
     environment,
     index,
-    rollback,
     scheduler,
     settings,
     setup,
@@ -98,12 +95,14 @@ import type {
 import { isFinished } from '@/types/tasks';
 import { useMagnetic } from '@/hooks/use-magnetic';
 import { TabBar } from '@/components/tab-bar';
-import { EmptyState } from '@/components/kit/empty-state';
 import { PageHeader } from '@/components/kit/page-header';
 import { Panel } from '@/components/kit/panel';
 import { Segmented } from '@/components/kit/segmented';
 import { Tag } from '@/components/kit/tag';
 import { sectionEntrance } from '@/lib/motion';
+import { DeploymentsBrowser } from '@/components/sites/deployments-browser';
+import { WordPressTools } from '@/components/sites/wordpress-tools';
+import type { WordPressFixInfo } from '@/components/sites/wordpress-tools';
 
 type Props = {
     site: SiteDetail;
@@ -111,6 +110,10 @@ type Props = {
     setup: TaskDetail | null;
     activeDeployment: TaskDetail | null;
     deployments: DeploymentItem[];
+    deploymentsTotal: number;
+    wordpressFixes: WordPressFixInfo[];
+    wordpressTasks: TaskSummary[];
+    wordpressTask: TaskDetail | null;
     database: {
         id: number;
         name: string;
@@ -138,6 +141,7 @@ type RedisDetails = {
 };
 
 type Tab =
+    | 'wordpress'
     | 'deployments'
     | 'settings'
     | 'environment'
@@ -154,7 +158,12 @@ export default function SiteShow(props: Readonly<Props>) {
         deployments,
         recentTasks,
     } = props;
-    const [tab, setTab] = useState<Tab>('deployments');
+    const [tab, setTab] = useState<Tab>(
+        site.type === 'wordpress' ? 'wordpress' : 'deployments',
+    );
+    const [selectedDeployment, setSelectedDeployment] = useState<number | null>(
+        null,
+    );
     const tabPanel = useRef<HTMLDivElement>(null);
     const shownTab = useRef(tab);
 
@@ -192,8 +201,11 @@ export default function SiteShow(props: Readonly<Props>) {
     }, [busy, start, stop]);
 
     const tabs: [Tab, string, number?][] = [
+        ...(site.type === 'wordpress'
+            ? ([['wordpress', 'WordPress']] as [Tab, string][])
+            : []),
         site.uses_releases
-            ? ['deployments', 'Deployments', deployments.length]
+            ? ['deployments', 'Deployments', props.deploymentsTotal]
             : ['deployments', 'Activity', recentTasks.length],
         ['settings', 'Settings'],
         ...(site.has_environment
@@ -228,20 +240,17 @@ export default function SiteShow(props: Readonly<Props>) {
 
                 {site.status === 'active' && (
                     <>
-                        {activeDeployment && (
-                            <Panel
-                                title={activeDeployment.name}
-                                action={
-                                    <Link
-                                        href={showTask(activeDeployment.id)}
-                                        className="rounded-[7px] text-[12.5px] font-semibold text-muted-foreground hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
-                                    >
-                                        Task #{activeDeployment.id}
-                                    </Link>
-                                }
-                            >
-                                <TaskProgress task={activeDeployment} />
-                            </Panel>
+                        {activeDeployment && tab !== 'deployments' && (
+                            <DeployingBanner
+                                task={activeDeployment}
+                                deployment={deployments.find(
+                                    (d) => d.task_id === activeDeployment.id,
+                                )}
+                                onOpen={(id) => {
+                                    setSelectedDeployment(id);
+                                    setTab('deployments');
+                                }}
+                            />
                         )}
 
                         <Overview {...props} />
@@ -254,10 +263,22 @@ export default function SiteShow(props: Readonly<Props>) {
                         />
 
                         <div ref={tabPanel} className="contents">
+                            {tab === 'wordpress' && (
+                                <WordPressTools
+                                    site={site}
+                                    fixes={props.wordpressFixes}
+                                    tasks={props.wordpressTasks}
+                                    latest={props.wordpressTask}
+                                />
+                            )}
                             {tab === 'deployments' && (
                                 <Deployments
                                     site={site}
                                     deployments={deployments}
+                                    total={props.deploymentsTotal}
+                                    activeDeployment={activeDeployment}
+                                    selectedId={selectedDeployment}
+                                    onSelect={setSelectedDeployment}
                                     recentTasks={recentTasks}
                                 />
                             )}
@@ -1184,21 +1205,21 @@ function AddRedis({
 
 /* Deployments -------------------------------------------------------------- */
 
-const triggerLabels: Record<DeploymentItem['trigger'], string> = {
-    create: 'First deploy',
-    manual: 'Deploy button',
-    push: 'Push',
-    rollback: 'Rollback',
-    hook: 'Deploy hook',
-};
-
 function Deployments({
     site,
     deployments,
+    total,
+    activeDeployment,
+    selectedId,
+    onSelect,
     recentTasks,
 }: Readonly<{
     site: SiteDetail;
     deployments: DeploymentItem[];
+    total: number;
+    activeDeployment: TaskDetail | null;
+    selectedId: number | null;
+    onSelect: (id: number) => void;
     recentTasks: TaskSummary[];
 }>) {
     if (!site.uses_releases) {
@@ -1216,113 +1237,93 @@ function Deployments({
         );
     }
 
-    if (deployments.length === 0) {
-        return <EmptyState icon={History} title="No deployments yet." />;
-    }
-
     const other = recentTasks.filter(
         (t) => !t.name.startsWith('Deploy') && !t.name.startsWith('Roll back'),
     );
 
     return (
-        <div className="grid grid-cols-1 gap-4 xl:grid-cols-12">
-            <Panel
-                flush
-                title="Deployments"
-                description="Newest first."
-                className="xl:col-span-8"
+        <>
+            <DeploymentsBrowser
+                site={site}
+                deployments={deployments}
+                total={total}
+                activeDeployment={activeDeployment}
+                selectedId={selectedId}
+                onSelect={onSelect}
+            />
+            {other.length > 0 && (
+                <Panel
+                    flush
+                    title="Other activity"
+                    description="Setup, SSL and other tasks."
+                >
+                    <TaskList tasks={other} empty="None yet." />
+                </Panel>
+            )}
+        </>
+    );
+}
+
+/** Shown on the other tabs while a deploy runs, with a way to its live log. */
+function DeployingBanner({
+    task,
+    deployment,
+    onOpen,
+}: Readonly<{
+    task: TaskDetail;
+    deployment: DeploymentItem | undefined;
+    onOpen: (id: number) => void;
+}>) {
+    const done = task.steps.filter(
+        (s) => s.status === 'done' || s.status === 'skipped',
+    ).length;
+    const current = task.steps.find((s) => s.status === 'running');
+
+    return (
+        <div
+            role="status"
+            className="flex flex-wrap items-center gap-3 rounded-xl border bg-card px-4 py-3 shadow-card"
+        >
+            <span className="grid size-8 place-items-center rounded-full bg-info-tint text-info">
+                <Rocket aria-hidden className="size-4" />
+            </span>
+            <div className="min-w-0 flex-1">
+                <p className="truncate text-[13.5px] font-semibold">
+                    Deploying
+                    {deployment?.commit_sha && (
+                        <span className="ml-2 font-mono text-[12.5px] font-normal text-muted-foreground">
+                            {deployment.commit_sha.slice(0, 7)}
+                        </span>
+                    )}
+                </p>
+                <p className="truncate text-[12.5px] text-muted-foreground">
+                    {current ? current.name : 'Starting'} · step{' '}
+                    {Math.min(done + 1, Math.max(task.steps.length, 1))} of{' '}
+                    {Math.max(task.steps.length, 1)} ·{' '}
+                    {duration(task.started_at, null)}
+                </p>
+            </div>
+            <div
+                aria-hidden
+                className="hidden h-1.5 w-40 overflow-hidden rounded-full bg-wash sm:block"
             >
-                <ul className="row-list px-5 pb-1">
-                    {deployments.map((d) => (
-                        <li key={d.id} className="flex-wrap gap-y-2">
-                            <span
-                                aria-hidden
-                                className="grid size-9 shrink-0 place-items-center rounded-[10px] bg-secondary text-muted-foreground shadow-[inset_0_0_0_1px_var(--border)]"
-                            >
-                                <GitCommit className="size-4" />
-                            </span>
-                            <div className="min-w-0 flex-1 basis-48">
-                                <p className="truncate text-[13.5px] font-semibold">
-                                    {d.commit_sha && (
-                                        <span className="mr-2 font-mono text-[12px] font-normal text-muted-foreground">
-                                            {d.commit_sha.slice(0, 7)}
-                                        </span>
-                                    )}
-                                    {d.commit_message ?? (
-                                        <span className="font-normal text-muted-foreground">
-                                            Latest commit on {site.branch}
-                                        </span>
-                                    )}
-                                </p>
-                                <p className="text-[12.5px] text-muted-foreground">
-                                    {triggerLabels[d.trigger]}
-                                    {d.user && ` by ${d.user}`}
-                                    {d.commit_author &&
-                                        !d.user &&
-                                        ` · ${d.commit_author}`}
-                                    {' · '}
-                                    {timeAgo(d.created_at)}
-                                    {d.finished_at &&
-                                        ` · took ${duration(d.started_at, d.finished_at)}`}
-                                </p>
-                                {d.note &&
-                                    (d.status === 'waiting' ||
-                                        d.status === 'skipped') && (
-                                        <p className="text-[12.5px] text-muted-foreground">
-                                            {d.note}
-                                        </p>
-                                    )}
-                            </div>
-                            <span className="flex shrink-0 items-center gap-2">
-                                {d.live && <Tag tone="lime">Live</Tag>}
-                                <DeploymentStatusBadge status={d.status} />
-                            </span>
-                            <div className="flex shrink-0 items-center gap-1">
-                                {d.task_id && (
-                                    <Button asChild variant="ghost" size="sm">
-                                        <Link href={showTask(d.task_id)}>
-                                            Log
-                                        </Link>
-                                    </Button>
-                                )}
-                                {d.can_rollback && (
-                                    <Button
-                                        variant="ghost"
-                                        size="sm"
-                                        onClick={() => {
-                                            if (
-                                                window.confirm(
-                                                    `Switch ${site.domain} back to this release? Nothing is rebuilt; database changes are not undone.`,
-                                                )
-                                            ) {
-                                                router.post(
-                                                    rollback({
-                                                        site: site.id,
-                                                        deployment: d.id,
-                                                    }).url,
-                                                    {},
-                                                    { preserveScroll: true },
-                                                );
-                                            }
-                                        }}
-                                    >
-                                        <RotateCcw aria-hidden />
-                                        Roll back
-                                    </Button>
-                                )}
-                            </div>
-                        </li>
-                    ))}
-                </ul>
-            </Panel>
-            <Panel
-                flush
-                title="Other activity"
-                description="Setup, SSL and other tasks."
-                className="h-fit xl:col-span-4"
-            >
-                <TaskList tasks={other} empty="None yet." />
-            </Panel>
+                <div
+                    className="h-full rounded-full bg-info transition-[width] duration-500"
+                    style={{
+                        width: `${task.steps.length ? (done / task.steps.length) * 100 : 5}%`,
+                    }}
+                />
+            </div>
+            {deployment && (
+                <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => onOpen(deployment.id)}
+                >
+                    View live log
+                </Button>
+            )}
         </div>
     );
 }
