@@ -10,6 +10,7 @@ import {
     Sun,
 } from 'lucide-react';
 import { Fragment } from 'react';
+import { AppLogoMark } from '@/components/app-logo';
 import { Button } from '@/components/ui/button';
 import {
     DropdownMenu,
@@ -17,7 +18,6 @@ import {
     DropdownMenuItem,
     DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
-import { SidebarTrigger } from '@/components/ui/sidebar';
 import {
     Tooltip,
     TooltipContent,
@@ -46,7 +46,7 @@ export function AppSidebarHeader({
             className="sticky top-0 z-20 bg-background/90 backdrop-blur-md supports-[backdrop-filter]:bg-background/80"
         >
             <div className="mx-auto flex h-[68px] max-w-[1576px] items-center gap-3 px-4 md:px-7">
-                <SidebarTrigger className="-ml-1 size-10 md:hidden" />
+                <AppLogoMark className="size-9 md:hidden" />
                 <Crumbs items={breadcrumbs} />
                 <div className="ml-auto flex items-center gap-2">
                     <LiveChip />

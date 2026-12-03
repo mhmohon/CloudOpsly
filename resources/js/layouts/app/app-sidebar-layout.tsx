@@ -6,6 +6,7 @@ import { AppShell } from '@/components/app-shell';
 import { AppSidebar } from '@/components/app-sidebar';
 import { AppSidebarHeader } from '@/components/app-sidebar-header';
 import { CommandPalette } from '@/components/command-palette';
+import { PhoneTabBar } from '@/components/phone-tab-bar';
 import type { PaletteEntry } from '@/components/command-palette';
 import { useIsAdmin } from '@/hooks/use-is-admin';
 import { useNavigation } from '@/hooks/use-navigation';
@@ -71,11 +72,12 @@ export default function AppSidebarLayout({
                     ref={page}
                     data-page
                     id="content"
-                    className="mx-auto flex w-full max-w-[1576px] flex-1 flex-col px-4 pt-1.5 pb-12 md:px-7"
+                    className="mx-auto flex w-full max-w-[1576px] flex-1 flex-col px-4 pt-1.5 pb-28 md:px-7 md:pb-12"
                 >
                     {children}
                 </div>
             </AppContent>
+            <PhoneTabBar />
             <CommandPalette groups={groups} actions={actions} />
         </AppShell>
     );

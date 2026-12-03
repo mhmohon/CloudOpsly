@@ -415,8 +415,8 @@ function DeploysPanel({
                                     count === 0
                                         ? 'h-[3px] bg-secondary'
                                         : i === days.length - 1
-                                          ? 'bg-lime'
-                                          : 'bg-lime/45 group-hover:bg-lime',
+                                          ? 'bg-chart-1'
+                                          : 'bg-chart-1/45 group-hover:bg-chart-1',
                                 )}
                                 style={
                                     count === 0
