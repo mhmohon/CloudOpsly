@@ -130,7 +130,7 @@ it('makes the newest selected PHP the command-line default', function () {
     $script = app(Provisioner::class)->script($server)->contents;
 
     expect($script)->toContain("update-alternatives --set php /usr/bin/php'8.6'")
-        ->and(strpos($script, "('8.2')"))->toBeLessThan(strpos($script, "('8.4')"));
+        ->and(strpos($script, "PHP_VERSION='8.2'"))->toBeLessThan(strpos($script, "PHP_VERSION='8.4'"));
 });
 
 it('evaluates preflight facts', function (array $facts, bool $passed, bool $confirm) {

@@ -28,6 +28,9 @@ setfacl -m u:www-data:x "$SITE_ROOT/shared"
 @if ($phpVersion)
 ln -sfn /usr/bin/php{{ $phpVersion }} "$SITE_BIN/php"
 @endif
+@if ($nodeVersion)
+link_site_node
+@endif
 grep -qs 'panel-bin' "$SITE_HOME/.profile" || echo 'export PATH="$HOME/.panel-bin:$PATH"' >> "$SITE_HOME/.profile"
 claim_site
 @if (count($sshKeys ?? []) > 0)
@@ -92,7 +95,12 @@ Environment=NODE_ENV=production
 Environment=PORT={!! $nginx['nodePort'] !!}
 Environment=HOST=127.0.0.1
 EnvironmentFile=-$SITE_ROOT/shared/.env
+@if ($nodeVersion)
+Environment=PATH=$SITE_PATH
+ExecStart=$SITE_BIN/npm start
+@else
 ExecStart=/usr/bin/npm start
+@endif
 Restart=always
 RestartSec=3
 

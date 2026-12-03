@@ -9,6 +9,7 @@ use App\Models\Server;
 use App\Models\Task;
 use App\Servers\AuthorizedKeys;
 use App\Servers\Provisioner;
+use App\Servers\Runtimes;
 use App\Servers\ServerUpdates;
 use App\Servers\ServerWiper;
 use App\Ssh\SshConnector;
@@ -42,7 +43,7 @@ class ServerController extends Controller
         return Inertia::render('servers/create', [
             'phpVersions' => Provisioner::PHP_VERSIONS,
             'defaults' => Provisioner::defaultOptions(),
-            'nodeMajor' => Provisioner::NODE_MAJOR,
+            'nodeVersions' => Provisioner::NODE_VERSIONS,
         ]);
     }
 
@@ -128,6 +129,7 @@ class ServerController extends Controller
                 && ($server->status !== ServerStatus::Active || $wipe->created_at?->gt(now()->subHour()))
                     ? [...TaskController::detail($wipe), 'parts' => ServerWiper::normalise((array) ($wipe->meta['parts'] ?? ServerWiper::PARTS))]
                     : null,
+            'runtimes' => $server->status === ServerStatus::Active ? app(Runtimes::class)->overview($server) : null,
             'siteCount' => $server->sites()->count(),
             'databaseCount' => $server->databases()->count(),
             'restart' => ($restart = $server->recentRestart()) !== null ? [

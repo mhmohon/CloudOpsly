@@ -2,6 +2,9 @@ RELEASE={{ $release }}
 RELEASE_DIR=$SITE_ROOT/releases/$RELEASE
 REPOSITORY_URL=https://github.com/{!! $repository->value !!}.git
 PREVIOUS_RELEASE=$(readlink "$SITE_ROOT/current" 2>/dev/null || true)
+@if (isset($nodeVersion) && $nodeVersion !== null)
+link_site_node
+@endif
 # On a retry, current may already point at this release. That is not one to switch back to.
 if [ "$PREVIOUS_RELEASE" = "$RELEASE_DIR" ]; then
     PREVIOUS_RELEASE=""

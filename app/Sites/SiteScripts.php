@@ -13,6 +13,7 @@ use App\Models\SshKey;
 use App\Models\Task;
 use App\Models\User;
 use App\Scripts\Script;
+use App\Servers\Runtimes;
 use Illuminate\Support\Str;
 
 /**
@@ -40,6 +41,8 @@ final class SiteScripts
             'owner' => self::owner($site),
             'type' => $site->type->value,
             'phpVersion' => $site->type->usesPhp() ? $site->php_version : null,
+            'nodeVersion' => $site->type === SiteType::Node ? ($site->node_version ?? $site->server->defaultNodeVersion()) : null,
+            'nodeRoot' => Script::raw(Runtimes::NODE_ROOT),
             'daemons' => $site->daemons()->get()->map(fn ($daemon) => $daemon->programName())->all(),
             'healthAttempts' => $site->type === SiteType::Node ? 20 : 5,
             'keepReleases' => Site::KEEP_RELEASES,

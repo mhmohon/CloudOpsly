@@ -286,7 +286,9 @@ it('gives a Node.js site its own port and service', function () {
         ->and($second->node_port)->toBe(3002)
         ->and(Task::find($first->setup_task_id)->script)
         ->toContain('proxy_pass http://127.0.0.1:3001;')
-        ->toContain('ExecStart=/usr/bin/npm start');
+        ->toContain('ExecStart=$SITE_BIN/npm start')
+        ->toContain("bin=\"$(node_dir '26')\"")
+        ->and($first->node_version)->toBe('26');
 });
 
 it('validates the form', function (array $overrides, string $field) {

@@ -339,6 +339,7 @@ function Header({ site }: Readonly<{ site: SiteDetail }>) {
                     <span>
                         {site.type_label}
                         {site.php_version && ` · PHP ${site.php_version}`}
+                        {site.node_version && ` · Node.js ${site.node_version}`}
                     </span>
                     {site.server && (
                         <Link
@@ -426,6 +427,9 @@ function Facts({
             : { label: 'Type', value: site.type_label },
         ...(site.php_version
             ? [{ label: 'PHP', value: site.php_version }]
+            : []),
+        ...(site.node_version
+            ? [{ label: 'Node.js', value: site.node_version }]
             : []),
         ...(site.uses_releases
             ? [
@@ -1374,6 +1378,7 @@ function Settings({
         deploy_script: site.deploy_script ?? '',
         aliases: site.aliases.join(', '),
         php_version: site.php_version ?? '',
+        node_version: site.node_version ?? '',
         web_directory: site.web_directory,
         spa_fallback: site.spa_fallback,
     });
@@ -1384,6 +1389,7 @@ function Settings({
             ...data,
             aliases: data.aliases.split(/[\s,]+/).filter(Boolean),
             php_version: data.php_version || null,
+            node_version: data.node_version || null,
         }));
         form.put(settings(site.id).url, {
             preserveScroll: true,
@@ -1393,6 +1399,9 @@ function Settings({
 
     const phpChanged =
         site.php_version !== null && form.data.php_version !== site.php_version;
+    const nodeChanged =
+        site.node_version !== null &&
+        form.data.node_version !== site.node_version;
     const tile =
         'flex cursor-pointer items-start gap-3 rounded-[14px] bg-secondary p-3.5 text-[13.5px] shadow-[inset_0_0_0_1px_var(--border)]';
 
@@ -1436,6 +1445,27 @@ function Settings({
                         </NativeSelect>
                     </SettingField>
                 )}
+                {site.node_version && (
+                    <SettingField
+                        label="Node.js version"
+                        htmlFor="node_version"
+                        error={form.errors.node_version}
+                    >
+                        <NativeSelect
+                            id="node_version"
+                            value={form.data.node_version}
+                            onChange={(e) =>
+                                form.setData('node_version', e.target.value)
+                            }
+                        >
+                            {site.server_node.map((v) => (
+                                <option key={v} value={v}>
+                                    Node.js {v}
+                                </option>
+                            ))}
+                        </NativeSelect>
+                    </SettingField>
+                )}
                 {site.type !== 'node' && site.uses_releases && (
                     <SettingField
                         label="Web folder"
@@ -1468,10 +1498,11 @@ function Settings({
                     />
                 </SettingField>
             </div>
-            {phpChanged && site.status === 'active' && (
+            {(phpChanged || nodeChanged) && site.status === 'active' && (
                 <p className="flex items-center gap-2 rounded-[11px] bg-warn-tint px-3.5 py-2.5 text-[13px] text-warn">
                     <AlertTriangle className="size-4 shrink-0" aria-hidden />{' '}
-                    Changing PHP sets the site up again and redeploys it.
+                    Changing {phpChanged ? 'PHP' : 'Node.js'} sets the site up
+                    again and redeploys it.
                 </p>
             )}
             {site.repository && site.via_github_app && (

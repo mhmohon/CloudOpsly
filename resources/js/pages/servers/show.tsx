@@ -32,6 +32,7 @@ import { useIsAdmin } from '@/hooks/use-is-admin';
 import { AlertList } from '@/components/alert-list';
 import { ServerMetrics } from '@/components/server-metrics';
 import { ServerStorage } from '@/components/server-storage';
+import { ServerRuntimes } from '@/components/server-runtimes';
 import { ServerUpdates } from '@/components/server-updates';
 import { TaskStatusBadge } from '@/components/task-status-badge';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
@@ -69,6 +70,7 @@ import type {
     AlertSummary,
     Preflight,
     ServerDetail,
+    ServerRuntimes as Runtimes,
     ServerStats,
     TaskDetail,
     TaskSummary,
@@ -81,6 +83,7 @@ type Props = {
     provisioning: TaskDetail | null;
     restart: RestartInfo | null;
     wipe: WipeTask | null;
+    runtimes: Runtimes | null;
     siteCount: number;
     databaseCount: number;
     recentTasks: TaskSummary[];
@@ -99,6 +102,7 @@ export default function ServerShow({
     provisioning,
     restart,
     wipe,
+    runtimes,
     siteCount,
     databaseCount,
     recentTasks,
@@ -117,6 +121,7 @@ export default function ServerShow({
                 'provisioning',
                 'restart',
                 'wipe',
+                'runtimes',
                 'siteCount',
                 'databaseCount',
                 'recentTasks',
@@ -233,6 +238,7 @@ export default function ServerShow({
                             tabs={[
                                 ['overview', 'Overview'],
                                 ['system', 'System'],
+                                ['runtimes', 'PHP & Node.js'],
                                 ['storage', 'Storage'],
                                 ['activity', 'Activity', recentTasks.length],
                             ]}
@@ -263,6 +269,12 @@ export default function ServerShow({
                                 </>
                             )}
                             {tab === 'system' && <SystemTab server={server} />}
+                            {tab === 'runtimes' && runtimes && (
+                                <ServerRuntimes
+                                    server={server}
+                                    runtimes={runtimes}
+                                />
+                            )}
                             {tab === 'storage' && (
                                 <ServerStorage
                                     server={server}
@@ -287,7 +299,7 @@ export default function ServerShow({
     );
 }
 
-type ServerTab = 'overview' | 'system' | 'storage' | 'activity';
+type ServerTab = 'overview' | 'system' | 'runtimes' | 'storage' | 'activity';
 
 ServerShow.layout = {
     breadcrumbs: [{ title: 'Servers', href: index() }],
@@ -777,9 +789,17 @@ function Facts({
 /** What is installed and running, and how the panel reaches the server. */
 function SystemTab({ server }: Readonly<{ server: ServerDetail }>) {
     const php = server.software.php ?? {};
+    const node =
+        server.software.node_versions ??
+        (typeof server.software.node === 'string'
+            ? { [server.software.node.split('.')[0]]: server.software.node }
+            : {});
+    const defaults = server.software.defaults ?? {};
     const others = Object.entries(server.software).filter(
         (entry): entry is [string, string] =>
-            entry[0] !== 'php' && typeof entry[1] === 'string',
+            entry[0] !== 'php' &&
+            entry[0] !== 'node' &&
+            typeof entry[1] === 'string',
     );
 
     const stats = server.stats;
@@ -818,9 +838,24 @@ function SystemTab({ server }: Readonly<{ server: ServerDetail }>) {
                 <dl className="grid grid-cols-[auto_1fr] gap-x-6 gap-y-2.5 text-sm">
                     {Object.entries(php).map(([version, full]) => (
                         <Row
-                            key={version}
+                            key={`php-${version}`}
                             label={`PHP ${version}`}
-                            value={full}
+                            value={
+                                defaults.php === version
+                                    ? `${full} (default)`
+                                    : full
+                            }
+                        />
+                    ))}
+                    {Object.entries(node).map(([major, full]) => (
+                        <Row
+                            key={`node-${major}`}
+                            label={`Node.js ${major}`}
+                            value={
+                                defaults.node === major
+                                    ? `${full} (default)`
+                                    : full
+                            }
                         />
                     ))}
                     {others.map(([name, version]) => (

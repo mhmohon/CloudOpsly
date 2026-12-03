@@ -44,6 +44,11 @@ step "Uninstalling software"
 purge_packages "$(installed_packages '^(nginx|nginx-.+|libnginx-mod-.+|php[0-9.]*(-.+)?|php-.+|nodejs|certbot|python3-certbot(-.+)?|supervisor|fail2ban|debsuryorg-archive-keyring)$')"
 "${APT[@]}" autoremove --purge
 rm -f /usr/local/bin/composer /usr/local/bin/wp
+# Node.js versions the panel unpacked from nodejs.org, and the default's links.
+for tool in node npm npx corepack; do
+    case "$(readlink "/usr/local/bin/$tool" 2>/dev/null)" in /opt/panel/node/*) rm -f "/usr/local/bin/$tool" ;; esac
+done
+rm -rf /opt/panel/node
 rm -rf /etc/nginx /var/log/nginx /etc/php /var/lib/php /var/log/php*-fpm.log* \
     /etc/letsencrypt /var/lib/letsencrypt /var/log/letsencrypt \
     /etc/supervisor /var/log/supervisor /etc/fail2ban /var/lib/fail2ban \
