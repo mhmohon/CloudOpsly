@@ -5,6 +5,7 @@ namespace App\Sites;
 use App\Enums\SiteStatus;
 use App\Enums\SiteType;
 use App\Enums\TaskStatus;
+use App\Jobs\CheckAutoDeploy;
 use App\Models\Database;
 use App\Models\Deployment;
 use App\Models\RedisUser;
@@ -49,6 +50,11 @@ final class SiteSetupFinished implements TaskCallback
             'status' => $succeeded ? SiteStatus::Active : SiteStatus::Failed,
             ...SslFinished::attributes($facts),
         ]);
+
+        // A newly connected repository: make sure its pushes will reach the panel and deploy.
+        if ($succeeded && $site->auto_deploy && $site->repository !== null && $site->github_installation_id !== null) {
+            CheckAutoDeploy::dispatch($site->id);
+        }
 
         // A WordPress theme or plugin in GitHub is deployed once WordPress itself is installed.
         if ($succeeded && $site->type === SiteType::WordPress && $site->repository !== null) {

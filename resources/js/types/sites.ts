@@ -43,6 +43,17 @@ export type DeploymentItem = {
     site?: { id: number; domain: string } | null;
 };
 
+/** Whether a push to the site's branch would reach the panel and deploy, link by link. */
+export type AutoDeployCheckResult = {
+    passed: boolean;
+    checked_at: string;
+    items: {
+        label: string;
+        status: 'ok' | 'warning' | 'failed';
+        detail: string;
+    }[];
+};
+
 export type SiteDetail = SiteSummary & {
     aliases: string[];
     php_version: string | null;
@@ -52,6 +63,7 @@ export type SiteDetail = SiteSummary & {
     auto_deploy: boolean;
     wait_for_checks: boolean;
     deploy_hook_url: string | null;
+    auto_deploy_check: AutoDeployCheckResult | null;
     via_github_app: boolean;
     spa_fallback: boolean;
     scheduler: boolean;

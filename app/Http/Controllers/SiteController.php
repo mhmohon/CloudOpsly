@@ -123,6 +123,7 @@ class SiteController extends Controller
                 'auto_deploy' => $site->auto_deploy,
                 'wait_for_checks' => $site->wait_for_checks,
                 'deploy_hook_url' => $site->deployHookUrl(),
+                'auto_deploy_check' => $site->auto_deploy_check,
                 'via_github_app' => $site->github_installation_id !== null,
                 'spa_fallback' => $site->spa_fallback,
                 'scheduler' => $site->scheduler,
