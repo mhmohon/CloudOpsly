@@ -1,0 +1,28 @@
+---
+title: Retry and roll back
+description: Continue a failed deploy from where it stopped, or go back to an earlier release in seconds.
+---
+
+## Retry
+
+**Retry** on a failed deploy, and **Try again** on a failed first setup, carry on from the step that failed. Earlier steps are not run again: a deploy script that failed runs again in the release already fetched, without downloading the code a second time.
+
+The retry starts earlier in these cases:
+
+| Case | The retry starts from |
+| --- | --- |
+| The branch has new commits, or the branch was changed | Fetching the code |
+| The failed release is no longer on the server | Fetching the code |
+| The health check failed | Running the deploy script |
+| A setting used by the first steps changed (PHP version, domains, web folder) | The top |
+| Another deploy of the site has run since | The top, in a new release |
+
+Editing the deploy script or the `.env` does not move the starting point: the step that uses them reads them again.
+
+## Roll back
+
+Each of the last five deployments has a **Rollback** button. It points `current` at that release and reloads services. It takes a couple of seconds, because nothing is rebuilt.
+
+A rollback does not undo database migrations. See [How a deploy works](/deployments/how-it-works/#when-a-deploy-fails).
+
+WordPress sites do not use releases, so they have no rollback.

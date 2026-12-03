@@ -1,0 +1,39 @@
+---
+title: Deploy hook for CI
+description: A secret URL your CI can call to deploy the site.
+---
+
+import { Aside, Tabs, TabItem } from '@astrojs/starlight/components';
+
+On the site's **Settings** tab, **Make a deploy hook URL** gives the site a secret URL. A `POST` to it deploys the newest commit on the site's branch and answers `202` with the deployment's id.
+
+<Tabs>
+  <TabItem label="GitHub Actions">
+
+```yaml
+# The last step of a job, with the URL saved as a repository secret
+- run: curl -fsS -X POST "${{ secrets.DEPLOY_HOOK_URL }}"
+```
+
+  </TabItem>
+  <TabItem label="Any shell">
+
+```bash
+curl -fsS -X POST "$DEPLOY_HOOK_URL"
+```
+
+  </TabItem>
+</Tabs>
+
+## Answers
+
+| Status | Meaning |
+| --- | --- |
+| `202` | Deploy queued. The body holds the deployment's id. |
+| `404` | Wrong token, unknown site, or the hook is turned off. |
+| `409` | The site is still being set up. |
+| `429` | More than 30 calls in a minute. |
+
+<Aside type="caution">
+  Anyone with the URL can deploy the site. Keep it in your CI's secrets. **New URL** replaces it and the old one stops working; **Turn off** removes it.
+</Aside>

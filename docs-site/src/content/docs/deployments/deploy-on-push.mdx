@@ -1,0 +1,25 @@
+---
+title: Deploy on push
+description: Deploy every push automatically, optionally only after CI passes.
+---
+
+import { Aside } from '@astrojs/starlight/components';
+
+With **Deploy on push** on, a push to the site's branch deploys it. Pushes to other branches, and pushes that delete a branch, are ignored.
+
+<Aside title="The panel needs a public address">
+  GitHub has to reach the panel to tell it about a push. Set the panel's **Public URL** under **Settings → GitHub**. Until it has one, deploy on push shows as unavailable, and the **Deploy** button still works.
+</Aside>
+
+## Wait for CI to pass
+
+On the site's **Settings** tab, **Wait for GitHub checks to pass before deploying a push** holds each push back until its checks finish.
+
+- The deployment shows **Waiting for checks**.
+- **All passed** (success, neutral or skipped): it deploys **that commit**, even if the branch has moved on since.
+- **Any failed** (failure, cancelled, timed out, action required): the push is **Not deployed**, with the failing checks named. You are notified as for a failed deploy.
+- **Still running after an hour:** not deployed.
+- **No checks at all after two minutes:** the repository is taken to have no CI, and the push deploys.
+- A newer push replaces one that is still waiting.
+
+The **Deploy** button and the deploy hook never wait: using them is the decision to deploy.

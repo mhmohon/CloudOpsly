@@ -1,0 +1,44 @@
+---
+title: GitHub App
+description: Connect the panel to GitHub in one click, with read-only access to the repositories you choose.
+---
+
+import { Steps, Aside } from '@astrojs/starlight/components';
+
+The panel connects to GitHub through a private GitHub App that belongs to you.
+
+- You choose which repositories it can see.
+- It can read code, never push.
+- It uses tokens that last one hour, made when needed, so there is no long-lived token to leak.
+- One webhook covers every repository.
+
+## Set it up
+
+<Steps>
+
+1. Set the panel's **Public URL** under **Settings → GitHub**, such as `https://panel.example.com`. GitHub needs it to send pushes.
+2. Press **Create GitHub App**. Choose your personal account, or type an organisation.
+3. Confirm on GitHub with one click.
+4. Install the App and choose the repositories the panel may see.
+
+</Steps>
+
+To add or remove repositories later, change them on the App's page on GitHub, then press **Sync**.
+
+## Permissions
+
+| Permission | Access | Used for |
+| --- | --- | --- |
+| Contents | Read | Fetching code, and detecting the site type |
+| Metadata | Read | Listing repositories and branches |
+| Checks | Read | [Waiting for CI](/deployments/deploy-on-push/#wait-for-ci-to-pass) |
+| Commit statuses | Write | Reading older CI results, and marking each deployed commit |
+| Deployments | Write | Listing each deploy under the repository's Environments |
+
+<Aside title="An older App?">
+  An App made before Checks, Commit statuses and Deployments were added needs them added on GitHub by hand. **Settings → GitHub** lists what is missing and links to the page. Accept the new permissions on GitHub, then press **Sync**. Without them, deploys still work and nothing is written back to GitHub.
+</Aside>
+
+## Without the App
+
+Public repositories can be deployed by typing `owner/name`. They are read anonymously, which GitHub limits to 60 requests an hour; inspecting one repository uses about five.

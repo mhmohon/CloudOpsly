@@ -1,0 +1,73 @@
+---
+title: Connect a server
+description: Add an Ubuntu server with its IP address and root password, and let the panel set it up.
+---
+
+import { Steps, Aside, Tabs, TabItem } from '@astrojs/starlight/components';
+
+Go to **Servers → Connect server**.
+
+## The form
+
+| Field | Default | Notes |
+| --- | --- | --- |
+| Name | — | A label. Letters, numbers, spaces, dots, dashes and underscores. |
+| IP address | — | IPv4 or IPv6. |
+| Root password | — | Used once, never stored. Leave it blank to [paste a command instead](#servers-without-a-password). |
+| SSH port | 22 | Under **SSH port and user**. |
+| SSH user | root | Under **SSH port and user**. Another user works if it has passwordless `sudo`. |
+| PHP versions | 8.4 and 8.5 | 8.2 to 8.6 are offered. The newest one you pick becomes the command-line default. |
+| Node.js | On | The current LTS. |
+| MySQL, PostgreSQL, Redis | On | Ubuntu's own packages. |
+
+Always installed: Nginx, Certbot, Supervisor, the UFW firewall, fail2ban and automatic security updates. Composer and WP-CLI come with PHP.
+
+## What happens after the click
+
+<Steps>
+
+1. **Connect** (a few seconds). The panel logs in with the password, adds its own SSH key, records the server's fingerprint and throws the password away. If the login fails, the form tells you why and nothing is saved.
+
+2. **Check** (a few seconds). Logging in again with the key, the panel checks the Ubuntu release, the processor, `sudo`, memory, free disk, and whether another web server or database is already installed.
+
+3. **Set up** (about 3–5 minutes). A live checklist shows each step: system updates, swap, firewall, Nginx, PHP, Composer, WP-CLI, Node.js, the databases, Certbot and Supervisor, then a check that every service runs.
+
+4. **Active.** The server is ready for sites.
+
+</Steps>
+
+## What the checks look for
+
+| Check | Result |
+| --- | --- |
+| Ubuntu 22.04, 24.04 or 26.04 | Anything else stops. |
+| amd64 or arm64 | Anything else stops. |
+| Root, or passwordless `sudo` | Otherwise stops. |
+| Memory | Under 900 MB warns. Under 3.5 GB, a 2 GB swap file is added. |
+| At least 10 GB free disk | Warns. |
+| No Nginx, Apache, Caddy, MySQL, MariaDB, PostgreSQL or Docker | Warns and asks what to do (below). |
+
+### When software is already installed
+
+The server page offers two choices to admins:
+
+- **Set up anyway** installs over what is there and changes those packages' settings.
+- **Wipe and set up fresh** removes the existing web servers and databases, **with all their data**, then sets up the server as new. You type the server's name and tick a box to confirm. Files in home folders and `/var/www`, Docker and the login user are kept.
+
+## Servers without a password
+
+Leave the password blank. The server page then shows one command to paste on the server, with a **Copy** button:
+
+```bash
+mkdir -p ~/.ssh && chmod 700 ~/.ssh && echo 'ssh-ed25519 AAAA... cloud-panel@name' >> ~/.ssh/authorized_keys && chmod 600 ~/.ssh/authorized_keys
+```
+
+While the page is open, the panel tries the key every 5 seconds and carries on by itself as soon as it works. **Check now** tries straight away and says why it failed.
+
+## If setup fails
+
+The server shows **Failed** with the step that stopped and its output. Setup can be run again safely: **Retry setup** skips what is already done. A second run on a finished server changes nothing.
+
+<Aside type="caution" title="Firewall">
+  The firewall allows only the SSH port, 80 and 443. MySQL, PostgreSQL and Redis listen on the server only. To reach a database from your computer, see [Connecting from a desktop client](/databases/overview/#connecting-from-a-desktop-client).
+</Aside>

@@ -1,0 +1,67 @@
+---
+title: Create a site
+description: Pick a server and a repository; the panel fills in the rest and deploys it.
+---
+
+import { Steps, Aside } from '@astrojs/starlight/components';
+
+Go to **Sites → New site**.
+
+<Steps>
+
+1. **Pick a server and a repository.** The list comes from your [GitHub App](/settings/github/) and can be searched. A public repository can also be typed as `owner/name`.
+
+2. **Review what the panel found.** It reads the repository and fills in the type, branch, PHP or Node.js version, web folder, build folder and deploy script.
+
+3. **Enter a domain**, or choose a [test domain](/sites/domains-ssl/#test-domains).
+
+4. **Click Create & deploy.**
+
+</Steps>
+
+## How the type is detected
+
+| The repository contains | Detected type |
+| --- | --- |
+| `composer.json` requiring `laravel/framework` | Laravel |
+| `composer.json` or `index.php`, no Laravel | PHP |
+| `package.json` with a server framework (`next`, `nuxt`, `express`…) and a `start` script | Node.js |
+| `package.json` with a `build` script and no server framework | Static, with a build step |
+| `index.html` at the root, no `package.json` | Static, no build |
+| `style.css` with a `Theme Name` header, or a plugin header file | WordPress theme or plugin |
+| None of these | You choose |
+
+## Options on the form
+
+| Option | Default |
+| --- | --- |
+| Create a database | On for Laravel and WordPress. MySQL or PostgreSQL is read from `.env.example` when it says. |
+| Use Redis | On for Laravel. See [Redis](/databases/redis/). |
+| Deploy on push | On. |
+| Deploy script | The default for the type. See [Deploy scripts](/deployments/deploy-scripts/). |
+
+## What the first deploy does
+
+1. Creates the site user and folders.
+2. Creates the database and its user, when chosen.
+3. Fetches the code into the first release.
+4. Writes the `.env`. For Laravel it copies `.env.example`, then sets `APP_KEY`, `APP_URL`, `APP_ENV=production`, `APP_DEBUG=false` and the database settings.
+5. Creates the PHP pool, or the service for a Node.js app.
+6. Writes the Nginx configuration.
+7. Runs the deploy script.
+8. Makes the release live and reloads services.
+9. Checks the site answers.
+10. Issues the SSL certificate, when the domain already points at the server.
+
+## When the first setup fails
+
+A first deploy often stops because the app needs something the panel cannot know, such as an API key. The site shows **Setup failed**, with the full output and the reason at the end. Next to **Try again** there are two buttons:
+
+- **Edit .env** to add the missing values.
+- **Edit deploy script** to change what runs.
+
+Then **Try again** carries on from the step that failed.
+
+<Aside type="tip">
+  Laravel apps without a database use SQLite in `shared/database.sqlite`, which survives every deploy.
+</Aside>

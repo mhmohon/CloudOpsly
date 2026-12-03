@@ -1,0 +1,53 @@
+---
+title: Running the panel
+description: Keeping your own copy of Cloud Panel up to date.
+---
+
+import { Aside } from '@astrojs/starlight/components';
+
+This page is for the person who hosts Cloud Panel itself.
+
+## Requirements
+
+The panel's scheduler must run every minute. Monitoring, backups and waiting for CI depend on it:
+
+```bash
+* * * * * cd /path/to/panel && php artisan schedule:run >> /dev/null 2>&1
+```
+
+## Updating
+
+The built pages are not stored in Git, so pulling new code only updates the server side. Build the pages again after every pull:
+
+```bash
+git pull
+composer install --no-dev --optimize-autoloader
+npm ci && npm run build
+php artisan migrate --force
+php artisan optimize:clear
+```
+
+<Aside title="Shared hosting">
+  If `npm run build` stops with "The global thread pool has not been initialized", the account may only start a few threads. Use `npm run build:server`, which builds with fewer threads, or build on your own computer and upload `public/build`.
+</Aside>
+
+When the built pages are older than the code, owners and admins see a notice in the corner of every page, and the sidebar marks the build as **old build**.
+
+## Deploying automatically
+
+Every push to `master` runs the tests, and only if they pass, deploys the panel over SSH. Add these secrets to the GitHub repository under **Settings → Environments → production**:
+
+| Secret | Value |
+| --- | --- |
+| `SSH_HOST` | The host's address |
+| `SSH_USER` | The account that owns the panel's folder |
+| `SSH_PORT` | Optional, defaults to 22 |
+| `SSH_PRIVATE_KEY` | A key made for this, with its `.pub` in the account's `~/.ssh/authorized_keys` |
+| `SSH_KNOWN_HOSTS` | The output of `ssh-keyscan -p <port> <host>` |
+| `DEPLOY_PATH` | The full path of the panel's checkout on the host |
+
+If `php` or `composer` are not on the SSH session's path, set the variables `PHP_BIN` and `COMPOSER_BIN` to their full paths.
+
+## This documentation
+
+These docs live in the `docs-site/` folder of the panel's repository. See its README to run or publish them.
