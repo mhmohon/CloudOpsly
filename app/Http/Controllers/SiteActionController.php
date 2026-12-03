@@ -5,9 +5,11 @@ namespace App\Http\Controllers;
 use App\Enums\SiteStatus;
 use App\Enums\SiteType;
 use App\Http\Requests\StoreSiteRequest;
+use App\Jobs\CheckAutoDeploy;
 use App\Models\Daemon;
 use App\Models\Deployment;
 use App\Models\Site;
+use App\Sites\AutoDeployCheck;
 use App\Sites\Deployer;
 use App\Sites\Dns;
 use App\Sites\SiteCreator;
@@ -147,6 +149,10 @@ class SiteActionController extends Controller
         $nginxChanged = $site->isDirty(['aliases', 'web_directory', 'spa_fallback']);
         $site->save();
 
+        if ($site->auto_deploy && $site->wasChanged(['auto_deploy', 'branch'])) {
+            CheckAutoDeploy::dispatch($site->id);
+        }
+
         if ($site->status === SiteStatus::Failed) {
             // Nothing is live yet: the next setup run builds everything from the saved settings.
             Inertia::flash('toast', ['type' => 'success', 'message' => 'Saved. Try the setup again to use the new settings.']);
@@ -270,6 +276,16 @@ class SiteActionController extends Controller
             : 'Deploy hook URL made.']);
 
         return back();
+    }
+
+    /**
+     * Check now whether a push to the site's branch would reach the panel and deploy.
+     */
+    public function checkAutoDeploy(Site $site, AutoDeployCheck $check): JsonResponse
+    {
+        abort_if($site->repository === null, 409, 'This site has no repository.');
+
+        return response()->json($check->record($site->load('installation')));
     }
 
     public function removeDeployHook(Site $site): RedirectResponse

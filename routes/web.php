@@ -104,6 +104,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::get('wordpress-password', 'wordpressPassword')->name('wordpress.password');
         Route::post('deploy-hook', 'createDeployHook')->name('deploy-hook.store');
         Route::delete('deploy-hook', 'removeDeployHook')->name('deploy-hook.destroy');
+        Route::post('auto-deploy-check', 'checkAutoDeploy')->middleware('throttle:10,1')->name('auto-deploy-check');
     });
 
     // Adding Redis and changing its password are for everyone, like databases; removing it is for admins.
