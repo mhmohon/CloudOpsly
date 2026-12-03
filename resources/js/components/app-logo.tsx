@@ -11,7 +11,7 @@ export function AppLogoMark({ className }: Readonly<{ className?: string }>) {
                 className,
             )}
         >
-            <AppLogoIcon className="size-5" />
+            <AppLogoIcon className="size-6" />
         </span>
     );
 }
