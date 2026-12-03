@@ -2,16 +2,20 @@ import { Head, Link, useForm } from '@inertiajs/react';
 import {
     ChevronRight,
     FolderGit2,
-    Globe,
     Rocket,
+    Server,
     Sparkles,
 } from 'lucide-react';
+import type { LucideIcon } from 'lucide-react';
 import type { FormEvent, ReactNode } from 'react';
 import { useState } from 'react';
 import InputError from '@/components/input-error';
+import { EmptyState } from '@/components/kit/empty-state';
+import { PageHeader } from '@/components/kit/page-header';
+import { Panel } from '@/components/kit/panel';
+import { Segmented } from '@/components/kit/segmented';
 import type { Installation } from '@/components/repository-picker';
 import { RepositoryPicker } from '@/components/repository-picker';
-import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import {
@@ -24,7 +28,7 @@ import { Label } from '@/components/ui/label';
 import { NativeSelect } from '@/components/ui/native-select';
 import { Spinner } from '@/components/ui/spinner';
 import { Textarea } from '@/components/ui/textarea';
-import { RevealText } from '@/components/reveal-text';
+import { useMagnetic } from '@/hooks/use-magnetic';
 import { cn, firstError } from '@/lib/utils';
 import { inspect } from '@/routes/github';
 import { create as createServer } from '@/routes/servers';
@@ -90,6 +94,7 @@ export default function SitesCreate({
     const [inspecting, setInspecting] = useState<string | null>(null);
     const [inspection, setInspection] = useState<Inspection | null>(null);
     const [inspectError, setInspectError] = useState<string | null>(null);
+    const cta = useMagnetic<HTMLButtonElement>();
 
     const initialServer =
         servers.find((s) => s.id === selectedServer) ?? servers[0];
@@ -234,19 +239,22 @@ export default function SitesCreate({
         return (
             <>
                 <Head title="New site" />
-                <div className="mx-auto flex max-w-xl flex-col items-center gap-3 p-6 py-16 text-center">
-                    <Globe
-                        className="size-8 text-muted-foreground"
-                        aria-hidden
-                    />
-                    <p className="font-medium">Connect a server first</p>
-                    <p className="text-sm text-muted-foreground">
+                <div className="mx-auto flex w-full max-w-3xl flex-col gap-4">
+                    <PageHeader title="New site" />
+                    <EmptyState
+                        icon={Server}
+                        title="Connect a server first"
+                        action={
+                            <Button asChild>
+                                <Link href={createServer()}>
+                                    Connect a server
+                                </Link>
+                            </Button>
+                        }
+                    >
                         Sites run on servers the panel has set up. Connect one,
                         wait for it to be ready, then come back.
-                    </p>
-                    <Button asChild className="mt-2">
-                        <Link href={createServer()}>Connect a server</Link>
-                    </Button>
+                    </EmptyState>
                 </div>
             </>
         );
@@ -263,83 +271,82 @@ export default function SitesCreate({
             <Head title="New site" />
             <form
                 onSubmit={submit}
-                className="mx-auto flex w-full max-w-3xl flex-col gap-6"
+                className="mx-auto flex w-full max-w-3xl flex-col gap-4"
             >
-                <header className="space-y-1">
-                    <h1 className="text-[26px] leading-tight font-semibold tracking-[-0.025em] md:text-[30px]">
-                        <RevealText text="New site" />
-                    </h1>
-                    <p className="text-sm text-muted-foreground">
-                        Pick a repository and a domain. The panel creates the
-                        site, its database and environment file, deploys it, and
-                        keeps deploying every push.
-                    </p>
-                </header>
+                <PageHeader
+                    title="New site"
+                    description="Pick a repository and a domain. The panel creates the site, its database and environment file, deploys it, and keeps deploying every push."
+                    className="mb-1"
+                />
 
                 <div
-                    role="tablist"
+                    role="radiogroup"
                     aria-label="Source"
-                    className="grid grid-cols-2 gap-1 rounded-xl border bg-secondary p-1"
+                    className="grid grid-cols-1 gap-3 sm:grid-cols-2"
                 >
                     {(
                         [
-                            ['github', 'Deploy from Git', FolderGit2],
-                            ['wordpress', 'New WordPress', Sparkles],
+                            [
+                                'github',
+                                'Deploy from Git',
+                                'Any repository on GitHub, public or connected.',
+                                FolderGit2,
+                            ],
+                            [
+                                'wordpress',
+                                'New WordPress',
+                                'A fresh WordPress install with its own database.',
+                                Sparkles,
+                            ],
                         ] as const
-                    ).map(([value, label, Icon]) => (
-                        <button
+                    ).map(([value, label, detail, Icon]) => (
+                        <ChoiceCard
                             key={value}
-                            type="button"
-                            role="tab"
-                            aria-selected={source === value}
-                            onClick={() => switchSource(value)}
-                            className={cn(
-                                'flex items-center justify-center gap-2 rounded-lg px-3 py-2 text-sm transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none',
-                                source === value
-                                    ? 'bg-muted font-medium'
-                                    : 'text-muted-foreground hover:text-foreground',
-                            )}
-                        >
-                            <Icon className="size-4" aria-hidden />
-                            {label}
-                        </button>
+                            checked={source === value}
+                            onSelect={() => switchSource(value)}
+                            icon={Icon}
+                            label={label}
+                            detail={detail}
+                        />
                     ))}
                 </div>
 
-                <Field
-                    label="Server"
-                    htmlFor="server_id"
-                    error={errors.server_id}
-                >
-                    <NativeSelect
-                        id="server_id"
-                        value={data.server_id}
-                        onChange={(e) => {
-                            const next = servers.find(
-                                (s) => s.id === Number(e.target.value),
-                            );
-                            setData((current) => ({
-                                ...current,
-                                server_id: Number(e.target.value),
-                                php_version: pickPhp(
-                                    next?.php ?? [],
-                                    inspection?.php_minimum ?? null,
-                                ),
-                                database: next?.databases.includes(
-                                    current.database,
-                                )
-                                    ? current.database
-                                    : '',
-                            }));
-                        }}
+                <Panel title="Server" description="Where the site runs.">
+                    <Field
+                        label="Server"
+                        htmlFor="server_id"
+                        error={errors.server_id}
                     >
-                        {servers.map((option) => (
-                            <option key={option.id} value={option.id}>
-                                {option.name} ({option.ip_address})
-                            </option>
-                        ))}
-                    </NativeSelect>
-                </Field>
+                        <NativeSelect
+                            id="server_id"
+                            value={data.server_id}
+                            onChange={(e) => {
+                                const next = servers.find(
+                                    (s) => s.id === Number(e.target.value),
+                                );
+                                setData((current) => ({
+                                    ...current,
+                                    server_id: Number(e.target.value),
+                                    php_version: pickPhp(
+                                        next?.php ?? [],
+                                        inspection?.php_minimum ?? null,
+                                    ),
+                                    database: next?.databases.includes(
+                                        current.database,
+                                    )
+                                        ? current.database
+                                        : '',
+                                }));
+                            }}
+                        >
+                            {servers.map((option) => (
+                                <option key={option.id} value={option.id}>
+                                    {option.name} ({option.ip_address})
+                                </option>
+                            ))}
+                        </NativeSelect>
+                    </Field>
+                </Panel>
 
                 {source === 'github' && (
                     <section className="space-y-3">
@@ -370,16 +377,16 @@ export default function SitesCreate({
                         />
                         {inspectError && (
                             <p
-                                className="text-sm text-destructive"
+                                className="rounded-[11px] bg-err-tint px-3.5 py-2.5 text-[13px] text-err"
                                 role="alert"
                             >
                                 {inspectError}
                             </p>
                         )}
                         {inspection && (
-                            <p className="flex items-start gap-2 rounded-lg bg-muted/50 px-3 py-2 text-sm">
+                            <p className="flex items-start gap-2.5 rounded-[14px] bg-lime-soft px-3.5 py-3 text-[13px]">
                                 <Sparkles
-                                    className="mt-0.5 size-4 shrink-0 text-muted-foreground"
+                                    className="mt-0.5 size-4 shrink-0 text-lime-text"
                                     aria-hidden
                                 />
                                 <span>
@@ -394,41 +401,26 @@ export default function SitesCreate({
                 )}
 
                 {ready && (
-                    <section className="space-y-5">
-                        <h2 className="font-medium">Site</h2>
+                    <Panel
+                        title="Site"
+                        description="Its address and how it runs."
+                        bodyClassName="space-y-5"
+                    >
                         <div className="grid gap-2">
                             <Label>Domain</Label>
-                            <div
-                                role="radiogroup"
-                                aria-label="Domain"
-                                className="inline-flex w-fit rounded-md border p-0.5"
-                            >
-                                {(
-                                    [
-                                        ['live', 'Live domain'],
-                                        ['test', 'Test domain'],
-                                    ] as const
-                                ).map(([mode, label]) => (
-                                    <button
-                                        key={mode}
-                                        type="button"
-                                        role="radio"
-                                        aria-checked={data.domain_mode === mode}
-                                        onClick={() => {
-                                            setData('domain_mode', mode);
-                                            form.clearErrors('domain');
-                                        }}
-                                        className={cn(
-                                            'rounded px-3 py-1 text-sm transition-colors',
-                                            data.domain_mode === mode
-                                                ? 'bg-primary text-primary-foreground'
-                                                : 'text-muted-foreground hover:text-foreground',
-                                        )}
-                                    >
-                                        {label}
-                                    </button>
-                                ))}
-                            </div>
+                            <Segmented
+                                label="Domain"
+                                options={[
+                                    ['live', 'Live domain'],
+                                    ['test', 'Test domain'],
+                                ]}
+                                value={data.domain_mode}
+                                onChange={(mode) => {
+                                    setData('domain_mode', mode);
+                                    form.clearErrors('domain');
+                                }}
+                                className="w-fit"
+                            />
                         </div>
 
                         {data.domain_mode === 'live' ? (
@@ -492,83 +484,23 @@ export default function SitesCreate({
                             </Field>
                         )}
 
-                        {isWordPress && source === 'wordpress' && (
-                            <div className="grid gap-4 sm:grid-cols-3">
-                                <Field
-                                    label="Site title"
-                                    htmlFor="wp_title"
-                                    error={errors['wordpress.title']}
-                                >
-                                    <Input
-                                        id="wp_title"
-                                        value={data.wordpress.title}
-                                        onChange={(e) =>
-                                            setData('wordpress', {
-                                                ...data.wordpress,
-                                                title: e.target.value,
-                                            })
-                                        }
-                                        required
-                                    />
-                                </Field>
-                                <Field
-                                    label="Admin username"
-                                    htmlFor="wp_user"
-                                    error={errors['wordpress.user']}
-                                >
-                                    <Input
-                                        id="wp_user"
-                                        value={data.wordpress.user}
-                                        onChange={(e) =>
-                                            setData('wordpress', {
-                                                ...data.wordpress,
-                                                user: e.target.value,
-                                            })
-                                        }
-                                        autoComplete="off"
-                                        required
-                                    />
-                                </Field>
-                                <Field
-                                    label="Admin email"
-                                    htmlFor="wp_email"
-                                    error={errors['wordpress.email']}
-                                >
-                                    <Input
-                                        id="wp_email"
-                                        type="email"
-                                        value={data.wordpress.email}
-                                        onChange={(e) =>
-                                            setData('wordpress', {
-                                                ...data.wordpress,
-                                                email: e.target.value,
-                                            })
-                                        }
-                                        required
-                                    />
-                                </Field>
-                                <p className="text-sm text-muted-foreground sm:col-span-3">
-                                    The admin password is generated and shown on
-                                    the site page. A MySQL database is created
-                                    for WordPress.
-                                </p>
-                            </div>
-                        )}
-
                         {isWordPress && source === 'github' && (
-                            <Alert>
-                                <Sparkles aria-hidden />
-                                <AlertDescription>
+                            <p className="flex items-start gap-2.5 rounded-[14px] bg-info-tint px-3.5 py-3 text-[13px]">
+                                <Sparkles
+                                    className="mt-0.5 size-4 shrink-0 text-info"
+                                    aria-hidden
+                                />
+                                <span>
                                     This repository is a WordPress{' '}
                                     {data.wordpress_target?.split(':')[0]}. The
                                     panel installs WordPress on the domain, then
                                     deploys the repository into it on every
                                     push.
-                                </AlertDescription>
-                            </Alert>
+                                </span>
+                            </p>
                         )}
 
-                        {isWordPress && source === 'github' && (
+                        {isWordPress && (
                             <div className="grid gap-4 sm:grid-cols-3">
                                 <Field
                                     label="Site title"
@@ -601,6 +533,11 @@ export default function SitesCreate({
                                                 user: e.target.value,
                                             })
                                         }
+                                        autoComplete={
+                                            source === 'wordpress'
+                                                ? 'off'
+                                                : undefined
+                                        }
                                         required
                                     />
                                 </Field>
@@ -622,10 +559,17 @@ export default function SitesCreate({
                                         required
                                     />
                                 </Field>
+                                {source === 'wordpress' && (
+                                    <p className="text-[12.5px] text-muted-foreground sm:col-span-3">
+                                        The admin password is generated and
+                                        shown on the site page. A MySQL database
+                                        is created for WordPress.
+                                    </p>
+                                )}
                             </div>
                         )}
 
-                        <div className="grid gap-4 sm:grid-cols-3">
+                        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
                             {source === 'github' && (
                                 <Field
                                     label="Type"
@@ -738,59 +682,46 @@ export default function SitesCreate({
                             )}
                         </div>
 
-                        {redisOffered && (
-                            <label className="flex items-start gap-3 text-sm">
-                                <Checkbox
-                                    checked={useRedis}
-                                    onCheckedChange={(on) =>
-                                        setData('redis', on === true)
-                                    }
-                                    className="mt-0.5"
-                                />
-                                <span>
-                                    <span className="font-medium">
-                                        Use Redis
-                                    </span>
-                                    <span className="block text-muted-foreground">
+                        {(redisOffered ||
+                            (source === 'github' &&
+                                data.installation_id !== null)) && (
+                            <div className="grid gap-3 sm:grid-cols-2">
+                                {redisOffered && (
+                                    <CheckTile
+                                        checked={useRedis}
+                                        onChange={(on) => setData('redis', on)}
+                                        title="Use Redis"
+                                    >
                                         {data.type === 'laravel'
                                             ? 'Its own Redis user and databases. Cache, queues and sessions use Redis.'
                                             : data.type === 'wordpress'
                                               ? 'Its own Redis user, written into wp-config.php for an object cache plugin.'
                                               : 'Its own Redis user, with the connection settings in .env.'}
-                                    </span>
-                                    <InputError message={errors.redis} />
-                                </span>
-                            </label>
-                        )}
-
-                        {source === 'github' &&
-                            data.installation_id !== null && (
-                                <label className="flex items-start gap-3 text-sm">
-                                    <Checkbox
-                                        checked={data.auto_deploy}
-                                        onCheckedChange={(on) =>
-                                            setData('auto_deploy', on === true)
-                                        }
-                                        className="mt-0.5"
-                                    />
-                                    <span>
-                                        <span className="font-medium">
-                                            Deploy on push
-                                        </span>
-                                        <span className="block text-muted-foreground">
+                                        <InputError message={errors.redis} />
+                                    </CheckTile>
+                                )}
+                                {source === 'github' &&
+                                    data.installation_id !== null && (
+                                        <CheckTile
+                                            checked={data.auto_deploy}
+                                            onChange={(on) =>
+                                                setData('auto_deploy', on)
+                                            }
+                                            title="Deploy on push"
+                                        >
                                             Every push to{' '}
                                             <span className="font-mono">
                                                 {data.branch || 'the branch'}
                                             </span>{' '}
                                             deploys automatically.
-                                        </span>
-                                    </span>
-                                </label>
-                            )}
+                                        </CheckTile>
+                                    )}
+                            </div>
+                        )}
 
                         {source === 'github' && (
-                            <Collapsible>
-                                <CollapsibleTrigger className="group flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground">
+                            <Collapsible className="border-t pt-4">
+                                <CollapsibleTrigger className="group flex items-center gap-1 rounded-[9px] text-[13px] font-semibold text-muted-foreground hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none">
                                     <ChevronRight
                                         className="size-4 transition-transform group-data-[state=open]:rotate-90"
                                         aria-hidden
@@ -813,7 +744,7 @@ export default function SitesCreate({
                                                     e.target.value,
                                                 )
                                             }
-                                            className="min-h-36 font-mono text-xs"
+                                            className="min-h-36 bg-secondary font-mono text-xs"
                                             spellCheck={false}
                                         />
                                     </Field>
@@ -880,12 +811,15 @@ export default function SitesCreate({
                                 </CollapsibleContent>
                             </Collapsible>
                         )}
-                    </section>
+                    </Panel>
                 )}
 
-                <div className="flex flex-col-reverse items-stretch gap-3 border-t pt-6 sm:flex-row sm:items-center sm:justify-between">
+                <div
+                    data-slot="card"
+                    className="flex flex-col-reverse items-stretch gap-3 rounded-xl border bg-card px-5 py-4 shadow-card sm:flex-row sm:items-center sm:justify-between"
+                >
                     <p
-                        className="text-sm text-muted-foreground"
+                        className="text-[12.5px] text-muted-foreground"
                         aria-live="polite"
                     >
                         {ready
@@ -895,6 +829,7 @@ export default function SitesCreate({
                     <Button
                         type="submit"
                         size="lg"
+                        ref={cta}
                         disabled={!ready || processing}
                     >
                         {processing ? <Spinner /> : <Rocket aria-hidden />}
@@ -953,9 +888,85 @@ function Field({
             <Label htmlFor={htmlFor}>{label}</Label>
             {children}
             {hint && !error && (
-                <p className="text-sm text-muted-foreground">{hint}</p>
+                <p className="text-[12.5px] text-muted-foreground">{hint}</p>
             )}
             <InputError message={error} />
         </div>
+    );
+}
+
+/** A large choice tile: the chosen one gets a lime ring. */
+function ChoiceCard({
+    checked,
+    onSelect,
+    icon: Icon,
+    label,
+    detail,
+}: Readonly<{
+    checked: boolean;
+    onSelect: () => void;
+    icon: LucideIcon;
+    label: string;
+    detail: string;
+}>) {
+    return (
+        <button
+            type="button"
+            role="radio"
+            aria-checked={checked}
+            onClick={onSelect}
+            className={cn(
+                'flex items-start gap-3 rounded-[14px] bg-card p-4 text-left transition-[box-shadow,background-color] duration-200 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none',
+                checked
+                    ? 'shadow-[inset_0_0_0_2px_var(--primary)]'
+                    : 'shadow-[inset_0_0_0_1px_var(--border)] hover:bg-wash',
+            )}
+        >
+            <span
+                className={cn(
+                    'grid size-9 shrink-0 place-items-center rounded-[10px]',
+                    checked
+                        ? 'bg-lime text-primary-foreground'
+                        : 'bg-secondary text-muted-foreground',
+                )}
+            >
+                <Icon className="size-4" aria-hidden />
+            </span>
+            <span className="min-w-0">
+                <span className="block text-[14px] font-semibold">{label}</span>
+                <span className="mt-0.5 block text-[12.5px] text-muted-foreground">
+                    {detail}
+                </span>
+            </span>
+        </button>
+    );
+}
+
+/** A checkbox on a sunken tile, with a title and a line of explanation. */
+function CheckTile({
+    checked,
+    onChange,
+    title,
+    children,
+}: Readonly<{
+    checked: boolean;
+    onChange: (on: boolean) => void;
+    title: string;
+    children: ReactNode;
+}>) {
+    return (
+        <label className="flex cursor-pointer items-start gap-3 rounded-[14px] bg-secondary p-3.5 text-sm shadow-[inset_0_0_0_1px_var(--border)]">
+            <Checkbox
+                checked={checked}
+                onCheckedChange={(on) => onChange(on === true)}
+                className="mt-0.5"
+            />
+            <span>
+                <span className="font-semibold">{title}</span>
+                <span className="mt-0.5 block text-[12.5px] text-muted-foreground">
+                    {children}
+                </span>
+            </span>
+        </label>
     );
 }

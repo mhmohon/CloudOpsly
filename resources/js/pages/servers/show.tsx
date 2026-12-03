@@ -3,8 +3,12 @@ import {
     AlertTriangle,
     Check,
     Copy,
+    Database,
     Eraser,
+    Globe,
+    HardDrive,
     LoaderCircle,
+    MemoryStick,
     Power,
     RefreshCw,
     RotateCw,
@@ -13,9 +17,16 @@ import {
     X,
 } from 'lucide-react';
 import type { FormEvent, ReactNode } from 'react';
-import { useEffect, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import InputError from '@/components/input-error';
+import { KpiRow, KpiTile } from '@/components/kit/kpi-tile';
+import { Meter as KitMeter } from '@/components/kit/meter';
+import { PageHeader } from '@/components/kit/page-header';
+import { Panel } from '@/components/kit/panel';
+import { Segmented } from '@/components/kit/segmented';
+import { Tag } from '@/components/kit/tag';
 import { ServerStatusBadge } from '@/components/server-status-badge';
+import { TabBar } from '@/components/tab-bar';
 import { TaskProgress } from '@/components/task-progress';
 import { useIsAdmin } from '@/hooks/use-is-admin';
 import { AlertList } from '@/components/alert-list';
@@ -39,9 +50,9 @@ import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Spinner } from '@/components/ui/spinner';
-import { RevealText } from '@/components/reveal-text';
 import { useClipboard } from '@/hooks/use-clipboard';
 import { timeAgo } from '@/lib/format';
+import { sectionEntrance } from '@/lib/motion';
 import { cn } from '@/lib/utils';
 import {
     check,
@@ -124,19 +135,33 @@ export default function ServerShow({
         }
     }, [busy, start, stop]);
 
+    const tasksRunning = recentTasks.some((task) => !isFinished(task.status));
+    const [tab, setTab] = useState<ServerTab>('overview');
+    const tabPanel = useRef<HTMLDivElement>(null);
+    const shownTab = useRef(tab);
+
+    // The page entrance brings in the first tab; a tab picked later comes in by itself.
+    useLayoutEffect(() => {
+        if (shownTab.current === tab || !tabPanel.current) {
+            return;
+        }
+
+        shownTab.current = tab;
+
+        return sectionEntrance(tabPanel.current);
+    }, [tab]);
+
+    const active = server.status === 'active';
+
     return (
         <>
             <Head title={server.name} />
             <div className="flex flex-1 flex-col gap-4">
-                <header className="flex flex-wrap items-start justify-between gap-4">
-                    <div className="space-y-1.5">
-                        <div className="flex flex-wrap items-center gap-3">
-                            <h1 className="text-[26px] leading-tight font-semibold tracking-[-0.025em] md:text-[30px]">
-                                <RevealText text={server.name} />
-                            </h1>
-                            <ServerStatusBadge status={server.status} />
-                        </div>
-                        <p className="flex flex-wrap gap-x-4 gap-y-1 text-sm text-muted-foreground">
+                <PageHeader
+                    eyebrow={<ServerStatusBadge status={server.status} />}
+                    title={server.name}
+                    description={
+                        <span className="flex flex-wrap gap-x-4 gap-y-1">
                             <span className="font-mono">
                                 {server.ssh_user}@{server.ip_address}
                                 {server.ssh_port !== 22 &&
@@ -148,25 +173,26 @@ export default function ServerShow({
                                     Ready since {timeAgo(server.provisioned_at)}
                                 </span>
                             )}
-                        </p>
-                    </div>
-                    <div className="flex gap-2" hidden={!isAdmin}>
-                        {server.status === 'active' && (
-                            <RestartServer server={server} />
-                        )}
-                        {(server.status === 'active' ||
-                            server.status === 'failed') && (
-                            <WipeServer
-                                server={server}
-                                siteCount={siteCount}
-                                databaseCount={databaseCount}
-                            />
-                        )}
-                        {server.status !== 'wiping' && (
-                            <RemoveServer server={server} />
-                        )}
-                    </div>
-                </header>
+                        </span>
+                    }
+                    actions={
+                        isAdmin && (
+                            <>
+                                {active && <RestartServer server={server} />}
+                                {(active || server.status === 'failed') && (
+                                    <WipeServer
+                                        server={server}
+                                        siteCount={siteCount}
+                                        databaseCount={databaseCount}
+                                    />
+                                )}
+                                {server.status !== 'wiping' && (
+                                    <RemoveServer server={server} />
+                                )}
+                            </>
+                        )
+                    }
+                />
 
                 {pasteCommand && (
                     <WaitingForKey server={server} command={pasteCommand} />
@@ -185,25 +211,83 @@ export default function ServerShow({
 
                 {wipe && <WipeProgress server={server} task={wipe} />}
 
-                {restart && server.status === 'active' && (
+                {restart && active && (
                     <RestartProgress server={server} restart={restart} />
                 )}
 
-                {server.status === 'active' && (
-                    <ActiveServer
-                        server={server}
-                        alerts={alerts}
-                        busy={recentTasks.some(
-                            (task) => !isFinished(task.status),
-                        )}
-                    />
-                )}
+                {active ? (
+                    <>
+                        <Facts
+                            server={server}
+                            siteCount={siteCount}
+                            databaseCount={databaseCount}
+                        />
 
-                {recentTasks.length > 0 && <RecentTasks tasks={recentTasks} />}
+                        {alerts.length > 0 && (
+                            <AlertList alerts={alerts} showSubject={false} />
+                        )}
+
+                        <Notices server={server} />
+
+                        <TabBar
+                            tabs={[
+                                ['overview', 'Overview'],
+                                ['system', 'System'],
+                                ['storage', 'Storage'],
+                                ['activity', 'Activity', recentTasks.length],
+                            ]}
+                            value={tab}
+                            onChange={setTab}
+                            label="Server sections"
+                        />
+
+                        <div
+                            ref={tabPanel}
+                            className="grid grid-cols-1 gap-4 xl:grid-cols-12"
+                        >
+                            {tab === 'overview' && (
+                                <>
+                                    <Stats
+                                        server={server}
+                                        className="xl:col-span-7"
+                                    />
+                                    <ServerUpdates
+                                        server={server}
+                                        busy={tasksRunning}
+                                        className="xl:col-span-5"
+                                    />
+                                    <ServerMetrics
+                                        serverId={server.id}
+                                        className="xl:col-span-12"
+                                    />
+                                </>
+                            )}
+                            {tab === 'system' && <SystemTab server={server} />}
+                            {tab === 'storage' && (
+                                <ServerStorage
+                                    server={server}
+                                    className="xl:col-span-12"
+                                />
+                            )}
+                            {tab === 'activity' && (
+                                <RecentTasks
+                                    tasks={recentTasks}
+                                    className="xl:col-span-12"
+                                />
+                            )}
+                        </div>
+                    </>
+                ) : (
+                    recentTasks.length > 0 && (
+                        <RecentTasks tasks={recentTasks} />
+                    )
+                )}
             </div>
         </>
     );
 }
+
+type ServerTab = 'overview' | 'system' | 'storage' | 'activity';
 
 ServerShow.layout = {
     breadcrumbs: [{ title: 'Servers', href: index() }],
@@ -248,28 +332,26 @@ function WaitingForKey({
     }
 
     return (
-        <section className="space-y-4 rounded-xl border bg-card p-5 shadow-card">
-            <div className="flex items-start gap-3">
-                <Terminal
-                    className="mt-0.5 size-5 shrink-0 text-muted-foreground"
-                    aria-hidden
-                />
-                <div className="space-y-1">
-                    <h2 className="font-medium">
-                        Let the panel in with one command
-                    </h2>
-                    <p className="text-sm text-muted-foreground">
-                        Log in to the server as{' '}
-                        <code className="font-mono">{server.ssh_user}</code> the
-                        way you normally do (your provider&apos;s web console
-                        works too) and run this. It adds the panel&apos;s SSH
-                        key and changes nothing else.
-                    </p>
-                </div>
-            </div>
-
+        <Panel
+            title={
+                <>
+                    <Terminal className="size-4 text-lime-text" aria-hidden />
+                    Let the panel in with one command
+                </>
+            }
+            description={
+                <>
+                    Log in to the server as{' '}
+                    <code className="font-mono">{server.ssh_user}</code> the way
+                    you normally do (your provider&apos;s web console works too)
+                    and run this. It adds the panel&apos;s SSH key and changes
+                    nothing else.
+                </>
+            }
+            bodyClassName="space-y-4"
+        >
             <div className="relative">
-                <pre className="overflow-x-auto rounded-lg bg-zinc-950 p-4 pr-24 font-mono text-xs leading-relaxed break-all whitespace-pre-wrap text-zinc-200">
+                <pre className="overflow-x-auto rounded-[14px] bg-zinc-950 p-4 pr-24 font-mono text-xs leading-relaxed break-all whitespace-pre-wrap text-zinc-200">
                     {command}
                 </pre>
                 <Button
@@ -307,19 +389,16 @@ function WaitingForKey({
                     Check now
                 </Button>
             </div>
-        </section>
+        </Panel>
     );
 }
 
 /* Preflight ---------------------------------------------------------------- */
 
 const checkIcons = {
-    ok: { icon: Check, className: 'text-emerald-600 dark:text-emerald-400' },
-    warn: {
-        icon: AlertTriangle,
-        className: 'text-amber-600 dark:text-amber-400',
-    },
-    fail: { icon: X, className: 'text-red-600 dark:text-red-400' },
+    ok: { icon: Check, className: 'bg-ok-tint text-ok' },
+    warn: { icon: AlertTriangle, className: 'bg-warn-tint text-warn' },
+    fail: { icon: X, className: 'bg-err-tint text-err' },
 } as const;
 
 function PreflightResult({
@@ -327,40 +406,43 @@ function PreflightResult({
     preflight,
 }: Readonly<{ server: ServerDetail; preflight: Preflight }>) {
     return (
-        <section className="space-y-4 rounded-xl border bg-card p-5 shadow-card">
-            <div className="space-y-1">
-                <h2 className="font-medium">
-                    {preflight.passed
-                        ? 'Check before setting up'
-                        : "This server can't be set up"}
-                </h2>
-                <p className="text-sm text-muted-foreground">
-                    {preflight.passed
-                        ? 'The panel connected, but found something you should know about first.'
-                        : 'The panel connected, but the server does not meet the requirements below. Remove it, fix the problem, and connect it again.'}
-                </p>
-            </div>
-
-            <ul className="divide-y rounded-lg border">
+        <Panel
+            title={
+                preflight.passed
+                    ? 'Check before setting up'
+                    : "This server can't be set up"
+            }
+            description={
+                preflight.passed
+                    ? 'The panel connected, but found something you should know about first.'
+                    : 'The panel connected, but the server does not meet the requirements below. Remove it, fix the problem, and connect it again.'
+            }
+            bodyClassName="space-y-4"
+        >
+            <ul className="divide-y rounded-[14px] bg-secondary shadow-[inset_0_0_0_1px_var(--border)]">
                 {preflight.checks.map((item) => {
                     const { icon: Icon, className } = checkIcons[item.status];
 
                     return (
                         <li
                             key={item.name}
-                            className="flex items-start gap-3 px-4 py-3 text-sm"
+                            className="flex items-start gap-3 px-3.5 py-3 text-sm"
                         >
-                            <Icon
+                            <span
                                 className={cn(
-                                    'mt-0.5 size-4 shrink-0',
+                                    'grid size-6 shrink-0 place-items-center rounded-[7px]',
                                     className,
                                 )}
-                                aria-label={item.status}
-                            />
-                            <span className="w-28 shrink-0 font-medium">
+                            >
+                                <Icon
+                                    className="size-3.5"
+                                    aria-label={item.status}
+                                />
+                            </span>
+                            <span className="w-28 shrink-0 pt-0.5 font-semibold">
                                 {item.name}
                             </span>
-                            <span className="text-muted-foreground">
+                            <span className="pt-0.5 text-muted-foreground">
                                 {item.message}
                             </span>
                         </li>
@@ -410,7 +492,7 @@ function PreflightResult({
                     ) && <FreshSetup server={server} />}
                 </div>
             )}
-        </section>
+        </Panel>
     );
 }
 
@@ -444,7 +526,7 @@ function FreshSetup({ server }: Readonly<{ server: ServerDetail }>) {
             }}
         >
             <DialogTrigger asChild>
-                <Button variant="outline" className="text-destructive">
+                <Button variant="outline" className="text-err">
                     <Eraser aria-hidden />
                     Wipe and set up fresh
                 </Button>
@@ -462,8 +544,8 @@ function FreshSetup({ server }: Readonly<{ server: ServerDetail }>) {
                         </DialogDescription>
                     </DialogHeader>
 
-                    <div className="space-y-1.5 rounded-lg border border-destructive/40 p-3 text-sm">
-                        <p className="font-medium">Deleted</p>
+                    <div className="space-y-1.5 rounded-[14px] bg-err-tint/50 p-3.5 text-sm shadow-[inset_0_0_0_1px_var(--err-tint)]">
+                        <p className="font-semibold">Deleted</p>
                         <ul className="list-disc space-y-1 pl-5 text-muted-foreground">
                             <li className="text-destructive">
                                 All MySQL, MariaDB, PostgreSQL and Redis data
@@ -478,7 +560,7 @@ function FreshSetup({ server }: Readonly<{ server: ServerDetail }>) {
                                 firewall rules
                             </li>
                         </ul>
-                        <p className="pt-2 font-medium">Kept</p>
+                        <p className="pt-2 font-semibold">Kept</p>
                         <ul className="list-disc space-y-1 pl-5 text-muted-foreground">
                             <li>
                                 Ubuntu, the{' '}
@@ -566,7 +648,7 @@ function Provisioning({
     const failed = server.status === 'failed';
 
     return (
-        <section className="space-y-4">
+        <section className="space-y-3">
             {failed ? (
                 <Alert variant="destructive">
                     <X aria-hidden />
@@ -603,21 +685,11 @@ function Provisioning({
                     </AlertDescription>
                 </Alert>
             ) : (
-                <div className="flex flex-wrap items-baseline justify-between gap-2">
-                    <div>
-                        <h2 className="font-medium">Setting up the server</h2>
-                        <p className="text-sm text-muted-foreground">
-                            This usually takes 3–10 minutes. You can leave this
-                            page; setup carries on.
-                        </p>
-                    </div>
-                    <Link
-                        href={showTask(task.id)}
-                        className="text-sm text-muted-foreground underline underline-offset-2 hover:text-foreground"
-                    >
-                        Task #{task.id}
-                    </Link>
-                </div>
+                <ProgressHead
+                    title="Setting up the server"
+                    description="This usually takes 3–10 minutes. You can leave this page; setup carries on."
+                    taskId={task.id}
+                />
             )}
             <TaskProgress task={task} />
         </section>
@@ -636,11 +708,74 @@ const softwareLabels: Record<string, string> = {
     certbot: 'Certbot',
 };
 
-function ActiveServer({
+/** The figures at the top of a ready server: what runs on it and how full it is. */
+function Facts({
     server,
-    alerts,
-    busy,
-}: Readonly<{ server: ServerDetail; alerts: AlertSummary[]; busy: boolean }>) {
+    siteCount,
+    databaseCount,
+}: Readonly<{
+    server: ServerDetail;
+    siteCount: number;
+    databaseCount: number;
+}>) {
+    const stats = server.stats;
+    const memory =
+        stats && stats.memory_total_mb > 0
+            ? Math.round((stats.memory_used_mb / stats.memory_total_mb) * 100)
+            : null;
+    const disk =
+        stats && stats.disk_total_gb > 0
+            ? Math.round((stats.disk_used_gb / stats.disk_total_gb) * 100)
+            : null;
+
+    return (
+        <KpiRow>
+            <KpiTile
+                tone="lime"
+                icon={Globe}
+                label="Sites"
+                value={siteCount}
+                foot={
+                    siteCount === 0
+                        ? 'None on this server yet'
+                        : 'On this server'
+                }
+            />
+            <KpiTile
+                tone="blue"
+                icon={Database}
+                label="Databases"
+                value={databaseCount}
+                foot={databaseCount === 0 ? 'None yet' : 'Made by the panel'}
+            />
+            <KpiTile
+                tone="amber"
+                icon={MemoryStick}
+                label="Memory in use"
+                value={memory === null ? '—' : `${memory}%`}
+                foot={
+                    stats
+                        ? `${(stats.memory_used_mb / 1024).toFixed(1)} of ${(stats.memory_total_mb / 1024).toFixed(1)} GB`
+                        : 'Not read yet'
+                }
+            />
+            <KpiTile
+                tone="green"
+                icon={HardDrive}
+                label="Disk in use"
+                value={disk === null ? '—' : `${disk}%`}
+                foot={
+                    stats
+                        ? `${stats.disk_used_gb.toFixed(1)} of ${stats.disk_total_gb.toFixed(1)} GB`
+                        : 'Not read yet'
+                }
+            />
+        </KpiRow>
+    );
+}
+
+/** What is installed and running, and how the panel reaches the server. */
+function SystemTab({ server }: Readonly<{ server: ServerDetail }>) {
     const php = server.software.php ?? {};
     const others = Object.entries(server.software).filter(
         (entry): entry is [string, string] =>
@@ -653,25 +788,34 @@ function ActiveServer({
     );
 
     return (
-        <div className="grid gap-6 lg:grid-cols-2">
-            {alerts.length > 0 && (
-                <div className="lg:col-span-2">
-                    <AlertList alerts={alerts} showSubject={false} />
-                </div>
-            )}
+        <>
+            <SystemInfo server={server} className="xl:col-span-7" />
 
-            <Notices server={server} />
+            <Panel
+                title="Connection"
+                description="How the panel logs in"
+                className="xl:col-span-5"
+            >
+                <dl className="grid grid-cols-[auto_1fr] gap-x-6 gap-y-2.5 text-sm">
+                    <Row label="Address" value={server.ip_address} mono />
+                    <Row
+                        label="SSH"
+                        value={`${server.ssh_user}, port ${server.ssh_port}`}
+                    />
+                    <Row
+                        label="Host key"
+                        value={server.host_key_fingerprint ?? 'Not recorded'}
+                        mono
+                    />
+                </dl>
+            </Panel>
 
-            <Stats server={server} />
-
-            <ServerUpdates server={server} busy={busy} />
-
-            <ServerMetrics serverId={server.id} />
-
-            <SystemInfo server={server} />
-
-            <Panel title="Software">
-                <dl className="grid grid-cols-[auto_1fr] gap-x-6 gap-y-2 text-sm">
+            <Panel
+                title="Software"
+                description="Versions installed by the panel"
+                className="xl:col-span-5"
+            >
+                <dl className="grid grid-cols-[auto_1fr] gap-x-6 gap-y-2.5 text-sm">
                     {Object.entries(php).map(([version, full]) => (
                         <Row
                             key={version}
@@ -689,93 +833,91 @@ function ActiveServer({
                 </dl>
             </Panel>
 
-            <Panel title="Services">
-                <ul className="divide-y text-sm">
-                    {server.services.map((service) => (
-                        <li
-                            key={service}
-                            className="flex items-center justify-between gap-3 py-2 first:pt-0 last:pb-0"
-                        >
-                            <span className="flex items-center gap-2">
-                                <ServiceDot state={serviceState.get(service)} />
-                                <span className="font-mono text-xs">
-                                    {service}
-                                </span>
-                                {serviceState.get(service) &&
-                                    serviceState.get(service)?.active !==
-                                        'active' && (
-                                        <span className="text-xs text-red-600 dark:text-red-400">
-                                            {serviceState.get(service)?.active}
-                                        </span>
+            <Panel
+                title="Services"
+                description="Running state, as last read"
+                className="xl:col-span-7"
+                flush
+            >
+                <ul className="row-list px-5">
+                    {server.services.map((service) => {
+                        const state = serviceState.get(service);
+
+                        return (
+                            <li key={service}>
+                                <span className="flex min-w-0 flex-1 items-center gap-2.5">
+                                    <ServiceDot state={state} />
+                                    <span className="truncate font-mono text-[12.5px]">
+                                        {service}
+                                    </span>
+                                    {state && state.active !== 'active' && (
+                                        <Tag tone="bad">{state.active}</Tag>
                                     )}
-                            </span>
-                            <Form
-                                {...restart.form(server.id)}
-                                options={{ preserveScroll: true }}
-                            >
-                                {({ processing }) => (
-                                    <>
-                                        <input
-                                            type="hidden"
-                                            name="service"
-                                            value={service}
-                                        />
-                                        <Button
-                                            type="submit"
-                                            variant="ghost"
-                                            size="sm"
-                                            disabled={processing}
-                                            aria-label={`Restart ${service}`}
-                                        >
-                                            <RotateCw
-                                                className={cn(
-                                                    processing &&
-                                                        'animate-spin',
-                                                )}
-                                                aria-hidden
+                                </span>
+                                <Form
+                                    {...restart.form(server.id)}
+                                    options={{ preserveScroll: true }}
+                                >
+                                    {({ processing }) => (
+                                        <>
+                                            <input
+                                                type="hidden"
+                                                name="service"
+                                                value={service}
                                             />
-                                            Restart
-                                        </Button>
-                                    </>
-                                )}
-                            </Form>
-                        </li>
-                    ))}
+                                            <Button
+                                                type="submit"
+                                                variant="ghost"
+                                                size="sm"
+                                                disabled={processing}
+                                                aria-label={`Restart ${service}`}
+                                            >
+                                                <RotateCw
+                                                    className={cn(
+                                                        processing &&
+                                                            'animate-spin',
+                                                    )}
+                                                    aria-hidden
+                                                />
+                                                Restart
+                                            </Button>
+                                        </>
+                                    )}
+                                </Form>
+                            </li>
+                        );
+                    })}
                 </ul>
             </Panel>
 
             {stats?.ports && stats.ports.length > 0 && (
-                <Panel title="Open ports">
-                    <ul className="divide-y text-sm">
+                <Panel
+                    title="Open ports"
+                    description="Programs listening for connections"
+                    className="xl:col-span-5"
+                    flush
+                >
+                    <ul className="row-list px-5">
                         {stats.ports.map((port) => (
-                            <li
-                                key={`${port.address}-${port.program}`}
-                                className="flex items-center justify-between gap-3 py-1.5 first:pt-0 last:pb-0"
-                            >
-                                <span className="font-mono text-xs">
+                            <li key={`${port.address}-${port.program}`}>
+                                <span className="min-w-0 flex-1 truncate font-mono text-[12.5px]">
                                     {port.address}
                                 </span>
-                                <span className="flex items-center gap-2 text-xs">
-                                    <span className="font-mono">
-                                        {port.program}
-                                    </span>
-                                    <span
-                                        className={cn(
-                                            'rounded px-1.5 py-0.5',
-                                            port.public
-                                                ? 'bg-amber-500/15 text-amber-700 dark:text-amber-400'
-                                                : 'bg-muted text-muted-foreground',
-                                        )}
-                                        title={
-                                            port.public
-                                                ? 'Listens on all addresses. The firewall decides whether it can be reached from outside.'
-                                                : 'Only reachable from the server itself'
-                                        }
-                                    >
+                                <span className="truncate font-mono text-[12.5px] text-muted-foreground">
+                                    {port.program}
+                                </span>
+                                <span
+                                    title={
+                                        port.public
+                                            ? 'Listens on all addresses. The firewall decides whether it can be reached from outside.'
+                                            : 'Only reachable from the server itself'
+                                    }
+                                >
+                                    <Tag tone={port.public ? 'warn' : 'muted'}>
                                         {port.public
                                             ? 'all addresses'
                                             : 'local only'}
-                                    </span>
+                                    </Tag>
                                 </span>
                             </li>
                         ))}
@@ -784,26 +926,16 @@ function ActiveServer({
             )}
 
             {stats?.processes && stats.processes.length > 0 && (
-                <Processes stats={stats} />
+                <Processes
+                    stats={stats}
+                    className={
+                        stats.ports && stats.ports.length > 0
+                            ? 'xl:col-span-7'
+                            : 'xl:col-span-5'
+                    }
+                />
             )}
-
-            <Panel title="Connection">
-                <dl className="grid grid-cols-[auto_1fr] gap-x-6 gap-y-2 text-sm">
-                    <Row label="Address" value={server.ip_address} mono />
-                    <Row
-                        label="SSH"
-                        value={`${server.ssh_user}, port ${server.ssh_port}`}
-                    />
-                    <Row
-                        label="Host key"
-                        value={server.host_key_fingerprint ?? 'Not recorded'}
-                        mono
-                    />
-                </dl>
-            </Panel>
-
-            <ServerStorage server={server} />
-        </div>
+        </>
     );
 }
 
@@ -826,7 +958,7 @@ function Notices({ server }: Readonly<{ server: ServerDetail }>) {
             tone: 'warn',
             text: 'A restart is needed to finish installing updates (usually a new kernel). Sites are offline for about a minute while it restarts.',
             action: isAdmin ? (
-                <RestartServer server={server} label="Restart now" />
+                <RestartServer server={server} label="Restart now" compact />
             ) : undefined,
         });
     }
@@ -850,17 +982,20 @@ function Notices({ server }: Readonly<{ server: ServerDetail }>) {
     }
 
     return (
-        <div className="space-y-2 lg:col-span-2">
+        <div className="space-y-2">
             {notices.map((notice) => (
                 <div
                     key={notice.text}
-                    className="flex items-start gap-2 rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-sm text-amber-900 dark:text-amber-200"
+                    role="status"
+                    className="flex flex-wrap items-start gap-3 rounded-xl border bg-card px-4 py-3 text-sm shadow-card"
                 >
-                    <AlertTriangle
-                        className="mt-0.5 size-4 shrink-0"
-                        aria-hidden
-                    />
-                    <p className="flex-1">{notice.text}</p>
+                    <span className="grid size-8 shrink-0 place-items-center rounded-[10px] bg-warn-tint text-warn">
+                        <AlertTriangle
+                            className="size-4"
+                            aria-label="Warning"
+                        />
+                    </span>
+                    <p className="min-w-0 flex-1 pt-1.5">{notice.text}</p>
                     {notice.action}
                 </div>
             ))}
@@ -874,7 +1009,7 @@ function ServiceDot({
     if (!state) {
         return (
             <span
-                className="size-2 rounded-full bg-muted-foreground/30"
+                className="size-2 shrink-0 rounded-full bg-muted-foreground/30"
                 title="Not checked yet"
             />
         );
@@ -885,8 +1020,8 @@ function ServiceDot({
     return (
         <span
             className={cn(
-                'size-2 rounded-full',
-                running ? 'bg-emerald-500' : 'bg-red-500',
+                'size-2 shrink-0 rounded-full',
+                running ? 'bg-ok' : 'bg-err',
             )}
             title={`${state.active} (${state.state})`}
             role="img"
@@ -895,7 +1030,10 @@ function ServiceDot({
     );
 }
 
-function SystemInfo({ server }: Readonly<{ server: ServerDetail }>) {
+function SystemInfo({
+    server,
+    className,
+}: Readonly<{ server: ServerDetail; className?: string }>) {
     const stats = server.stats;
 
     if (!stats?.os) {
@@ -917,8 +1055,12 @@ function SystemInfo({ server }: Readonly<{ server: ServerDetail }>) {
               : `${stats.updates} waiting${stats.security_updates ? `, ${stats.security_updates} for security` : ''}`;
 
     return (
-        <Panel title="System">
-            <dl className="grid grid-cols-[auto_1fr] gap-x-6 gap-y-2 text-sm">
+        <Panel
+            title="System"
+            description="The operating system and the machine"
+            className={className}
+        >
+            <dl className="grid grid-cols-[auto_1fr] gap-x-6 gap-y-2.5 text-sm">
                 <Row label="System" value={stats.os} />
                 {stats.hostname && (
                     <Row label="Host name" value={stats.hostname} mono />
@@ -977,7 +1119,10 @@ function virtualizationLabel(kind: string): string {
 /** Details older than this are read again when the page opens. */
 const STATS_MAX_AGE_MS = 10 * 60 * 1000;
 
-function Stats({ server }: Readonly<{ server: ServerDetail }>) {
+function Stats({
+    server,
+    className,
+}: Readonly<{ server: ServerDetail; className?: string }>) {
     const stats: ServerStats | null = server.stats;
     const [refreshing, setRefreshing] = useState(false);
 
@@ -1010,6 +1155,12 @@ function Stats({ server }: Readonly<{ server: ServerDetail }>) {
     return (
         <Panel
             title="Resources"
+            description={
+                stats
+                    ? `Read ${timeAgo(server.stats_updated_at)}`
+                    : 'Not read yet'
+            }
+            className={className}
             action={
                 <Form
                     {...statsRoute.form(server.id)}
@@ -1076,20 +1227,19 @@ function Stats({ server }: Readonly<{ server: ServerDetail }>) {
                             unit="GB"
                         />
                     )}
-                    <dl className="grid grid-cols-[auto_1fr] gap-x-6 gap-y-2">
-                        <Row
-                            label="Load"
-                            value={`${stats.load.map((n) => n.toFixed(2)).join('  ')} on ${stats.cpus} CPU${stats.cpus === 1 ? '' : 's'}`}
+                    <div className="grid grid-cols-2 gap-3">
+                        <FactTile
+                            label={`Load on ${stats.cpus} CPU${stats.cpus === 1 ? '' : 's'}`}
+                            value={stats.load
+                                .map((n) => n.toFixed(2))
+                                .join('  ')}
                             mono
                         />
-                        <Row
+                        <FactTile
                             label="Uptime"
                             value={uptime(stats.uptime_seconds)}
                         />
-                    </dl>
-                    <p className="text-xs text-muted-foreground">
-                        Read {timeAgo(server.stats_updated_at)}
-                    </p>
+                    </div>
                 </div>
             ) : (
                 <p className="text-sm text-muted-foreground">
@@ -1110,32 +1260,13 @@ function Meter({
 
     return (
         <div className="space-y-1.5">
-            <div className="flex justify-between">
-                <span className="font-medium">{label}</span>
+            <div className="flex justify-between gap-3">
+                <span className="font-semibold">{label}</span>
                 <span className="text-muted-foreground tabular-nums">
                     {used.toFixed(1)} of {total.toFixed(1)} {unit}
                 </span>
             </div>
-            <div
-                className="h-2 overflow-hidden rounded-full bg-muted"
-                role="meter"
-                aria-label={label}
-                aria-valuemin={0}
-                aria-valuemax={100}
-                aria-valuenow={Math.round(percent)}
-            >
-                <div
-                    className={cn(
-                        'h-full rounded-full',
-                        percent >= 90
-                            ? 'bg-red-500'
-                            : percent >= 75
-                              ? 'bg-amber-500'
-                              : 'bg-emerald-500',
-                    )}
-                    style={{ width: `${percent}%` }}
-                />
-            </div>
+            <KitMeter value={percent} label={label} />
         </div>
     );
 }
@@ -1157,31 +1288,31 @@ function CpuMeter({
     cpus,
 }: Readonly<{ cpu: NonNullable<ServerStats['cpu']>; cpus: number }>) {
     const parts = [
-        { label: 'apps', value: cpu.user, className: 'bg-sky-500' },
-        { label: 'system', value: cpu.system, className: 'bg-violet-500' },
+        { label: 'apps', value: cpu.user, className: 'bg-lime' },
+        { label: 'system', value: cpu.system, className: 'bg-cat-2' },
         {
             label: 'waiting for disk',
             value: cpu.iowait,
-            className: 'bg-amber-500',
+            className: 'bg-cat-3',
         },
         {
             label: 'taken by the host',
             value: cpu.steal,
-            className: 'bg-red-500',
+            className: 'bg-err',
         },
     ];
 
     return (
         <div className="space-y-1.5">
-            <div className="flex justify-between">
-                <span className="font-medium">CPU</span>
+            <div className="flex justify-between gap-3">
+                <span className="font-semibold">CPU</span>
                 <span className="text-muted-foreground tabular-nums">
                     {cpu.busy.toFixed(1)}% busy on {cpus}{' '}
                     {cpus === 1 ? 'core' : 'cores'}
                 </span>
             </div>
             <div
-                className="flex h-2 overflow-hidden rounded-full bg-muted"
+                className="flex h-2.5 overflow-hidden rounded-full bg-secondary shadow-[inset_0_0_0_1px_var(--border)]"
                 role="meter"
                 aria-label="CPU"
                 aria-valuemin={0}
@@ -1204,7 +1335,7 @@ function CpuMeter({
                     >
                         <span
                             className={cn(
-                                'size-1.5 rounded-full',
+                                'size-1.5 rounded-[2px]',
                                 part.className,
                             )}
                             aria-hidden
@@ -1214,7 +1345,7 @@ function CpuMeter({
                 ))}
             </p>
             {cpu.steal >= 10 && (
-                <p className="text-xs text-amber-700 dark:text-amber-400">
+                <p className="text-xs text-warn">
                     The host is giving a lot of this server&apos;s CPU time to
                     other machines. On a VPS that usually means the host is
                     overloaded; a different plan or provider helps.
@@ -1224,7 +1355,10 @@ function CpuMeter({
     );
 }
 
-function Processes({ stats }: Readonly<{ stats: ServerStats }>) {
+function Processes({
+    stats,
+    className,
+}: Readonly<{ stats: ServerStats; className?: string }>) {
     const [by, setBy] = useState<'cpu' | 'memory'>(
         stats.cpu_processes && stats.cpu_processes.length > 0
             ? 'cpu'
@@ -1236,85 +1370,77 @@ function Processes({ stats }: Readonly<{ stats: ServerStats }>) {
     return (
         <Panel
             title="Processes"
+            description="The busiest programs, as last read"
+            className={className}
+            flush
             action={
-                <div
-                    className="inline-flex rounded-lg border p-0.5"
-                    role="group"
-                    aria-label="Sort processes"
-                >
-                    {(
-                        [
-                            ['cpu', 'CPU now'],
-                            ['memory', 'Memory'],
-                        ] as const
-                    ).map(([value, label]) => (
-                        <button
-                            key={value}
-                            type="button"
-                            onClick={() => setBy(value)}
-                            aria-pressed={by === value}
-                            className={cn(
-                                'rounded-md px-2.5 py-0.5 text-xs transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none',
-                                by === value
-                                    ? 'bg-muted font-medium'
-                                    : 'text-muted-foreground hover:text-foreground',
-                            )}
-                        >
-                            {label}
-                        </button>
-                    ))}
-                </div>
+                <Segmented
+                    label="Sort processes"
+                    size="sm"
+                    value={by}
+                    onChange={setBy}
+                    options={[
+                        ['cpu', 'CPU now'],
+                        ['memory', 'Memory'],
+                    ]}
+                />
             }
         >
             {rows.length === 0 ? (
-                <p className="text-sm text-muted-foreground">
+                <p className="px-5 pb-5 text-sm text-muted-foreground">
                     Nothing used the CPU while it was measured.
                 </p>
             ) : (
-                <table className="w-full text-sm">
-                    <thead className="text-left text-xs text-muted-foreground">
-                        <tr>
-                            <th className="pb-2 font-normal">Program</th>
-                            <th className="pb-2 font-normal">User</th>
-                            <th className="pb-2 text-right font-normal">CPU</th>
-                            <th className="pb-2 text-right font-normal">
-                                Memory
-                            </th>
-                        </tr>
-                    </thead>
-                    <tbody className="divide-y">
-                        {rows.map((p) => (
-                            <tr key={p.pid}>
-                                <td
-                                    className="max-w-0 truncate py-1.5 pr-2 font-mono text-xs"
-                                    title={`${p.command} (pid ${p.pid})`}
-                                >
-                                    {p.command}
-                                </td>
-                                <td className="max-w-0 truncate py-1.5 pr-2 text-xs text-muted-foreground">
-                                    {p.user}
-                                </td>
-                                <td
-                                    className={cn(
-                                        'py-1.5 text-right text-xs tabular-nums',
-                                        by === 'memory' &&
-                                            'text-muted-foreground',
-                                    )}
-                                    title={
-                                        by === 'cpu'
-                                            ? 'Over the half second it was measured. 100% is one full core.'
-                                            : 'Average since the program started'
-                                    }
-                                >
-                                    {p.cpu.toFixed(1)}%
-                                </td>
-                                <td className="py-1.5 text-right text-xs tabular-nums">
-                                    {p.rss_mb.toLocaleString()} MB
-                                </td>
+                <div className="data-table-wrap">
+                    <table className="data-table table-fixed">
+                        <thead>
+                            <tr>
+                                <th scope="col" className="w-[45%]">
+                                    Program
+                                </th>
+                                <th scope="col">User</th>
+                                <th scope="col" className="num">
+                                    CPU
+                                </th>
+                                <th scope="col" className="num">
+                                    Memory
+                                </th>
                             </tr>
-                        ))}
-                    </tbody>
-                </table>
+                        </thead>
+                        <tbody>
+                            {rows.map((p) => (
+                                <tr key={p.pid}>
+                                    <td
+                                        className="truncate font-mono text-xs"
+                                        title={`${p.command} (pid ${p.pid})`}
+                                    >
+                                        {p.command}
+                                    </td>
+                                    <td className="truncate text-xs text-muted-foreground">
+                                        {p.user}
+                                    </td>
+                                    <td
+                                        className={cn(
+                                            'num text-xs',
+                                            by === 'memory' &&
+                                                'text-muted-foreground',
+                                        )}
+                                        title={
+                                            by === 'cpu'
+                                                ? 'Over the half second it was measured. 100% is one full core.'
+                                                : 'Average since the program started'
+                                        }
+                                    >
+                                        {p.cpu.toFixed(1)}%
+                                    </td>
+                                    <td className="num text-xs whitespace-nowrap">
+                                        {p.rss_mb.toLocaleString()} MB
+                                    </td>
+                                </tr>
+                            ))}
+                        </tbody>
+                    </table>
+                </div>
             )}
         </Panel>
     );
@@ -1323,7 +1449,8 @@ function Processes({ stats }: Readonly<{ stats: ServerStats }>) {
 function RestartServer({
     server,
     label = 'Restart',
-}: Readonly<{ server: ServerDetail; label?: string }>) {
+    compact = false,
+}: Readonly<{ server: ServerDetail; label?: string; compact?: boolean }>) {
     const [open, setOpen] = useState(false);
     const form = useForm({ confirm_name: '' });
 
@@ -1345,7 +1472,7 @@ function RestartServer({
             }}
         >
             <DialogTrigger asChild>
-                <Button variant="outline" size="sm">
+                <Button variant="outline" size={compact ? 'sm' : 'default'}>
                     <Power aria-hidden />
                     {label}
                 </Button>
@@ -1485,7 +1612,10 @@ function RestartProgress({
 
     if (restart.status === 'pending' || restart.status === 'running') {
         return (
-            <p className="flex items-center gap-2 rounded-lg border px-3 py-2 text-sm">
+            <p
+                role="status"
+                className="flex items-center gap-2 rounded-xl border bg-card px-4 py-3 text-sm shadow-card"
+            >
                 <Spinner /> Scheduling the restart…
             </p>
         );
@@ -1498,7 +1628,10 @@ function RestartProgress({
         }
 
         return (
-            <p className="flex items-center gap-2 rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-3 py-2 text-sm text-emerald-900 dark:text-emerald-200">
+            <p
+                role="status"
+                className="flex items-center gap-2 rounded-xl bg-ok-tint px-4 py-3 text-sm text-ok shadow-[inset_0_0_0_1px_var(--ok-tint)]"
+            >
                 <Check className="size-4" aria-hidden />
                 The server is back. It started{' '}
                 {Math.max(
@@ -1513,7 +1646,10 @@ function RestartProgress({
     const seconds = downAt ? Math.max(0, Math.round((now - downAt) / 1000)) : 0;
 
     return (
-        <p className="flex items-center gap-2 rounded-lg border border-sky-500/30 bg-sky-500/10 px-3 py-2 text-sm text-sky-900 dark:text-sky-200">
+        <p
+            role="status"
+            className="flex flex-wrap items-center gap-2 rounded-xl bg-info-tint px-4 py-3 text-sm text-info shadow-[inset_0_0_0_1px_var(--info-tint)]"
+        >
             <LoaderCircle className="size-4 animate-spin" aria-hidden />
             {now < (downAt ?? 0)
                 ? 'Restarting in a few seconds…'
@@ -1635,11 +1771,7 @@ function WipeServer({
             }}
         >
             <DialogTrigger asChild>
-                <Button
-                    variant="outline"
-                    size="sm"
-                    className="text-destructive"
-                >
+                <Button variant="outline" className="text-err">
                     <Eraser aria-hidden />
                     Wipe
                 </Button>
@@ -1659,11 +1791,12 @@ function WipeServer({
                             <label
                                 key={option.id}
                                 className={cn(
-                                    'flex cursor-pointer items-start gap-3 rounded-lg border p-3 text-sm transition-colors hover:bg-muted/50',
-                                    choiceId === option.id &&
-                                        (option.id === 'everything'
-                                            ? 'border-destructive bg-destructive/5'
-                                            : 'border-foreground/40 bg-muted/50'),
+                                    'flex cursor-pointer items-start gap-3 rounded-[14px] p-3.5 text-sm transition-colors has-focus-visible:ring-2 has-focus-visible:ring-ring',
+                                    choiceId === option.id
+                                        ? option.id === 'everything'
+                                            ? 'bg-err-tint shadow-[inset_0_0_0_1px_var(--err)]'
+                                            : 'bg-lime-soft shadow-[inset_0_0_0_1px_var(--primary)]'
+                                        : 'bg-secondary shadow-[inset_0_0_0_1px_var(--border)] hover:bg-wash',
                                 )}
                             >
                                 <input
@@ -1674,7 +1807,7 @@ function WipeServer({
                                     onChange={() => choose(option)}
                                 />
                                 <span className="space-y-0.5">
-                                    <span className="block font-medium">
+                                    <span className="block font-semibold">
                                         {option.title}
                                     </span>
                                     <span className="block text-muted-foreground">
@@ -1687,8 +1820,8 @@ function WipeServer({
                     </fieldset>
 
                     {everything && (
-                        <div className="space-y-1.5 rounded-lg border border-destructive/40 p-3 text-sm">
-                            <p className="font-medium">Deleted</p>
+                        <div className="space-y-1.5 rounded-[14px] bg-err-tint/50 p-3.5 text-sm shadow-[inset_0_0_0_1px_var(--err-tint)]">
+                            <p className="font-semibold">Deleted</p>
                             <ul className="list-disc space-y-1 pl-5 text-muted-foreground">
                                 <li>
                                     {plural(siteCount, 'site', 'sites')}: code,
@@ -1717,7 +1850,7 @@ function WipeServer({
                                     no longer log in
                                 </li>
                             </ul>
-                            <p className="pt-2 font-medium">Kept</p>
+                            <p className="pt-2 font-semibold">Kept</p>
                             <ul className="list-disc space-y-1 pl-5 text-muted-foreground">
                                 <li>
                                     Ubuntu, the{' '}
@@ -1822,7 +1955,7 @@ function WipeProgress({
     const done = task.status === 'succeeded';
 
     return (
-        <section className="space-y-4">
+        <section className="space-y-3">
             {wiped ? (
                 <Alert>
                     <Eraser aria-hidden />
@@ -1860,20 +1993,11 @@ function WipeProgress({
                     </AlertDescription>
                 </Alert>
             ) : (
-                <div className="flex flex-wrap items-baseline justify-between gap-2">
-                    <div>
-                        <h2 className="font-medium">{task.name}</h2>
-                        <p className="text-sm text-muted-foreground">
-                            You can leave this page; it carries on.
-                        </p>
-                    </div>
-                    <Link
-                        href={showTask(task.id)}
-                        className="text-sm text-muted-foreground underline underline-offset-2 hover:text-foreground"
-                    >
-                        Task #{task.id}
-                    </Link>
-                </div>
+                <ProgressHead
+                    title={task.name}
+                    description="You can leave this page; it carries on."
+                    taskId={task.id}
+                />
             )}
             <TaskProgress task={task} />
         </section>
@@ -1882,47 +2006,90 @@ function WipeProgress({
 
 /* Shared ------------------------------------------------------------------- */
 
-function RecentTasks({ tasks }: Readonly<{ tasks: TaskSummary[] }>) {
+function RecentTasks({
+    tasks,
+    className,
+}: Readonly<{ tasks: TaskSummary[]; className?: string }>) {
     return (
-        <Panel title="Recent activity">
-            <ul className="divide-y text-sm">
-                {tasks.map((task) => (
-                    <li
-                        key={task.id}
-                        className="flex items-center justify-between gap-3 py-2 first:pt-0 last:pb-0"
-                    >
-                        <Link
-                            href={showTask(task.id)}
-                            className="truncate hover:underline"
-                        >
-                            {task.name}
-                        </Link>
-                        <span className="flex shrink-0 items-center gap-3 text-muted-foreground">
-                            <span className="hidden sm:inline">
+        <Panel
+            title="Recent activity"
+            description="Tasks the panel ran on this server"
+            className={className}
+            flush
+        >
+            {tasks.length === 0 ? (
+                <p className="px-5 pb-5 text-sm text-muted-foreground">
+                    Nothing has run on this server yet.
+                </p>
+            ) : (
+                <ul className="row-list px-5">
+                    {tasks.map((task) => (
+                        <li key={task.id}>
+                            <Link
+                                href={showTask(task.id)}
+                                className="min-w-0 flex-1 truncate text-sm font-semibold hover:text-lime-text"
+                            >
+                                {task.name}
+                            </Link>
+                            <span className="hidden shrink-0 text-[12.5px] text-muted-foreground sm:inline">
                                 {timeAgo(task.started_at ?? task.created_at)}
                             </span>
                             <TaskStatusBadge status={task.status} />
-                        </span>
-                    </li>
-                ))}
-            </ul>
+                        </li>
+                    ))}
+                </ul>
+            )}
         </Panel>
     );
 }
 
-function Panel({
+/** A heading over a running task's output, with a link to the task. */
+function ProgressHead({
     title,
-    action,
-    children,
-}: Readonly<{ title: string; action?: ReactNode; children: ReactNode }>) {
+    description,
+    taskId,
+}: Readonly<{ title: string; description: string; taskId: number }>) {
     return (
-        <section className="rounded-xl border bg-card p-5 shadow-card">
-            <div className="mb-4 flex min-h-8 items-center justify-between gap-3">
-                <h2 className="font-medium">{title}</h2>
-                {action}
+        <div className="flex flex-wrap items-end justify-between gap-2">
+            <div>
+                <h2 className="flex items-center gap-2 text-[15px] font-semibold">
+                    <span className="live-dot mx-0.5" aria-hidden />
+                    {title}
+                </h2>
+                <p className="mt-1 text-[12.5px] text-muted-foreground">
+                    {description}
+                </p>
             </div>
-            {children}
-        </section>
+            <Link
+                href={showTask(taskId)}
+                className="text-[12.5px] font-semibold text-lime-text hover:underline"
+            >
+                Task #{taskId}
+            </Link>
+        </div>
+    );
+}
+
+/** A sunken tile with a label and a figure. */
+function FactTile({
+    label,
+    value,
+    mono,
+}: Readonly<{ label: string; value: string; mono?: boolean }>) {
+    return (
+        <div className="min-w-0 rounded-[14px] bg-secondary p-3.5 shadow-[inset_0_0_0_1px_var(--border)]">
+            <div className="truncate text-[12px] text-muted-foreground">
+                {label}
+            </div>
+            <div
+                className={cn(
+                    'mt-1 truncate text-[17px] font-semibold tabular-nums',
+                    mono && 'font-mono text-[15px]',
+                )}
+            >
+                {value}
+            </div>
+        </div>
     );
 }
 
@@ -1967,7 +2134,7 @@ function RemoveServer({ server }: Readonly<{ server: ServerDetail }>) {
             }}
         >
             <DialogTrigger asChild>
-                <Button variant="outline" size="sm">
+                <Button variant="outline">
                     <Trash2 aria-hidden />
                     Remove
                 </Button>

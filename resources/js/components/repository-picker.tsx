@@ -204,22 +204,21 @@ export function RepositoryPicker({
         const [owner, name] = selected.full_name.split('/');
 
         return (
-            <div className="flex items-center gap-3 rounded-xl border bg-card p-3 shadow-card">
+            <div className="flex items-center gap-3 rounded-xl border bg-card p-3.5 shadow-card">
                 <RepoIcon />
                 <div className="min-w-0 flex-1">
-                    <p className="truncate text-sm">
+                    <p className="truncate text-[14px]">
                         <span className="text-muted-foreground">{owner}/</span>
-                        <span className="font-medium">{name}</span>
+                        <span className="font-semibold">{name}</span>
                     </p>
-                    <p className="flex items-center gap-3 text-xs text-muted-foreground">
+                    <p className="mt-0.5 flex items-center gap-3 text-[12.5px] text-muted-foreground">
                         <Visibility isPrivate={selected.private} />
                         <span className="font-mono">{selected.branch}</span>
                     </p>
                 </div>
-                <Check
-                    className="size-4 text-emerald-600 dark:text-emerald-400"
-                    aria-hidden
-                />
+                <span className="grid size-6 shrink-0 place-items-center rounded-full bg-ok-tint text-ok">
+                    <Check className="size-3.5" aria-label="Chosen" />
+                </span>
                 <Button
                     type="button"
                     variant="outline"
@@ -233,37 +232,42 @@ export function RepositoryPicker({
     }
 
     return (
-        <section className="overflow-hidden rounded-xl border bg-card shadow-card">
-            <header className="flex items-start gap-3 border-b bg-muted/30 p-4">
-                <span className="grid size-10 shrink-0 place-items-center rounded-lg border bg-background">
+        <section
+            data-slot="card"
+            className="overflow-hidden rounded-xl border bg-card shadow-card"
+        >
+            <header className="flex items-start gap-3 px-5 pt-[18px]">
+                <span className="grid size-10 shrink-0 place-items-center rounded-[12px] bg-lime-soft text-lime-text">
                     <Rocket className="size-5" aria-hidden />
                 </span>
                 <div>
-                    <h2 className="font-medium">Deploy any app from Git</h2>
-                    <p className="text-sm text-muted-foreground">
+                    <h2 className="text-[15px] leading-tight font-semibold tracking-[-0.005em]">
+                        Deploy any app from Git
+                    </h2>
+                    <p className="mt-1 text-[12.5px] text-muted-foreground">
                         Pick a repository. The panel works out how to run it and
                         sets up the rest, from the database to SSL.
                     </p>
                 </div>
             </header>
 
-            <div className="space-y-4 p-4">
+            <div className="space-y-4 px-5 pt-4 pb-5">
                 <div className="flex flex-wrap items-end justify-between gap-3">
                     <label
                         htmlFor="repository_search"
-                        className="text-sm font-medium"
+                        className="text-[12.5px] font-semibold"
                     >
                         What would you like to deploy?
                     </label>
-                    <div className="inline-flex items-center gap-0.5 rounded-lg border p-0.5 text-sm">
+                    <div className="inline-flex max-w-full items-center gap-0.5 overflow-x-auto rounded-[10px] bg-secondary p-[3px] text-[12.5px] font-semibold shadow-[inset_0_0_0_1px_var(--border)]">
                         <button
                             type="button"
                             onClick={() => switchMode('public')}
                             aria-pressed={mode === 'public'}
                             className={cn(
-                                'flex items-center gap-1.5 rounded-md px-2.5 py-1 transition-colors',
+                                'flex h-7 items-center gap-1.5 rounded-[8px] px-[11px] whitespace-nowrap transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none',
                                 mode === 'public'
-                                    ? 'bg-muted font-medium'
+                                    ? 'bg-card text-foreground shadow-[0_1px_2px_#0000001f] dark:bg-raised'
                                     : 'text-muted-foreground hover:text-foreground',
                             )}
                         >
@@ -277,9 +281,9 @@ export function RepositoryPicker({
                                         type="button"
                                         aria-pressed={mode === 'accounts'}
                                         className={cn(
-                                            'flex items-center gap-1.5 rounded-md px-2.5 py-1 transition-colors',
+                                            'flex h-7 items-center gap-1.5 rounded-[8px] px-[11px] whitespace-nowrap transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none',
                                             mode === 'accounts'
-                                                ? 'bg-muted font-medium'
+                                                ? 'bg-card text-foreground shadow-[0_1px_2px_#0000001f] dark:bg-raised'
                                                 : 'text-muted-foreground hover:text-foreground',
                                         )}
                                     >
@@ -329,7 +333,7 @@ export function RepositoryPicker({
                         ) : (
                             <Link
                                 href={githubSettings()}
-                                className="flex items-center gap-1.5 rounded-md px-2.5 py-1 text-muted-foreground transition-colors hover:text-foreground"
+                                className="flex h-7 items-center gap-1.5 rounded-[8px] px-[11px] whitespace-nowrap text-muted-foreground transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
                             >
                                 <FolderGit2 className="size-4" aria-hidden />
                                 Connect GitHub
@@ -375,7 +379,7 @@ export function RepositoryPicker({
                         autoComplete="off"
                         spellCheck={false}
                         autoFocus
-                        className="h-12 w-full rounded-lg border bg-background pr-10 pl-10 text-sm shadow-xs transition-colors outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50"
+                        className="h-12 w-full rounded-[11px] border bg-secondary pr-10 pl-10 text-[14px] transition-colors outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring"
                     />
                     {(inspecting !== null ||
                         (mode === 'accounts' && repos === null && !error)) && (
@@ -384,7 +388,7 @@ export function RepositoryPicker({
                 </div>
 
                 {error && (
-                    <p className="text-sm text-destructive" role="alert">
+                    <p className="text-[12.5px] text-err" role="alert">
                         {error}
                     </p>
                 )}
@@ -407,14 +411,14 @@ export function RepositoryPicker({
 
                         {repos === null && !error ? (
                             <>
-                                <p className="flex items-center gap-2 text-xs text-muted-foreground">
+                                <p className="flex items-center gap-2 text-[12px] text-muted-foreground">
                                     <Spinner className="size-3" />
                                     Searching repositories…
                                 </p>
                                 {[0, 1, 2, 3].map((i) => (
                                     <Skeleton
                                         key={i}
-                                        className="h-[60px] rounded-lg"
+                                        className="h-[60px] rounded-[14px]"
                                         style={{ opacity: 1 - i * 0.2 }}
                                     />
                                 ))}
@@ -422,7 +426,7 @@ export function RepositoryPicker({
                         ) : (
                             repos !== null && (
                                 <>
-                                    <p className="text-xs text-muted-foreground">
+                                    <p className="text-[12px] text-muted-foreground">
                                         {current
                                             ? `${current.account_login}'s repositories`
                                             : 'Your repositories'}{' '}
@@ -433,11 +437,11 @@ export function RepositoryPicker({
                                     </p>
                                     {visible.length === 0 &&
                                     !pastedOutsideList ? (
-                                        <p className="rounded-lg border border-dashed p-6 text-center text-sm text-muted-foreground">
+                                        <p className="rounded-[14px] bg-secondary p-6 text-center text-[13px] text-muted-foreground shadow-[inset_0_0_0_1px_var(--border)]">
                                             No repositories match.{' '}
                                             <Link
                                                 href={githubSettings()}
-                                                className="underline"
+                                                className="font-semibold text-lime-text hover:underline"
                                             >
                                                 Give the GitHub App access to
                                                 more
@@ -445,7 +449,7 @@ export function RepositoryPicker({
                                             or paste a public URL.
                                         </p>
                                     ) : (
-                                        <ul className="-mr-2 max-h-[22rem] space-y-2 overflow-y-auto pr-2">
+                                        <ul className="-mr-2 max-h-[22rem] space-y-1.5 overflow-y-auto pr-2">
                                             {visible
                                                 .slice(0, 100)
                                                 .map((repo) => (
@@ -478,12 +482,14 @@ export function RepositoryPicker({
                 )}
 
                 <div className="space-y-2 border-t pt-4">
-                    <p className="text-xs text-muted-foreground">Works with</p>
+                    <p className="text-[12px] font-semibold text-muted-foreground">
+                        Works with
+                    </p>
                     <ul className="flex flex-wrap gap-1.5">
                         {WORKS_WITH.map((name) => (
                             <li
                                 key={name}
-                                className="rounded-md border px-2 py-0.5 text-xs text-muted-foreground"
+                                className="rounded-[7px] bg-wash px-2 py-0.5 text-[12px] font-medium text-secondary-foreground/80"
                             >
                                 {name}
                             </li>
@@ -514,18 +520,19 @@ function RepoRow({
             onClick={onChoose}
             disabled={disabled}
             className={cn(
-                'group flex w-full items-center gap-3 rounded-lg border p-2.5 text-left transition-colors hover:border-foreground/20 hover:bg-muted/40 focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none disabled:cursor-default',
-                inspecting && 'border-primary/40 bg-primary/5',
+                'group flex w-full items-center gap-3 rounded-[14px] p-2.5 text-left shadow-[inset_0_0_0_1px_var(--border)] transition-colors hover:bg-wash focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:cursor-default',
+                inspecting &&
+                    'bg-lime-soft shadow-[inset_0_0_0_1.5px_var(--primary)]',
                 disabled && !inspecting && 'opacity-60',
             )}
         >
             <RepoIcon />
             <span className="min-w-0 flex-1">
-                <span className="block truncate text-sm">
+                <span className="block truncate text-[14px]">
                     <span className="text-muted-foreground">{owner}/</span>
-                    <span className="font-medium">{name}</span>
+                    <span className="font-semibold">{name}</span>
                 </span>
-                <span className="flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground">
+                <span className="mt-0.5 flex min-w-0 items-center gap-1.5 text-[12px] text-muted-foreground">
                     {repo.language && (
                         <>
                             <span
@@ -548,7 +555,7 @@ function RepoRow({
                     )}
                 </span>
             </span>
-            <span className="hidden shrink-0 items-center gap-3 text-xs text-muted-foreground sm:flex">
+            <span className="hidden shrink-0 items-center gap-3 text-[12px] text-muted-foreground sm:flex">
                 <Visibility isPrivate={repo.private} pill />
                 <span className="flex min-w-24 items-center gap-1 whitespace-nowrap">
                     <Clock className="size-3.5" aria-hidden />
@@ -576,14 +583,14 @@ function PastedRow({
         <button
             type="button"
             onClick={onUse}
-            className="flex w-full items-center gap-3 rounded-lg border border-dashed p-2.5 text-left text-sm transition-colors hover:bg-muted/40"
+            className="flex w-full items-center gap-3 rounded-[14px] bg-lime-soft p-2.5 text-left text-[14px] shadow-[inset_0_0_0_1.5px_var(--primary)] transition-colors hover:bg-wash focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
         >
             <RepoIcon />
             <span className="min-w-0 flex-1">
-                <span className="block truncate font-medium">
+                <span className="block truncate font-semibold">
                     Use {repository}
                 </span>
-                <span className="text-xs text-muted-foreground">
+                <span className="text-[12px] text-muted-foreground">
                     Not in your list, so it is read as a public repository.
                 </span>
             </span>
@@ -616,7 +623,7 @@ function PublicHint({
     }
 
     return (
-        <p className="rounded-lg border border-dashed p-6 text-center text-sm text-muted-foreground">
+        <p className="rounded-[14px] bg-secondary p-6 text-center text-[13px] text-muted-foreground shadow-[inset_0_0_0_1px_var(--border)]">
             Any public GitHub repository works without connecting an account.
             Pushes are not deployed automatically for these; use Deploy on the
             site page.
@@ -626,8 +633,8 @@ function PublicHint({
 
 function RepoIcon() {
     return (
-        <span className="grid size-9 shrink-0 place-items-center rounded-md border bg-muted/50">
-            <FolderGit2 className="size-4 text-muted-foreground" aria-hidden />
+        <span className="grid size-9 shrink-0 place-items-center rounded-[10px] bg-cat-2-soft text-cat-2">
+            <FolderGit2 className="size-4" aria-hidden />
         </span>
     );
 }
@@ -640,7 +647,7 @@ function Visibility({
         <span
             className={cn(
                 'inline-flex items-center gap-1',
-                pill && 'rounded-full border px-2 py-0.5',
+                pill && 'h-[22px] rounded-[7px] bg-wash px-2 font-semibold',
             )}
         >
             {isPrivate ? (
@@ -671,7 +678,7 @@ function AccountAvatar({
     }
 
     return (
-        <span className="grid size-5 place-items-center rounded-full bg-muted text-[10px] font-medium uppercase">
+        <span className="grid size-5 place-items-center rounded-full bg-lime-soft text-[10px] font-bold text-lime-text uppercase">
             {installation.account_login[0]}
         </span>
     );

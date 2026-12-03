@@ -173,7 +173,8 @@ export function shellIntro(): () => void {
                     transformOrigin: 'left center',
                     duration: 0.6,
                     ease: 'back.out(2)',
-                    clearProps: 'scale,opacity,transformOrigin',
+                    // Not clearProps on transforms: that would also wipe the x/y that
+                    // place the pill on the current item.
                 },
                 0.45,
             );

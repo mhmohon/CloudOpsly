@@ -1,5 +1,6 @@
 import { AlertTriangle, Check, Circle, LoaderCircle, X } from 'lucide-react';
 import { useLayoutEffect, useRef } from 'react';
+import { Panel } from '@/components/kit/panel';
 import { cn } from '@/lib/utils';
 import type { StepStatus, TaskDetail } from '@/types';
 import { isFinished } from '@/types/tasks';
@@ -15,22 +16,22 @@ const stepIcons: Record<
     },
     running: {
         icon: LoaderCircle,
-        className: 'animate-spin text-blue-600 dark:text-blue-400',
+        className: 'animate-spin text-info',
         label: 'In progress',
     },
     done: {
         icon: Check,
-        className: 'text-emerald-600 dark:text-emerald-400',
+        className: 'text-ok',
         label: 'Done',
     },
     warning: {
         icon: AlertTriangle,
-        className: 'text-amber-600 dark:text-amber-400',
+        className: 'text-warn',
         label: 'Finished with a warning',
     },
     failed: {
         icon: X,
-        className: 'text-red-600 dark:text-red-400',
+        className: 'text-err',
         label: 'Failed',
     },
     // A retry continues from the step that failed. The steps before it are not run again.
@@ -46,7 +47,7 @@ const stepIcons: Record<
  */
 export function TaskProgress({ task }: Readonly<{ task: TaskDetail }>) {
     return (
-        <div className="grid gap-6 lg:grid-cols-[minmax(14rem,18rem)_1fr]">
+        <div className="grid gap-4 lg:grid-cols-[minmax(14rem,18rem)_1fr]">
             {task.steps.length > 0 && <StepList steps={task.steps} />}
             <TaskOutput
                 text={task.output}
@@ -66,17 +67,17 @@ export function StepList({ steps }: Readonly<{ steps: TaskDetail['steps'] }>) {
     ).length;
 
     return (
-        <section
+        <Panel
             aria-label="Steps"
-            className="h-fit rounded-xl border bg-card p-4 shadow-card"
-        >
-            <h2 className="mb-3 flex items-baseline justify-between text-sm font-medium">
-                Steps
-                <span className="text-xs font-normal text-muted-foreground tabular-nums">
+            className="h-fit"
+            title="Steps"
+            action={
+                <span className="text-[12.5px] text-muted-foreground tabular-nums">
                     {done} of {steps.length}
                 </span>
-            </h2>
-            <ol className="space-y-2.5">
+            }
+        >
+            <ol className="space-y-3">
                 {steps.map((step) => {
                     const {
                         icon: Icon,
@@ -110,7 +111,7 @@ export function StepList({ steps }: Readonly<{ steps: TaskDetail['steps'] }>) {
                                     </span>
                                 )}
                                 {step.status === 'warning' && (
-                                    <span className="block text-xs text-amber-700 dark:text-amber-400">
+                                    <span className="block text-xs text-warn">
                                         Didn&apos;t work; see the output
                                     </span>
                                 )}
@@ -119,7 +120,7 @@ export function StepList({ steps }: Readonly<{ steps: TaskDetail['steps'] }>) {
                     );
                 })}
             </ol>
-        </section>
+        </Panel>
     );
 }
 
@@ -151,7 +152,7 @@ export function TaskOutput({
                     pinnedToBottom.current =
                         el.scrollHeight - el.scrollTop - el.clientHeight < 40;
                 }}
-                className="max-h-[70vh] min-h-64 overflow-auto rounded-xl bg-zinc-950 p-4 font-mono text-xs leading-relaxed text-zinc-200"
+                className="max-h-[70vh] min-h-64 overflow-auto rounded-[14px] bg-zinc-950 p-4 font-mono text-xs leading-relaxed text-zinc-200 shadow-[inset_0_0_0_1px_var(--border),inset_0_2px_6px_#0000004d]"
             >
                 {text === '' ? (
                     <span className="text-zinc-500">
@@ -168,7 +169,7 @@ export function TaskOutput({
 function OutputLine({ line }: Readonly<{ line: string }>) {
     if (line.startsWith('::step:: ')) {
         return (
-            <div className="mt-3 font-semibold text-sky-300 first:mt-0">
+            <div className="mt-3 font-semibold text-lime first:mt-0">
                 ▸ {line.slice(9)}
             </div>
         );
