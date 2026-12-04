@@ -167,7 +167,7 @@ export function TaskOutput({
 function OutputLine({ line }: Readonly<{ line: string }>) {
     if (line.startsWith('::step:: ')) {
         return (
-            <div className="mt-3 font-semibold text-lime first:mt-0">
+            <div className="mt-3 font-semibold text-[#b4c9a0] first:mt-0">
                 ▸ {line.slice(9)}
             </div>
         );

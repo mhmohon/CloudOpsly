@@ -97,20 +97,20 @@ export default function AppearanceToggleTab({
  */
 function ThemePreview({ theme }: Readonly<{ theme: Appearance }>) {
     const light = (
-        <div className="flex h-full w-full bg-[#f3f3ee]">
-            <div className="w-1/5 bg-[#e6e6df]" />
+        <div className="flex h-full w-full bg-[#f3f4f1]">
+            <div className="w-1/5 bg-[#e8e9e5]" />
             <div className="flex flex-1 flex-col justify-center gap-2 px-3">
                 <div className="h-2.5 w-4/5 rounded-full bg-[#ffffff] shadow-[0_0_0_1px_#0000000f]" />
-                <div className="h-2.5 w-2/5 rounded-full bg-[#c6f04b]" />
+                <div className="h-2.5 w-2/5 rounded-full bg-[#4b6634]" />
             </div>
         </div>
     );
     const dark = (
-        <div className="flex h-full w-full bg-[#111511]">
-            <div className="w-1/5 bg-[#0b0e0b]" />
+        <div className="flex h-full w-full bg-[#121311]">
+            <div className="w-1/5 bg-[#0d0e0c]" />
             <div className="flex flex-1 flex-col justify-center gap-2 px-3">
-                <div className="h-2.5 w-4/5 rounded-full bg-[#262c25]" />
-                <div className="h-2.5 w-2/5 rounded-full bg-[#c6f04b]" />
+                <div className="h-2.5 w-4/5 rounded-full bg-[#282a26]" />
+                <div className="h-2.5 w-2/5 rounded-full bg-[#9db586]" />
             </div>
         </div>
     );

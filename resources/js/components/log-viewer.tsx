@@ -474,7 +474,7 @@ function LogLine({
 
     if (text.startsWith('::step:: ')) {
         text = `▸ ${text.slice(9)}`;
-        tone = 'mt-2 font-semibold text-lime';
+        tone = 'mt-2 font-semibold text-[#b4c9a0]';
     } else if (text.startsWith('::error:: ')) {
         text = `✕ ${text.slice(10)}`;
         tone = 'text-red-400';

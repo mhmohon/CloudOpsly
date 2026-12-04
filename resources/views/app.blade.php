@@ -33,8 +33,8 @@
         <link rel="icon" href="/favicon.ico" sizes="any">
         <link rel="icon" href="/favicon.svg" type="image/svg+xml">
         <link rel="apple-touch-icon" href="/apple-touch-icon.png">
-        <meta name="theme-color" content="#eef1e6" media="(prefers-color-scheme: light)">
-        <meta name="theme-color" content="#0f110c" media="(prefers-color-scheme: dark)">
+        <meta name="theme-color" content="#f3f4f1" media="(prefers-color-scheme: light)">
+        <meta name="theme-color" content="#121311" media="(prefers-color-scheme: dark)">
 
         @fonts
 
