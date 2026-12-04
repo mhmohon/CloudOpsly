@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Agents\AgentManager;
 use App\Enums\ServerStatus;
 use App\Http\Requests\StoreServerRequest;
 use App\Models\Alert;
@@ -130,6 +131,7 @@ class ServerController extends Controller
                     ? [...TaskController::detail($wipe), 'parts' => ServerWiper::normalise((array) ($wipe->meta['parts'] ?? ServerWiper::PARTS))]
                     : null,
             'runtimes' => $server->status === ServerStatus::Active ? app(Runtimes::class)->overview($server) : null,
+            'agents' => $server->status === ServerStatus::Active && request()->user()?->can('admin') ? app(AgentManager::class)->overview($server) : null,
             'siteCount' => $server->sites()->count(),
             'databaseCount' => $server->databases()->count(),
             'restart' => ($restart = $server->recentRestart()) !== null ? [

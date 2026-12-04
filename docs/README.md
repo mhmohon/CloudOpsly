@@ -17,17 +17,18 @@ It is modelled on xCloud, limited to what we use ourselves. It is not a product 
 
 ## All docs
 
-| Doc                                            | Covers                                                                         |
-| ---------------------------------------------- | ------------------------------------------------------------------------------ |
-| [foundation.md](foundation.md)                 | **Built.** The task runner, SSH client and script templates: how to use them   |
-| [architecture.md](architecture.md)             | The parts of the system, the data model, how commands run on servers, security |
-| [server-connection.md](server-connection.md)   | **Built.** Connecting and provisioning a server                                |
-| [deployment.md](deployment.md)                 | **Built.** Creating sites, the deploy pipeline, rollback, the four site types  |
-| [github-integration.md](github-integration.md) | **Built.** The GitHub App, repository access, push webhooks                    |
-| [databases.md](databases.md)                   | **Built.** MySQL, PostgreSQL and Redis management                              |
-| [team.md](team.md)                             | **Built.** Roles, inviting people, seeding users                               |
-| [local-testing.md](local-testing.md)           | Running the panel on a Mac and testing against a local Ubuntu machine          |
-| [roadmap.md](roadmap.md)                       | Build order, complexity of each phase, what is left out                        |
+| Doc                                            | Covers                                                                                   |
+| ---------------------------------------------- | ---------------------------------------------------------------------------------------- |
+| [foundation.md](foundation.md)                 | **Built.** The task runner, SSH client and script templates: how to use them             |
+| [architecture.md](architecture.md)             | The parts of the system, the data model, how commands run on servers, security           |
+| [server-connection.md](server-connection.md)   | **Built.** Connecting and provisioning a server                                          |
+| [deployment.md](deployment.md)                 | **Built.** Creating sites, the deploy pipeline, rollback, the four site types            |
+| [github-integration.md](github-integration.md) | **Built.** The GitHub App, repository access, push webhooks                              |
+| [databases.md](databases.md)                   | **Built.** MySQL, PostgreSQL and Redis management                                        |
+| [team.md](team.md)                             | **Built.** Roles, inviting people, seeding users                                         |
+| [ai-agents.md](ai-agents.md)                   | **Built.** One-click OpenClaw, Claude Code and Codex on a server, and chatting with them |
+| [local-testing.md](local-testing.md)           | Running the panel on a Mac and testing against a local Ubuntu machine                    |
+| [roadmap.md](roadmap.md)                       | Build order, complexity of each phase, what is left out                                  |
 
 ## Decisions already made
 

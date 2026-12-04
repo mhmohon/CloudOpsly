@@ -162,6 +162,12 @@ class Server extends Model
         return $this->hasMany(Database::class);
     }
 
+    /** @return HasMany<AiAgent, $this> */
+    public function aiAgents(): HasMany
+    {
+        return $this->hasMany(AiAgent::class);
+    }
+
     /** @return HasMany<RedisUser, $this> */
     public function redisUsers(): HasMany
     {

@@ -32,6 +32,7 @@ import { useIsAdmin } from '@/hooks/use-is-admin';
 import { AlertList } from '@/components/alert-list';
 import { ServerMetrics } from '@/components/server-metrics';
 import { ServerStorage } from '@/components/server-storage';
+import { ServerAgents } from '@/components/server-agents';
 import { ServerRuntimes } from '@/components/server-runtimes';
 import { ServerUpdates } from '@/components/server-updates';
 import { TaskStatusBadge } from '@/components/task-status-badge';
@@ -70,6 +71,7 @@ import type {
     AlertSummary,
     Preflight,
     ServerDetail,
+    ServerAgents as Agents,
     ServerRuntimes as Runtimes,
     ServerStats,
     TaskDetail,
@@ -84,6 +86,8 @@ type Props = {
     restart: RestartInfo | null;
     wipe: WipeTask | null;
     runtimes: Runtimes | null;
+    /** Only for owners and admins. */
+    agents: Agents | null;
     siteCount: number;
     databaseCount: number;
     recentTasks: TaskSummary[];
@@ -103,6 +107,7 @@ export default function ServerShow({
     restart,
     wipe,
     runtimes,
+    agents,
     siteCount,
     databaseCount,
     recentTasks,
@@ -122,6 +127,7 @@ export default function ServerShow({
                 'restart',
                 'wipe',
                 'runtimes',
+                'agents',
                 'siteCount',
                 'databaseCount',
                 'recentTasks',
@@ -240,6 +246,14 @@ export default function ServerShow({
                                 ['system', 'System'],
                                 ['runtimes', 'PHP & Node.js'],
                                 ['storage', 'Storage'],
+                                ...(agents
+                                    ? [
+                                          ['agents', 'AI agents'] as [
+                                              ServerTab,
+                                              string,
+                                          ],
+                                      ]
+                                    : []),
                                 ['activity', 'Activity', recentTasks.length],
                             ]}
                             value={tab}
@@ -275,6 +289,9 @@ export default function ServerShow({
                                     runtimes={runtimes}
                                 />
                             )}
+                            {tab === 'agents' && agents && (
+                                <ServerAgents server={server} agents={agents} />
+                            )}
                             {tab === 'storage' && (
                                 <ServerStorage
                                     server={server}
@@ -299,7 +316,13 @@ export default function ServerShow({
     );
 }
 
-type ServerTab = 'overview' | 'system' | 'runtimes' | 'storage' | 'activity';
+type ServerTab =
+    | 'overview'
+    | 'system'
+    | 'runtimes'
+    | 'agents'
+    | 'storage'
+    | 'activity';
 
 ServerShow.layout = {
     breadcrumbs: [{ title: 'Servers', href: index() }],

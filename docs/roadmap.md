@@ -17,7 +17,7 @@ Each phase ends with something usable and tested against a local Ubuntu machine 
 | 8   | Laravel extras        | Daemons, scheduler                                                                                                | Done       | —                                                                                        |
 | 9   | Dashboard and polish  | Overview, server stats, delete flows, empty and error states                                                      | Done       | —                                                                                        |
 
-Built since: teams and roles, deploy notifications and checks, and phase 10 below.
+Built since: teams and roles, deploy notifications and checks, one-click AI agents ([ai-agents.md](ai-agents.md)), and phase 10 below.
 
 | #   | Phase                        | Delivers                                                                                                                    | Status |
 | --- | ---------------------------- | --------------------------------------------------------------------------------------------------------------------------- | ------ |

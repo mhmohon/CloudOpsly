@@ -193,3 +193,48 @@ export type ServerRuntimes = {
     php: RuntimeVersion[];
     node: RuntimeVersion[];
 };
+
+export type AgentKind = 'openclaw' | 'claude-code' | 'codex';
+
+/** An AI agent the panel can install. */
+export type AgentOffer = {
+    kind: AgentKind;
+    label: string;
+    description: string;
+    providers: { value: 'anthropic' | 'openai'; label: string }[];
+};
+
+/** One message to an agent, with its answer. */
+export type AgentMessage = {
+    id: number;
+    prompt: string;
+    reply: string;
+    status: 'pending' | 'running' | 'succeeded' | 'failed';
+    error: string | null;
+    user: string | null;
+    created_at: string | null;
+};
+
+export type InstalledAgent = {
+    id: number;
+    kind: AgentKind;
+    label: string;
+    provider: string;
+    status: 'installing' | 'active' | 'failed' | 'removing';
+    version: string | null;
+    sudo: boolean;
+    /** The Linux user it runs as. */
+    user: string;
+    /** OpenClaw's gateway, on the server's loopback address. */
+    gateway_port: number | null;
+    /** The latest install or removal. */
+    task_id: number | null;
+    /** The current conversation, oldest first. */
+    messages: AgentMessage[];
+};
+
+export type ServerAgents = {
+    catalog: AgentOffer[];
+    installed: InstalledAgent[];
+    ssh: { user: string; host: string; port: number };
+};

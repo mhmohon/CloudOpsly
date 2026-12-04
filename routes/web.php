@@ -11,6 +11,7 @@ use App\Http\Controllers\GitHubController;
 use App\Http\Controllers\GitHubWebhookController;
 use App\Http\Controllers\InvitationController;
 use App\Http\Controllers\ServerActionController;
+use App\Http\Controllers\ServerAgentController;
 use App\Http\Controllers\ServerController;
 use App\Http\Controllers\ServerRuntimeController;
 use App\Http\Controllers\ServerUpdateController;
@@ -73,6 +74,16 @@ Route::middleware(['auth', 'verified'])->group(function () {
 
     // Installing, removing and choosing the default PHP and Node.js versions.
     Route::post('servers/{server}/runtimes', [ServerRuntimeController::class, 'update'])->middleware('can:admin')->name('servers.runtimes.update');
+
+    // AI agents (OpenClaw, Claude Code, Codex). An agent can do whatever its user may on the
+    // server, so installing one and talking to it are for owners and admins.
+    Route::controller(ServerAgentController::class)->prefix('servers/{server}/agents')->name('servers.agents.')->middleware('can:admin')->group(function () {
+        Route::post('/', 'store')->name('store');
+        Route::delete('{agent}', 'destroy')->name('destroy');
+        Route::post('{agent}/prompts', 'prompt')->middleware('throttle:30,1')->name('prompt');
+        Route::post('{agent}/conversations', 'newConversation')->name('conversation');
+        Route::get('{agent}/token', 'token')->name('token');
+    });
 
     // Monitoring: a server's readings over time, and the alerts raised from them.
     Route::get('servers/{server}/metrics', [AlertController::class, 'metrics'])->name('servers.metrics');
