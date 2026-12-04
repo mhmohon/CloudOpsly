@@ -67,9 +67,14 @@ echo "Saved in $AGENT_HOME/.panel/agent.env, readable only by $AGENT_USER."
 
 @if ($agent->value === 'openclaw')
 step "Setting up OpenClaw"
+# --reset clears an earlier install's settings and keys, so installing again with another
+# provider also switches the default model to it. The workspace is kept. It refuses while
+# the gateway runs, and the next step starts the gateway again.
+systemctl stop openclaw-gateway 2>/dev/null || true
 run_agent openclaw onboard --non-interactive --accept-risk --mode local \
+    --reset --reset-scope config+creds+sessions \
 @if ($provider->value === 'anthropic')
-    --auth-choice apiKey --anthropic-api-key "$API_KEY" --secret-input-mode plaintext \
+    --anthropic-api-key "$API_KEY" --secret-input-mode plaintext \
 @else
     --auth-choice openai-api-key --secret-input-mode ref \
 @endif

@@ -37,11 +37,15 @@ OpenClaw also has its own web chat. The chat panel shows an SSH tunnel command f
 
 How each agent is called for one message:
 
-| Agent       | First message of a conversation                                             | Later messages                                              |
-| ----------- | --------------------------------------------------------------------------- | ----------------------------------------------------------- |
-| OpenClaw    | `openclaw agent --agent main --message "…"` (OpenClaw keeps its own memory) | the same                                                    |
-| Claude Code | `claude --bare -p "…" --permission-mode bypassPermissions`                  | adds `--continue`                                           |
-| Codex CLI   | `codex exec --skip-git-repo-check --sandbox danger-full-access "…"`         | `codex exec --sandbox danger-full-access resume --last "…"` |
+| Agent       | First message of a conversation                                                             | Later messages                                 |
+| ----------- | ------------------------------------------------------------------------------------------- | ---------------------------------------------- |
+| OpenClaw    | `openclaw agent --agent main --message "…"` (OpenClaw keeps its own memory)                 | the same                                       |
+| Claude Code | `claude --bare -p "…" --permission-mode bypassPermissions`                                  | adds `--continue`                              |
+| Codex CLI   | `codex exec --skip-git-repo-check --dangerously-bypass-approvals-and-sandbox -o <file> "…"` | `codex exec resume --last` with the same flags |
+
+Codex writes its progress log to the same output as its answer, so the panel takes the answer from the file `-o` writes and keeps the log in the task log. When there is no answer, the chat shows Codex's last `ERROR:` line.
+
+OpenClaw is set up with `onboard --reset --reset-scope config+creds+sessions`, with the gateway stopped first, so installing again with another provider also switches its default model. The workspace is kept.
 
 The agents run without asking for approval because no one is there to approve. The boundary is the Linux user: without sudo an agent can change only its own home folder, and it can read what any unprivileged user can.
 
@@ -57,14 +61,14 @@ The agents run without asking for approval because no one is there to approve. T
 
 Removing an agent stops its service and deletes its user. Removing the last agent also deletes `/opt/panel/agents`.
 
-## Not yet confirmed
+## Tested
 
-The flags come from each project's documentation (checked 2026-12-04). OpenClaw changes almost daily, so these need one run on a real Ubuntu server:
+Run end to end on a fresh Ubuntu 24.04 machine (OrbStack, arm64) on 2026-12-04, with OpenClaw 2026.12.2, Claude Code 2.1.336 and Codex CLI 0.174.0, using keys in the right format that the providers reject:
 
-| Item                                                                                       | Why it could not be checked locally                                                                          |
-| ------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------ |
-| `openclaw onboard --non-interactive` with these flags, including `--gateway-token-ref-env` | Needs a real install and key. If a flag was renamed, the task log shows it                                   |
-| OpenClaw with an OpenAI key (`--auth-choice openai-api-key --secret-input-mode ref`)       | The docs show this form; it was not run                                                                      |
-| `codex exec … resume --last` with a new prompt                                             | The docs show the form; flag placement with `resume` is only partly documented                               |
-| `claude --bare -p` continuing with `--continue`                                            | What happens when there is no earlier conversation is not documented; the panel only adds it after an answer |
-| npm's `--allow-scripts` on the npm that ships with Node.js 24                              | Older npm versions ignore it; newer ones need it for packages with install scripts                           |
+- Each agent installs, and its message reaches the provider, which answers 401. The chat shows that error in one line.
+- OpenClaw's gateway runs as `agent-openclaw` on 127.0.0.1 and ::1 only, and the panel's token is used.
+- Installing OpenClaw again switches Anthropic → OpenAI → Anthropic, keeping its gateway secret.
+- Claude Code's `--continue` and Codex's `exec resume --last` are accepted.
+- Removing agents one by one leaves Node.js until the last, then deletes `/opt/panel/agents`.
+
+Not yet seen: a successful answer, which needs a real key, and npm's `--allow-scripts` on an x86 server.

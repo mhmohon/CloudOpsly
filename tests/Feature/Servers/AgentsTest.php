@@ -65,7 +65,10 @@ it('installs OpenClaw as its own user, with a gateway on the loopback address', 
         ->toContain("API_KEY='".ANTHROPIC_KEY."'")
         ->toContain("printf '%s=%s\\n' 'ANTHROPIC_API_KEY' \"\$API_KEY\"")
         ->toContain("printf 'OPENCLAW_GATEWAY_TOKEN=%s\\n' '{$agent->gateway_token}'")
-        ->toContain('--auth-choice apiKey --anthropic-api-key "$API_KEY"')
+        ->toContain('--anthropic-api-key "$API_KEY"')
+        ->not->toContain('--auth-choice apiKey')
+        ->toContain('--reset --reset-scope config+creds+sessions')
+        ->toContain('systemctl stop openclaw-gateway')
         ->toContain('--gateway-bind loopback')
         ->toContain('User=$AGENT_USER')
         ->toContain('ExecStart=$AGENT_BIN gateway --port 18789')
@@ -183,7 +186,7 @@ it('starts a new conversation, which the agent begins fresh', function () {
     Task::factory()->for($this->server)->create(['status' => TaskStatus::Succeeded, 'meta' => ['kind' => 'agent-prompt', 'agent_id' => $agent->id, 'conversation' => 1, 'prompt' => 'hi']]);
 
     $this->post(route('servers.agents.prompt', [$this->server, $agent]), ['prompt' => 'again'])->assertSessionHasNoErrors();
-    expect(Task::latest('id')->first()->script)->toContain('exec --sandbox danger-full-access resume --last "$PROMPT"');
+    expect(Task::latest('id')->first()->script)->toContain('exec resume --last --skip-git-repo-check --dangerously-bypass-approvals-and-sandbox -o "$REPLY_FILE" "$PROMPT"');
 
     Task::query()->update(['status' => TaskStatus::Succeeded]);
     $this->post(route('servers.agents.conversation', [$this->server, $agent]))->assertSessionHasNoErrors();
@@ -192,7 +195,8 @@ it('starts a new conversation, which the agent begins fresh', function () {
         ->and(app(AgentManager::class)->conversation($agent->fresh()))->toBe([]);
 
     $this->post(route('servers.agents.prompt', [$this->server, $agent]), ['prompt' => 'fresh'])->assertSessionHasNoErrors();
-    expect(Task::latest('id')->first()->script)->toContain('exec --skip-git-repo-check --sandbox danger-full-access "$PROMPT"');
+    expect(Task::latest('id')->first()->script)->toContain('exec --skip-git-repo-check --dangerously-bypass-approvals-and-sandbox -o "$REPLY_FILE" "$PROMPT"')
+        ->not->toContain('resume');
 });
 
 it('sends OpenClaw messages to its main agent', function () {
