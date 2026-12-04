@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Settings\BackupStorageController;
+use App\Http\Controllers\Settings\DnsProviderController;
 use App\Http\Controllers\Settings\MonitoringController;
 use App\Http\Controllers\Settings\NotificationController;
 use App\Http\Controllers\Settings\ProfileController;
@@ -45,6 +46,11 @@ Route::middleware(['auth', 'verified'])->group(function () {
 
         Route::get('settings/monitoring', [MonitoringController::class, 'edit'])->name('monitoring.edit');
         Route::put('settings/monitoring', [MonitoringController::class, 'update'])->name('monitoring.update');
+
+        // A Cloudflare token, to point domains at servers. Tried before it is saved.
+        Route::get('settings/dns', [DnsProviderController::class, 'edit'])->name('dns.edit');
+        Route::put('settings/dns', [DnsProviderController::class, 'update'])->middleware('throttle:10,1')->name('dns.update');
+        Route::delete('settings/dns', [DnsProviderController::class, 'destroy'])->name('dns.destroy');
 
         // Each change is tried against the bucket before it is saved.
         Route::get('settings/backup-storage', [BackupStorageController::class, 'index'])->name('backup-storage.index');

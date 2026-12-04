@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Dns\CloudflareSettings;
 use App\Enums\DatabaseEngine;
 use App\Enums\DeploymentStatus;
 use App\Enums\ServerStatus;
@@ -23,6 +24,7 @@ use App\Sites\SiteManager;
 use App\Sites\WordPress\WordPressFix;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -105,6 +107,36 @@ class SiteController extends Controller
         return to_route('sites.show', $site);
     }
 
+    /**
+     * Where the site's domain points, and who hosts its DNS.
+     *
+     * @return array{addresses: list<string>, points_here: bool, status: string|null, aaaa: list<string>, host: array<string, mixed>|null, cloudflare_connected: bool}
+     */
+    public static function dnsInfo(Site $site, Dns $dns): array
+    {
+        $test = $site->hasTestDomain();
+        $ip = $site->server->ip_address;
+        // Cached briefly, as the page reloads every few seconds while a task runs.
+        $lookup = $test ? null : Cache::remember(self::dnsCacheKey($site), 60, fn () => $dns->inspect($site->domain, $ip));
+        // Nameservers rarely change.
+        $host = $test ? null : Cache::remember('dns-host:'.$site->domain, 600, fn () => $dns->host($site->domain));
+
+        return [
+            'addresses' => $lookup['a'] ?? [],
+            'points_here' => ($lookup['status'] ?? null) === 'here',
+            // here, mixed, proxied (behind Cloudflare's proxy), elsewhere or none.
+            'status' => $lookup['status'] ?? null,
+            'aaaa' => $lookup['aaaa'] ?? [],
+            'host' => $host,
+            'cloudflare_connected' => CloudflareSettings::token() !== null,
+        ];
+    }
+
+    public static function dnsCacheKey(Site $site): string
+    {
+        return 'dns-lookup:'.$site->domain.':'.$site->server->ip_address;
+    }
+
     public function show(Request $request, Site $site, Dns $dns): Response
     {
         $site->load('server', 'database', 'redisUser', 'daemons', 'setupTask');
@@ -118,7 +150,6 @@ class SiteController extends Controller
         $active = $deployments->first(fn (Deployment $d) => $d->task !== null && ! $d->task->status->isFinished());
         // A rollback reuses an earlier release, so only the newest deployment of the live release is marked live.
         $liveId = $deployments->first(fn (Deployment $d) => $d->status === DeploymentStatus::Succeeded && $d->release === $site->current_release)?->id;
-        $addresses = $dns->addresses($site->domain);
 
         return Inertia::render('sites/show', [
             'site' => [
@@ -165,10 +196,8 @@ class SiteController extends Controller
                 'server_php' => $site->server->phpVersions(),
                 'server_node' => $site->server->nodeVersions(),
             ],
-            'dns' => [
-                'addresses' => $addresses,
-                'points_here' => in_array($site->server->ip_address, $addresses, true),
-            ],
+            // DNS lookups can be slow, so they arrive just after the page.
+            'dns' => Inertia::defer(fn () => self::dnsInfo($site, $dns)),
             'setup' => in_array($site->status, [SiteStatus::Creating, SiteStatus::Failed], true) && $site->setupTask !== null
                 ? TaskController::detail($site->setupTask)
                 : null,

@@ -81,9 +81,102 @@ class Dns
     }
 
     /**
+     * Where the domain's DNS is hosted: the zone that answers for it, its nameservers,
+     * and the company they belong to, when the panel knows it.
+     *
+     * @return array{zone: string, nameservers: list<string>, name: string|null, url: string|null}|null
+     */
+    public function host(string $domain): ?array
+    {
+        $labels = explode('.', strtolower(rtrim($domain, '.')));
+
+        // From the full name up to the registrable part: the first that has NS records is the zone.
+        while (count($labels) >= 2) {
+            $zone = implode('.', $labels);
+            $nameservers = $this->nameservers($zone);
+
+            if ($nameservers !== []) {
+                return ['zone' => $zone, 'nameservers' => $nameservers, ...self::provider($nameservers)];
+            }
+
+            array_shift($labels);
+        }
+
+        return null;
+    }
+
+    /**
+     * @return list<string>
+     */
+    public function nameservers(string $zone): array
+    {
+        $records = @dns_get_record($zone, DNS_NS);
+
+        if (! is_array($records)) {
+            return [];
+        }
+
+        $hosts = array_map(
+            fn (array $record) => strtolower(rtrim((string) $record['target'], '.')),
+            array_filter($records, fn (array $record) => ($record['type'] ?? null) === 'NS' && isset($record['target'])),
+        );
+        sort($hosts);
+
+        return array_values(array_unique($hosts));
+    }
+
+    /**
+     * The company behind a set of nameservers, and where its DNS settings are.
+     *
+     * @param  list<string>  $nameservers
+     * @return array{name: string|null, url: string|null}
+     */
+    public static function provider(array $nameservers): array
+    {
+        foreach ($nameservers as $host) {
+            foreach (self::PROVIDERS as $pattern => [$name, $url]) {
+                if (preg_match($pattern, $host) === 1) {
+                    return ['name' => $name, 'url' => $url];
+                }
+            }
+        }
+
+        return ['name' => null, 'url' => null];
+    }
+
+    /**
+     * Nameserver patterns of common DNS hosts, with where their DNS settings are.
+     *
+     * @var array<string, array{0: string, 1: string}>
+     */
+    private const PROVIDERS = [
+        '/\.ns\.cloudflare\.com$/' => ['Cloudflare', 'https://dash.cloudflare.com'],
+        '/\.domaincontrol\.com$/' => ['GoDaddy', 'https://dcc.godaddy.com/control/portfolio'],
+        '/\.registrar-servers\.com$/' => ['Namecheap', 'https://ap.www.namecheap.com/domains/list/'],
+        '/\.awsdns-\d+\./' => ['Amazon Route 53', 'https://console.aws.amazon.com/route53/v2/hostedzones'],
+        '/^ns-cloud-.*\.googledomains\.com$/' => ['Google Cloud DNS', 'https://console.cloud.google.com/net-services/dns/zones'],
+        '/\.digitalocean\.com$/' => ['DigitalOcean', 'https://cloud.digitalocean.com/networking/domains'],
+        '/\.(hetzner\.com|hetzner\.de|your-server\.de|second-ns\.(com|de))$/' => ['Hetzner', 'https://dns.hetzner.com'],
+        '/\.contabo\.net$/' => ['Contabo', 'https://my.contabo.com/dns'],
+        '/\.vercel-dns\.com$/' => ['Vercel', 'https://vercel.com/dashboard/domains'],
+        '/\.porkbun\.com$/' => ['Porkbun', 'https://porkbun.com/account/domainsSpeedy'],
+        '/\.dns-parking\.com$/' => ['Hostinger', 'https://hpanel.hostinger.com/domains'],
+        '/\.linode\.com$/' => ['Akamai (Linode)', 'https://cloud.linode.com/domains'],
+        '/\.vultr\.com$/' => ['Vultr', 'https://my.vultr.com/dns/'],
+        '/\.ovh\.(net|ca)$/' => ['OVHcloud', 'https://www.ovh.com/manager/'],
+        '/\.(ui-dns\.(com|de|org|biz))$/' => ['IONOS', 'https://my.ionos.com/domains'],
+        '/\.name\.com$/' => ['Name.com', 'https://www.name.com/account/domain'],
+        '/\.dnsimple\.com$/' => ['DNSimple', 'https://dnsimple.com/dashboard'],
+        '/\.azure-dns\.(com|net|org|info)$/' => ['Azure DNS', 'https://portal.azure.com/#browse/Microsoft.Network%2FdnsZones'],
+        '/^ns\d\.he\.net$/' => ['Hurricane Electric', 'https://dns.he.net'],
+        '/\.squarespacedns\.com$|\.googledomains\.com$/' => ['Squarespace Domains', 'https://account.squarespace.com/domains'],
+        '/\.wixdns\.net$/' => ['Wix', 'https://manage.wix.com/account/domains'],
+    ];
+
+    /**
      * @param  list<string>  $addresses
      */
-    private static function allCloudflare(array $addresses): bool
+    public static function allCloudflare(array $addresses): bool
     {
         foreach ($addresses as $address) {
             if (! IpUtils::checkIp($address, self::CLOUDFLARE_RANGES)) {

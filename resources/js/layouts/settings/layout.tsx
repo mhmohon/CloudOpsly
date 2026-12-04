@@ -7,6 +7,7 @@ import { useIsAdmin } from '@/hooks/use-is-admin';
 import { cn } from '@/lib/utils';
 import { edit as editAppearance } from '@/routes/appearance';
 import { index as backupStorage } from '@/routes/backup-storage';
+import { edit as editDns } from '@/routes/dns';
 import { show as github } from '@/routes/github';
 import { edit as editMonitoring } from '@/routes/monitoring';
 import { edit as editNotifications } from '@/routes/notifications';
@@ -46,6 +47,12 @@ const sidebarNavItems: NavItem[] = [
     {
         title: 'GitHub',
         href: github(),
+        icon: null,
+        adminOnly: true,
+    },
+    {
+        title: 'DNS',
+        href: editDns(),
         icon: null,
         adminOnly: true,
     },

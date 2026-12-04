@@ -167,7 +167,7 @@ it('lets admins choose where notifications go, without ever showing the webhook 
     expect($settings->slackUrl)->toBe('https://hooks.slack.com/services/T/B/secret')
         ->and($settings->emails)->toBe(['ops@example.com', 'dev@example.com'])
         ->and($settings->onSuccess)->toBeTrue()
-        ->and(Setting::get('notify_slack_url'))->not->toContain('secret');
+        ->and(Setting::get(Setting::workspaceKey('notify_slack_url')))->toBeString()->not->toContain('secret');
 
     $this->get(route('notifications.edit'))
         ->assertOk()

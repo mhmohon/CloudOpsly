@@ -16,6 +16,7 @@ use App\Http\Controllers\ServerRuntimeController;
 use App\Http\Controllers\ServerUpdateController;
 use App\Http\Controllers\SiteActionController;
 use App\Http\Controllers\SiteController;
+use App\Http\Controllers\SiteDnsController;
 use App\Http\Controllers\SiteRedisController;
 use App\Http\Controllers\SiteWordPressController;
 use App\Http\Controllers\TaskController;
@@ -115,6 +116,10 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::delete('deploy-hook', 'removeDeployHook')->name('deploy-hook.destroy');
         Route::post('auto-deploy-check', 'checkAutoDeploy')->middleware('throttle:10,1')->name('auto-deploy-check');
     });
+
+    // Where a site's domain points and who hosts its DNS; admins can point it at the server through Cloudflare.
+    Route::get('sites/{site}/dns', [SiteDnsController::class, 'show'])->middleware('throttle:30,1')->name('sites.dns.show');
+    Route::put('sites/{site}/dns', [SiteDnsController::class, 'update'])->middleware(['can:admin', 'throttle:10,1'])->name('sites.dns.update');
 
     // WordPress health and one-click fixes. They run as the site user, like commands, so everyone may use them.
     Route::controller(SiteWordPressController::class)->prefix('sites/{site}/wordpress')->name('sites.wordpress.')->group(function () {

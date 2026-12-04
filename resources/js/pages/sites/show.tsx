@@ -106,11 +106,14 @@ import { Tag } from '@/components/kit/tag';
 import { sectionEntrance } from '@/lib/motion';
 import { DeploymentsBrowser } from '@/components/sites/deployments-browser';
 import { WordPressTools } from '@/components/sites/wordpress-tools';
+import { DnsSummary, UpdateDnsButton } from '@/components/sites/site-dns';
+import type { SiteDnsInfo } from '@/components/sites/site-dns';
 import type { WordPressFixInfo } from '@/components/sites/wordpress-tools';
 
 type Props = {
     site: SiteDetail;
-    dns: { addresses: string[]; points_here: boolean };
+    /** Deferred: arrives just after the page. */
+    dns?: SiteDnsInfo;
     setup: TaskDetail | null;
     activeDeployment: TaskDetail | null;
     deployments: DeploymentItem[];
@@ -778,7 +781,11 @@ function FixDialog({
 /* Overview ----------------------------------------------------------------- */
 
 function Overview(props: Readonly<Props>) {
-    const { site, dns, database } = props;
+    const { site, database } = props;
+    // A reload sends the DNS again a moment later; until then, keep the last answer.
+    const lastDns = useRef(props.dns);
+    lastDns.current = props.dns ?? lastDns.current;
+    const dns = lastDns.current;
     const [shown, setShown] = useState<string | null>(null);
     const [copied, copy] = useClipboard();
     // Where the code that is served lives: the live release, or the WordPress install.
@@ -788,6 +795,11 @@ function Overview(props: Readonly<Props>) {
           ? `${site.root_path}/public`
           : site.root_path;
     const sshLogin = `ssh ${site.system_user}@${site.server_ip}`;
+    // Behind Cloudflare's proxy the address can't be checked, but Let's Encrypt still gets through.
+    const sslReady =
+        site.is_test_domain ||
+        dns?.points_here === true ||
+        dns?.status === 'proxied';
 
     async function revealWordPress() {
         const response = await fetch(wordpressPassword(site.id).url, {
@@ -811,17 +823,11 @@ function Overview(props: Readonly<Props>) {
                                 Test domain: it reaches this server without any
                                 DNS setup.
                             </span>
-                        ) : dns.points_here ? (
-                            <span className="inline-flex items-center gap-1 text-ok">
-                                <Check className="size-4" aria-hidden /> Points
-                                to this server
-                            </span>
+                        ) : dns ? (
+                            <DnsSummary dns={dns} site={site} />
                         ) : (
-                            <span className="text-muted-foreground">
-                                {dns.addresses.length > 0
-                                    ? `Points to ${dns.addresses.join(', ')}`
-                                    : 'Not set up yet'}
-                                . Add an A record for {site.server_ip}.
+                            <span className="inline-flex items-center gap-2 text-muted-foreground">
+                                <Spinner /> Checking…
                             </span>
                         )}
                     </Row>
@@ -882,11 +888,9 @@ function Overview(props: Readonly<Props>) {
                                         type="submit"
                                         size="sm"
                                         variant="outline"
-                                        disabled={
-                                            processing || !dns.points_here
-                                        }
+                                        disabled={processing || !sslReady}
                                         title={
-                                            dns.points_here
+                                            sslReady
                                                 ? undefined
                                                 : 'Point the domain to this server first'
                                         }
@@ -897,6 +901,9 @@ function Overview(props: Readonly<Props>) {
                                 )}
                             </Form>
                         )}
+                    {site.status === 'active' &&
+                        !site.is_test_domain &&
+                        dns && <UpdateDnsButton dns={dns} site={site} />}
                     {site.status === 'active' && <ChangeDomain site={site} />}
                 </div>
             </Panel>
