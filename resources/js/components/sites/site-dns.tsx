@@ -42,6 +42,16 @@ export type SiteDnsInfo = {
         name: string | null;
         url: string | null;
     } | null;
+    registration: {
+        domain: string;
+        registrar: string | null;
+        registrar_url: string | null;
+        problem: 'held' | 'no-nameservers' | 'not-answering' | null;
+    } | null;
+    /** The provider the panel can change the records at, when one is connected. */
+    provider: { key: string; label: string; proxies: boolean } | null;
+    /** The provider that could, if it were connected in Settings → DNS. */
+    suggest: { key: string; label: string } | null;
     cloudflare_connected: boolean;
 };
 
@@ -66,6 +76,8 @@ type Plan = {
     proxied: boolean;
     points_here: boolean;
     changes: Change[];
+    /** Set when the domain first moves to the provider's own nameservers. */
+    nameservers_from: string[] | null;
     error: string | null;
 };
 
@@ -78,9 +90,13 @@ export function DnsSummary({
 }: Readonly<{ dns: SiteDnsInfo; site: DnsSite }>) {
     const others = dns.addresses.filter((a) => a !== site.server_ip);
 
+    const problem = dns.status === 'here' ? null : dns.registration?.problem;
+
     return (
         <div className="space-y-1">
-            {dns.status === 'here' ? (
+            {problem ? (
+                <DomainProblem dns={dns} />
+            ) : dns.status === 'here' ? (
                 <span className="inline-flex items-center gap-1 text-ok">
                     <Check className="size-4" aria-hidden /> Points to this
                     server
@@ -114,24 +130,88 @@ export function DnsSummary({
     );
 }
 
+/**
+ * Why nothing on the domain resolves, from what its registry holds: the whole domain is
+ * down, not only this record, so it says so and where to fix it.
+ */
+function DomainProblem({ dns }: Readonly<{ dns: SiteDnsInfo }>) {
+    const registration = dns.registration;
+
+    if (!registration?.problem) {
+        return null;
+    }
+
+    const zone = registration.domain;
+    const registrar = (
+        <Company
+            name={registration.registrar ?? 'the registrar'}
+            url={registration.registrar_url}
+        />
+    );
+
+    return (
+        <span className="block text-err">
+            {registration.problem === 'held' ? (
+                <>
+                    {registrar} has suspended {zone}, so nothing on it works.
+                    This is usually an email address that was never confirmed;
+                    check the domain in your account there.
+                </>
+            ) : registration.problem === 'no-nameservers' ? (
+                <>
+                    {zone} has no nameservers set, so nothing on it works. Set
+                    them at {registrar}.
+                </>
+            ) : (
+                <>
+                    {zone}&rsquo;s nameservers
+                    {dns.host?.name ? (
+                        <>
+                            {' '}
+                            at{' '}
+                            <Company name={dns.host.name} url={dns.host.url} />
+                        </>
+                    ) : null}{' '}
+                    aren&rsquo;t answering for it, so nothing on the domain
+                    works. Add the domain there, or switch its nameservers at{' '}
+                    {registrar}.
+                </>
+            )}
+        </span>
+    );
+}
+
+function Company({
+    name,
+    url,
+}: Readonly<{ name: string; url: string | null | undefined }>) {
+    return url ? (
+        <a
+            href={url}
+            target="_blank"
+            rel="noreferrer"
+            className="inline-flex items-center gap-0.5 font-medium text-foreground underline decoration-border underline-offset-2 hover:decoration-foreground"
+        >
+            {name}
+            <ExternalLink className="size-3" aria-hidden />
+        </a>
+    ) : (
+        <span className="font-medium text-foreground">{name}</span>
+    );
+}
+
 function HostLine({ dns }: Readonly<{ dns: SiteDnsInfo }>) {
     if (dns.host === null) {
         return null;
     }
 
+    const registrar = dns.registration?.registrar;
+
     return (
         <p className="text-[12.5px] text-muted-foreground">
             DNS is hosted at{' '}
-            {dns.host.url ? (
-                <a
-                    href={dns.host.url}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="inline-flex items-center gap-0.5 font-medium text-foreground underline decoration-border underline-offset-2 hover:decoration-foreground"
-                >
-                    {dns.host.name}
-                    <ExternalLink className="size-3" aria-hidden />
-                </a>
+            {dns.host.name ? (
+                <Company name={dns.host.name} url={dns.host.url} />
             ) : (
                 <span
                     className="font-mono text-[11.5px]"
@@ -139,6 +219,16 @@ function HostLine({ dns }: Readonly<{ dns: SiteDnsInfo }>) {
                 >
                     {dns.host.nameservers[0] ?? dns.host.zone}
                 </span>
+            )}
+            {registrar && registrar !== dns.host.name && (
+                <>
+                    {' '}
+                    · registered at{' '}
+                    <Company
+                        name={registrar}
+                        url={dns.registration?.registrar_url}
+                    />
+                </>
             )}
         </p>
     );
@@ -154,8 +244,7 @@ export function UpdateDnsButton({
 }: Readonly<{ dns: SiteDnsInfo; site: DnsSite }>) {
     const [open, setOpen] = useState(false);
     const isAdmin = useIsAdmin();
-    const onCloudflare = dns.host?.name === 'Cloudflare';
-    const automatic = dns.cloudflare_connected && (onCloudflare || !dns.host);
+    const provider = dns.provider;
 
     return (
         <Dialog open={open} onOpenChange={setOpen}>
@@ -181,17 +270,18 @@ export function UpdateDnsButton({
                     </DialogDescription>
                 </DialogHeader>
                 {open &&
-                    (automatic && isAdmin ? (
-                        <CloudflareUpdate
+                    (provider && isAdmin ? (
+                        <ProviderUpdate
                             site={site}
+                            provider={provider}
                             onDone={() => setOpen(false)}
                         />
                     ) : (
                         <ManualRecords
                             dns={dns}
                             site={site}
-                            offerCloudflare={onCloudflare && isAdmin}
-                            needsAdmin={automatic && !isAdmin}
+                            suggest={isAdmin ? dns.suggest : null}
+                            needsAdmin={provider !== null && !isAdmin}
                         />
                     ))}
             </DialogContent>
@@ -199,10 +289,15 @@ export function UpdateDnsButton({
     );
 }
 
-function CloudflareUpdate({
+function ProviderUpdate({
     site,
+    provider,
     onDone,
-}: Readonly<{ site: DnsSite; onDone: () => void }>) {
+}: Readonly<{
+    site: DnsSite;
+    provider: NonNullable<SiteDnsInfo['provider']>;
+    onDone: () => void;
+}>) {
     const [plans, setPlans] = useState<Plan[] | null>(null);
     const [error, setError] = useState<string | null>(null);
     const [proxied, setProxied] = useState<boolean | null>(null);
@@ -218,7 +313,9 @@ function CloudflareUpdate({
             setPlans(result.plans);
             setProxied(result.plans[0]?.proxied ?? false);
         } catch (e) {
-            setError(e instanceof Error ? e.message : 'Cloudflare failed.');
+            setError(
+                e instanceof Error ? e.message : `${provider.label} failed.`,
+            );
         }
     }
 
@@ -240,7 +337,9 @@ function CloudflareUpdate({
             onDone();
             router.reload();
         } catch (e) {
-            setError(e instanceof Error ? e.message : 'Cloudflare failed.');
+            setError(
+                e instanceof Error ? e.message : `${provider.label} failed.`,
+            );
         } finally {
             setSaving(false);
         }
@@ -249,7 +348,7 @@ function CloudflareUpdate({
     if (plans === null && error === null) {
         return (
             <p className="flex items-center gap-2 text-[13px] text-muted-foreground">
-                <Spinner /> Reading the records on Cloudflare…
+                <Spinner /> Reading the records on {provider.label}…
             </p>
         );
     }
@@ -260,21 +359,40 @@ function CloudflareUpdate({
         plans?.some(
             (p) =>
                 p.changes.length > 0 ||
-                (p.records.length > 0 && p.proxied !== proxied),
+                p.nameservers_from !== null ||
+                (provider.proxies &&
+                    p.records.length > 0 &&
+                    p.proxied !== proxied),
         ) ?? false;
+    const moves = plans?.find((p) => p.nameservers_from !== null);
 
     return (
         <div className="space-y-4">
+            {moves?.nameservers_from && (
+                <p className="rounded-[11px] bg-warn-tint px-3.5 py-2.5 text-[13px] text-warn">
+                    {moves.zone} first moves to {provider.label}&rsquo;s own
+                    nameservers, from{' '}
+                    <span className="font-mono text-xs">
+                        {moves.nameservers_from.join(', ') || 'none'}
+                    </span>
+                    . Records kept at the old DNS host stop counting, so add any
+                    mail or other records again at {provider.label} afterwards.
+                    New nameservers can take a few hours to reach everyone.
+                </p>
+            )}
+
             {plans?.map((plan) => (
                 <PlanCard
                     key={plan.name}
                     plan={plan}
                     ip={site.server_ip}
+                    label={provider.label}
+                    proxies={provider.proxies}
                     proxied={proxied ?? plan.proxied}
                 />
             ))}
 
-            {plans && !blocked && (
+            {plans && !blocked && provider.proxies && (
                 <div className="flex items-center gap-3 rounded-[11px] bg-secondary px-3.5 py-3 shadow-[inset_0_0_0_1px_var(--border)]">
                     <Cloud
                         className="size-4 shrink-0 text-muted-foreground"
@@ -323,7 +441,9 @@ function CloudflareUpdate({
                     >
                         {saving ? <Spinner /> : <Check />}
                         {pending
-                            ? 'Update on Cloudflare'
+                            ? moves
+                                ? `Move to ${provider.label} and update`
+                                : `Update on ${provider.label}`
                             : 'Already up to date'}
                     </Button>
                 )}
@@ -335,8 +455,16 @@ function CloudflareUpdate({
 function PlanCard({
     plan,
     ip,
+    label,
+    proxies,
     proxied,
-}: Readonly<{ plan: Plan; ip: string; proxied: boolean }>) {
+}: Readonly<{
+    plan: Plan;
+    ip: string;
+    label: string;
+    proxies: boolean;
+    proxied: boolean;
+}>) {
     return (
         <section className="rounded-[12px] p-4 shadow-[inset_0_0_0_1px_var(--border)]">
             <header className="mb-2.5 flex flex-wrap items-center gap-2">
@@ -344,7 +472,7 @@ function PlanCard({
                     {plan.name}
                 </span>
                 {plan.error === null &&
-                    (plan.points_here ? (
+                    (plan.points_here && plan.nameservers_from === null ? (
                         <Tag tone="ok">Points here</Tag>
                     ) : (
                         <Tag tone="warn">Needs a change</Tag>
@@ -356,7 +484,7 @@ function PlanCard({
             ) : (
                 <>
                     <p className="mb-1.5 text-[12px] font-medium tracking-wide text-muted-foreground uppercase">
-                        On Cloudflare now
+                        On {label} now
                     </p>
                     {plan.records.length === 0 ? (
                         <p className="text-[13px] text-muted-foreground">
@@ -378,9 +506,11 @@ function PlanCard({
                                             this server
                                         </span>
                                     )}
-                                    <span className="text-[12px] text-muted-foreground">
-                                        {r.proxied ? 'proxied' : 'DNS only'}
-                                    </span>
+                                    {proxies && (
+                                        <span className="text-[12px] text-muted-foreground">
+                                            {r.proxied ? 'proxied' : 'DNS only'}
+                                        </span>
+                                    )}
                                 </li>
                             ))}
                         </ul>
@@ -439,7 +569,7 @@ function PlanCard({
                                                 {c.content}
                                             </span>
                                         )}
-                                        {c.action !== 'delete' && (
+                                        {proxies && c.action !== 'delete' && (
                                             <span className="text-[12px] text-muted-foreground">
                                                 {proxied
                                                     ? 'proxied'
@@ -469,12 +599,12 @@ function RecordType({ type }: Readonly<{ type: string }>) {
 function ManualRecords({
     dns,
     site,
-    offerCloudflare,
+    suggest,
     needsAdmin,
 }: Readonly<{
     dns: SiteDnsInfo;
     site: DnsSite;
-    offerCloudflare: boolean;
+    suggest: SiteDnsInfo['suggest'];
     needsAdmin: boolean;
 }>) {
     const [copied, copy] = useClipboard();
@@ -494,8 +624,8 @@ function ManualRecords({
         <div className="space-y-4">
             {needsAdmin && (
                 <p className="rounded-[11px] bg-info-tint px-3.5 py-2.5 text-[13px] text-info">
-                    Cloudflare is connected: an owner or admin can update these
-                    records from here in one click.
+                    {dns.provider?.label} is connected: an owner or admin can
+                    update these records from here in one click.
                 </p>
             )}
 
@@ -560,11 +690,11 @@ function ManualRecords({
             )}
 
             <DialogFooter className="gap-2 sm:justify-between">
-                {offerCloudflare ? (
+                {suggest ? (
                     <Button type="button" variant="ghost" asChild>
                         <Link href={dnsSettings()}>
                             <Cloud />
-                            Let the panel do it: connect Cloudflare
+                            Let the panel do it: connect {suggest.label}
                         </Link>
                     </Button>
                 ) : (

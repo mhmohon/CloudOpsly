@@ -11,11 +11,11 @@ use Illuminate\Support\Facades\Http;
  * Reads and changes DNS records through Cloudflare's API, with a token that may edit
  * DNS (Zone → DNS → Edit, and Zone → Zone → Read).
  *
- * @phpstan-type CloudflareRecord array{id: string, type: string, content: string, proxied: bool}
- * @phpstan-type Change array{action: 'create', type: string, content: string}|array{action: 'update', type: string, content: string, id: string, from: string}|array{action: 'delete', type: string, content: string, id: string}
- * @phpstan-type Plan array{name: string, zone: string|null, zone_id: string|null, records: list<CloudflareRecord>, proxied: bool, points_here: bool, changes: list<Change>, error: string|null}
+ * @phpstan-import-type ProviderRecord from DnsProvider
+ * @phpstan-import-type Change from DnsProvider
+ * @phpstan-import-type Plan from DnsProvider
  */
-class Cloudflare
+class Cloudflare implements DnsProvider
 {
     public const API = 'https://api.cloudflare.com/client/v4';
 
@@ -23,6 +23,28 @@ class Cloudflare
     public const TOKEN_URL = 'https://dash.cloudflare.com/profile/api-tokens';
 
     public function __construct(private readonly string $token) {}
+
+    public function label(): string
+    {
+        return 'Cloudflare';
+    }
+
+    public function proxies(): bool
+    {
+        return true;
+    }
+
+    public function plans(array $names, string $ip, ?bool $proxied = null): array
+    {
+        return array_map(fn (string $name) => $this->plan($name, $ip, $proxied), $names);
+    }
+
+    public function apply(array $plans, string $ip): void
+    {
+        foreach ($plans as $plan) {
+            $this->applyPlan($plan);
+        }
+    }
 
     /**
      * Checks the token works, and how many domains it can see.
@@ -59,7 +81,7 @@ class Cloudflare
     /**
      * The name's address records: A, AAAA and CNAME.
      *
-     * @return list<CloudflareRecord>
+     * @return list<ProviderRecord>
      */
     public function records(string $zoneId, string $name): array
     {
@@ -90,7 +112,7 @@ class Cloudflare
         if ($zone === null) {
             return [
                 'name' => $name, 'zone' => null, 'zone_id' => null, 'records' => [], 'proxied' => false,
-                'points_here' => false, 'changes' => [],
+                'points_here' => false, 'changes' => [], 'nameservers_from' => null,
                 'error' => "This Cloudflare token can't see a domain that {$name} belongs to. Add the domain to Cloudflare, or give the token access to it.",
             ];
         }
@@ -122,6 +144,7 @@ class Cloudflare
             'proxied' => $proxied,
             'points_here' => $a !== [] && count($records) === count($a) && collect($a)->every(fn (array $r) => $r['content'] === $ip),
             'changes' => $changes,
+            'nameservers_from' => null,
             'error' => null,
         ];
     }
@@ -132,7 +155,7 @@ class Cloudflare
      *
      * @param  Plan  $plan
      */
-    public function apply(array $plan): void
+    public function applyPlan(array $plan): void
     {
         $zoneId = $plan['zone_id'];
 

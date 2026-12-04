@@ -2,6 +2,8 @@
 
 namespace App\Sites;
 
+use App\Dns\Registry;
+use Illuminate\Support\Facades\Cache;
 use Symfony\Component\HttpFoundation\IpUtils;
 
 /**
@@ -106,6 +108,126 @@ class Dns
     }
 
     /**
+     * The domain as its registry holds it, and why it does not resolve when the registry
+     * shows why:
+     *
+     * - held: the registrar or registry has suspended it, so it is not published at all
+     * - no-nameservers: no nameservers are set for it at the registrar
+     * - not-answering: its nameservers do not answer for it, usually because the domain
+     *   was pointed at a DNS host that has no settings for it
+     *
+     * @return array{domain: string, registrar: string|null, registrar_url: string|null, nameservers: list<string>, name: string|null, url: string|null, problem: 'held'|'no-nameservers'|'not-answering'|null}|null
+     */
+    public function registration(string $domain): ?array
+    {
+        $record = $this->registry()->lookup($domain);
+
+        if ($record === null) {
+            return null;
+        }
+
+        $problem = match (true) {
+            Registry::held($record) => 'held',
+            $record['nameservers'] === [] => 'no-nameservers',
+            ! $this->answers($record['domain'], $record['nameservers']) => 'not-answering',
+            default => null,
+        };
+
+        $registrar = self::registrar($record['registrar']);
+
+        return [
+            'domain' => $record['domain'],
+            'registrar' => $registrar['name'] ?? $record['registrar'],
+            'registrar_url' => $registrar['url'] ?? $record['registrar_url'],
+            'nameservers' => $record['nameservers'],
+            ...self::provider($record['nameservers']),
+            'problem' => $problem,
+        ];
+    }
+
+    /**
+     * Whether the zone's nameservers answer for it. Asked directly with a short timeout
+     * where that works: through the system resolver, a domain whose nameservers refuse
+     * every query can take a minute or more to fail.
+     *
+     * @param  list<string>  $nameservers
+     */
+    public function answers(string $zone, array $nameservers): bool
+    {
+        // Some networks answer every DNS query themselves, and some refuse all of them.
+        // Then the resolver decides, slowly but correctly.
+        if (! $this->canAskDirectly()) {
+            return $this->nameservers($zone) !== [];
+        }
+
+        return $this->askDirectly($zone, $nameservers);
+    }
+
+    /**
+     * Whether a nameserver gives the zone's SOA record without an error. On networks that
+     * pass DNS through, that is the nameserver itself answering; where a proxy answers
+     * instead, it is the whole domain resolving. Either way a broken domain fails.
+     *
+     * @param  list<string>  $nameservers
+     */
+    protected function askDirectly(string $zone, array $nameservers): bool
+    {
+        foreach (array_slice($nameservers, 0, 3) as $nameserver) {
+            $ip = gethostbyname($nameserver);
+
+            if ($ip === $nameserver || filter_var($ip, FILTER_VALIDATE_IP) === false) {
+                continue;
+            }
+
+            $socket = @stream_socket_client("udp://{$ip}:53", $code, $error, 2);
+
+            if ($socket === false) {
+                continue;
+            }
+
+            stream_set_timeout($socket, 2);
+            $id = random_int(0, 65535);
+            // One question, no recursion: the zone's SOA record, class IN.
+            $query = pack('nnnnnn', $id, 0, 1, 0, 0, 0);
+
+            foreach (explode('.', $zone) as $label) {
+                $query .= chr(strlen($label)).$label;
+            }
+
+            fwrite($socket, $query."\0".pack('nn', 6, 1));
+            $reply = fread($socket, 512);
+            fclose($socket);
+
+            if (! is_string($reply) || strlen($reply) < 12) {
+                continue;
+            }
+
+            /** @var array{id: int, flags: int, questions: int, answers: int} $header */
+            $header = unpack('nid/nflags/nquestions/nanswers', $reply);
+
+            if ($header['id'] === $id && ($header['flags'] & 0x000F) === 0 && $header['answers'] > 0) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * Whether asking nameservers directly works from here: tried once a day on example.com,
+     * which always answers.
+     */
+    protected function canAskDirectly(): bool
+    {
+        return Cache::remember('dns-direct-queries', 86400, fn () => $this->askDirectly('example.com', ['a.iana-servers.net', 'b.iana-servers.net']));
+    }
+
+    protected function registry(): Registry
+    {
+        return app(Registry::class);
+    }
+
+    /**
      * @return list<string>
      */
     public function nameservers(string $zone): array
@@ -142,6 +264,29 @@ class Dns
         }
 
         return ['name' => null, 'url' => null];
+    }
+
+    /**
+     * A registrar as people know it, with where its domain settings are: "NameCheap, Inc."
+     * is Namecheap. Null when it is not one the panel knows.
+     *
+     * @return array{name: string, url: string}|null
+     */
+    public static function registrar(?string $name): ?array
+    {
+        if ($name === null) {
+            return null;
+        }
+
+        foreach (self::PROVIDERS as [$provider, $url]) {
+            $word = strtolower(strtok($provider, ' '));
+
+            if (str_contains(strtolower(str_replace(' ', '', $name)), $word)) {
+                return ['name' => $provider, 'url' => $url];
+            }
+        }
+
+        return null;
     }
 
     /**

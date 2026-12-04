@@ -2,7 +2,7 @@
 
 namespace App\Http\Controllers;
 
-use App\Dns\CloudflareSettings;
+use App\Dns\DnsProviders;
 use App\Enums\DatabaseEngine;
 use App\Enums\DeploymentStatus;
 use App\Enums\ServerStatus;
@@ -108,18 +108,27 @@ class SiteController extends Controller
     }
 
     /**
-     * Where the site's domain points, and who hosts its DNS.
+     * Where the site's domain points, who hosts its DNS, and which provider the panel can
+     * change it through.
      *
-     * @return array{addresses: list<string>, points_here: bool, status: string|null, aaaa: list<string>, host: array<string, mixed>|null, cloudflare_connected: bool}
+     * @return array{addresses: list<string>, points_here: bool, status: string|null, aaaa: list<string>, host: array<string, mixed>|null, registration: array<string, mixed>|null, provider: array{key: string, label: string, proxies: bool}|null, suggest: array{key: string, label: string}|null, cloudflare_connected: bool}
      */
     public static function dnsInfo(Site $site, Dns $dns): array
     {
         $test = $site->hasTestDomain();
         $ip = $site->server->ip_address;
-        // Cached briefly, as the page reloads every few seconds while a task runs.
-        $lookup = $test ? null : Cache::remember(self::dnsCacheKey($site), 60, fn () => $dns->inspect($site->domain, $ip));
-        // Nameservers rarely change.
-        $host = $test ? null : Cache::remember('dns-host:'.$site->domain, 600, fn () => $dns->host($site->domain));
+        [$host, $registration] = $test ? [null, null] : self::dnsHost($site, $dns);
+        // A domain that is suspended or whose nameservers don't answer has no records to find,
+        // and the system resolver can take minutes to give up on it.
+        $lookup = match (true) {
+            $test => null,
+            ($registration['problem'] ?? null) !== null => ['a' => [], 'aaaa' => [], 'cname' => null, 'status' => 'none', 'others' => []],
+            // Cached briefly, as the page reloads every few seconds while a task runs.
+            default => Cache::remember(self::dnsCacheKey($site), 60, fn () => $dns->inspect($site->domain, $ip)),
+        };
+        $connected = DnsProviders::connected();
+        $choice = $test ? ['use' => null, 'suggest' => null] : DnsProviders::choose($host, $registration, $connected);
+        $provider = $choice['use'] !== null ? DnsProviders::client($choice['use']) : null;
 
         return [
             'addresses' => $lookup['a'] ?? [],
@@ -128,8 +137,39 @@ class SiteController extends Controller
             'status' => $lookup['status'] ?? null,
             'aaaa' => $lookup['aaaa'] ?? [],
             'host' => $host,
-            'cloudflare_connected' => CloudflareSettings::token() !== null,
+            'registration' => $registration === null ? null : [
+                'domain' => $registration['domain'],
+                'registrar' => $registration['registrar'],
+                'registrar_url' => $registration['registrar_url'],
+                'problem' => $registration['problem'],
+            ],
+            'provider' => $provider === null ? null : ['key' => (string) $choice['use'], 'label' => $provider->label(), 'proxies' => $provider->proxies()],
+            'suggest' => $choice['suggest'] === null ? null : ['key' => $choice['suggest'], 'label' => DnsProviders::LABELS[$choice['suggest']]],
+            'cloudflare_connected' => in_array('cloudflare', $connected, true),
         ];
+    }
+
+    /**
+     * Who hosts the domain's DNS, and what its registry holds. The registry still answers
+     * when the domain's nameservers do not, so it names the host and says why.
+     *
+     * @return array{0: array{zone: string, nameservers: list<string>, name: string|null, url: string|null}|null, 1: array{domain: string, registrar: string|null, registrar_url: string|null, nameservers: list<string>, name: string|null, url: string|null, problem: 'held'|'no-nameservers'|'not-answering'|null}|null}
+     */
+    public static function dnsHost(Site $site, Dns $dns): array
+    {
+        // Asked first: it is quick, and when the domain is broken it says so without the slow lookups.
+        $registration = Cache::remember('dns-registration:'.$site->domain, 120, fn () => $dns->registration($site->domain));
+        $fromRegistry = $registration === null || $registration['nameservers'] === [] ? null : [
+            'zone' => $registration['domain'], 'nameservers' => $registration['nameservers'],
+            'name' => $registration['name'], 'url' => $registration['url'],
+        ];
+
+        // Nameservers rarely change.
+        $host = $registration !== null && $registration['problem'] !== null
+            ? $fromRegistry
+            : Cache::remember('dns-host:'.$site->domain, 600, fn () => $dns->host($site->domain)) ?? $fromRegistry;
+
+        return [$host, $registration];
     }
 
     public static function dnsCacheKey(Site $site): string

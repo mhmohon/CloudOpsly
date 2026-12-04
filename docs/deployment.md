@@ -252,6 +252,32 @@ WordPress does not come from a repository, so it has its own flow: **New WordPre
 
 A theme or plugin kept in GitHub can be attached to a WordPress site. It deploys into `wp-content/themes/<name>` or `wp-content/plugins/<name>` with a plain pull, without release folders, because WordPress itself and its uploads are not in the repository.
 
+## DNS
+
+The site page's DNS row says where the domain points, who hosts its DNS (named from the nameservers: Cloudflare, Hostinger, Namecheap, GoDaddy, Route 53 and others) and, when the two differ, where the domain is registered.
+
+When nothing on the domain resolves, the panel asks the domain's registry over RDAP, which needs no key and still answers when the nameservers do not, and says why:
+
+| Problem        | Shown as                                                                                              |
+| -------------- | ----------------------------------------------------------------------------------------------------- |
+| Not answering  | The nameservers at the DNS host don't answer for the domain, usually because it was never added there |
+| No nameservers | None are set at the registrar                                                                         |
+| Suspended      | The registrar or registry holds the domain, often an email address that was never confirmed           |
+
+To tell, the panel asks the domain's nameservers for its SOA record directly, with a 2-second limit, so a broken domain is diagnosed in about a second. Through the system resolver the same answer can take minutes. Some networks answer every DNS query themselves; the panel checks once a day that asking directly works (on example.com) and otherwise uses the resolver.
+
+**Update DNS** sets the A records of the site's domain and aliases to the server, and removes other A, AAAA and CNAME records for those names. It works through the provider that hosts the domain's DNS, once connected under **Settings → DNS** (checked before saving, stored encrypted):
+
+| Provider   | Needs                                                                       | Notes                                                                                                                                                |
+| ---------- | --------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Cloudflare | An API token with Edit zone DNS                                             | Shows where a proxied domain goes; the proxy can be switched on or off                                                                               |
+| Hostinger  | An API token (hPanel → Dev tools → API)                                     | The domain needs DNS settings in that account. Only the A set of each name is replaced; mail and other records stay                                  |
+| Namecheap  | API access turned on, the API key, and the panel's IPv4 address whitelisted | Namecheap only allows API access with 20 domains, a $50 balance or $50 spent in two years. Every record is sent back unchanged apart from the site's |
+
+For a domain registered at Namecheap whose nameservers don't answer, Namecheap can also move it back to its own DNS (BasicDNS) and set the records in the same step. The dialog says so first, since records kept at the old DNS host stop counting.
+
+Without a connected provider, the dialog lists the records to add by hand and links to the DNS host.
+
 ## SSL
 
 Certificates come from Let's Encrypt through Certbot and renew automatically. Issuing one needs the domain to resolve to the server first. The site page shows whether DNS is pointing correctly, and the **Issue SSL** button is there for when it was not ready at creation time.
