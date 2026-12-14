@@ -19,6 +19,7 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
  * @property SiteType $type
  * @property SiteStatus $status
  * @property list<string>|null $aliases
+ * @property bool $redirect_aliases
  * @property CarbonImmutable|null $uptime_checked_at
  * @property CarbonImmutable|null $ssl_expires_at
  * @property CarbonImmutable|null $ssl_checked_at
@@ -43,6 +44,7 @@ class Site extends Model
         'domain',
         'directory',
         'aliases',
+        'redirect_aliases',
         'type',
         'status',
         'system_user',
@@ -80,6 +82,7 @@ class Site extends Model
             'type' => SiteType::class,
             'status' => SiteStatus::class,
             'aliases' => 'array',
+            'redirect_aliases' => 'boolean',
             'auto_deploy' => 'boolean',
             'wait_for_checks' => 'boolean',
             'deploy_hook_token' => 'encrypted',
@@ -133,6 +136,16 @@ class Site extends Model
     public function serverNames(): array
     {
         return array_values(array_unique([$this->domain, ...($this->aliases ?? [])]));
+    }
+
+    /**
+     * The aliases that answer with a 301 to the main domain, when the site redirects them.
+     *
+     * @return list<string>
+     */
+    public function redirectedAliases(): array
+    {
+        return $this->redirect_aliases ? array_values(array_diff($this->serverNames(), [$this->domain])) : [];
     }
 
     public function lockKey(): string

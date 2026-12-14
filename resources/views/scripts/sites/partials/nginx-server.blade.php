@@ -1,4 +1,4 @@
-{{-- One Nginx server configuration. $ssl chooses HTTPS with an HTTP redirect, or plain HTTP. Every value is Script::raw(), validated by the panel. --}}
+{{-- One Nginx server configuration. $ssl chooses HTTPS with an HTTP redirect, or plain HTTP. $redirectNames, when set, are aliases that answer with a 301 to $mainDomain instead of serving the site. Every value is Script::raw(), validated by the panel. --}}
 # Managed by the panel. Changes here are overwritten.
 @if ($ssl)
 server {
@@ -11,10 +11,15 @@ server {
     }
 
     location / {
+@if ($redirectNames)
+        return 301 https://{!! $mainDomain !!}$request_uri;
+@else
         return 301 https://$host$request_uri;
+@endif
     }
 }
 
+@if ($redirectNames)
 server {
 @if ($http2Directive)
     listen 443 ssl;
@@ -24,7 +29,28 @@ server {
     listen 443 ssl http2;
     listen [::]:443 ssl http2;
 @endif
-    server_name {!! $serverNames !!};
+    server_name {!! $redirectNames !!};
+
+    ssl_certificate /etc/letsencrypt/live/{!! $certName !!}/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/{!! $certName !!}/privkey.pem;
+    ssl_protocols TLSv1.2 TLSv1.3;
+    ssl_session_cache shared:SSL:10m;
+    add_header Strict-Transport-Security "max-age=31536000" always;
+
+    return 301 https://{!! $mainDomain !!}$request_uri;
+}
+
+@endif
+server {
+@if ($http2Directive)
+    listen 443 ssl;
+    listen [::]:443 ssl;
+    http2 on;
+@else
+    listen 443 ssl http2;
+    listen [::]:443 ssl http2;
+@endif
+    server_name {!! $siteNames !!};
 
     ssl_certificate /etc/letsencrypt/live/{!! $certName !!}/fullchain.pem;
     ssl_certificate_key /etc/letsencrypt/live/{!! $certName !!}/privkey.pem;
@@ -32,10 +58,26 @@ server {
     ssl_session_cache shared:SSL:10m;
     add_header Strict-Transport-Security "max-age=31536000" always;
 @else
+@if ($redirectNames)
 server {
     listen 80;
     listen [::]:80;
-    server_name {!! $serverNames !!};
+    server_name {!! $redirectNames !!};
+
+    location ^~ /.well-known/acme-challenge/ {
+        root {!! $acmeRoot !!};
+    }
+
+    location / {
+        return 301 http://{!! $mainDomain !!}$request_uri;
+    }
+}
+
+@endif
+server {
+    listen 80;
+    listen [::]:80;
+    server_name {!! $siteNames !!};
 
     location ^~ /.well-known/acme-challenge/ {
         root {!! $acmeRoot !!};

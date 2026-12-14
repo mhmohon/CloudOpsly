@@ -49,6 +49,11 @@ final class SiteScripts
             'sslEmail' => self::sslEmail(),
             'nginx' => [
                 'serverNames' => Script::raw(implode(' ', $site->serverNames())),
+                // With redirected aliases the site itself answers only on its domain; the aliases get
+                // their own server blocks that send every request to it. The certificate covers them all.
+                'siteNames' => Script::raw(implode(' ', array_diff($site->serverNames(), $site->redirectedAliases()))),
+                'redirectNames' => $site->redirectedAliases() === [] ? null : Script::raw(implode(' ', $site->redirectedAliases())),
+                'mainDomain' => Script::raw($site->domain),
                 'domains' => array_map(Script::raw(...), $site->serverNames()),
                 'certName' => Script::raw($site->domain),
                 'acmeRoot' => Script::raw($site->rootPath().'/acme'),
@@ -192,6 +197,15 @@ final class SiteScripts
     public static function nginx(Site $site): Script
     {
         return Script::render('scripts.sites.nginx', self::base($site));
+    }
+
+    /**
+     * After the aliases of a site with HTTPS changed: rewrite Nginx, then reissue the certificate
+     * for the domain and its new aliases. If that fails the old certificate stays in use.
+     */
+    public static function aliases(Site $site): Script
+    {
+        return Script::render('scripts.sites.aliases', self::base($site));
     }
 
     /**

@@ -155,6 +155,7 @@ class SiteController extends Controller
             'site' => [
                 ...$this->summary($site),
                 'aliases' => $site->aliases ?? [],
+                'redirect_aliases' => $site->redirect_aliases,
                 'repository' => $site->repository,
                 'branch' => $site->branch,
                 'php_version' => $site->php_version,
