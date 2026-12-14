@@ -129,6 +129,7 @@ class SiteActionController extends Controller
             'node_version' => ['nullable', 'string', Rule::in($site->server->nodeVersions())],
             'web_directory' => ['nullable', 'string', 'max:100', 'regex:/^(?!.*\.\.)[A-Za-z0-9._\/-]*$/'],
             'spa_fallback' => ['boolean'],
+            'redirect_aliases' => ['boolean'],
         ]);
 
         $site->fill([
@@ -139,6 +140,7 @@ class SiteActionController extends Controller
             'aliases' => $input['aliases'] ?? [],
             'web_directory' => trim($input['web_directory'] ?? '', '/'),
             'spa_fallback' => $request->boolean('spa_fallback'),
+            'redirect_aliases' => $request->boolean('redirect_aliases'),
         ]);
 
         // A new PHP version needs a new pool, which a fresh setup run creates.
@@ -154,7 +156,9 @@ class SiteActionController extends Controller
             $site->node_version = $input['node_version'];
         }
 
-        $nginxChanged = $site->isDirty(['aliases', 'web_directory', 'spa_fallback']);
+        $nginxChanged = $site->isDirty(['aliases', 'web_directory', 'spa_fallback', 'redirect_aliases']);
+        // New aliases on a site with HTTPS need the certificate reissued, or they answer with the wrong one.
+        $aliasesChanged = $site->isDirty('aliases');
         $site->save();
 
         if ($site->auto_deploy && $site->wasChanged(['auto_deploy', 'branch'])) {
@@ -168,6 +172,9 @@ class SiteActionController extends Controller
             app(SiteCreator::class)->setup($site, $request->user());
             $runtime = $phpChanged ? "PHP {$site->php_version}" : "Node.js {$site->node_version}";
             Inertia::flash('toast', ['type' => 'success', 'message' => "Switching to {$runtime}. The site is set up again and redeployed."]);
+        } elseif ($aliasesChanged && $site->ssl_status === 'issued') {
+            $manager->updateAliases($site, $request->user());
+            Inertia::flash('toast', ['type' => 'success', 'message' => 'Saved. Nginx is being updated and the certificate reissued for the new domains.']);
         } elseif ($nginxChanged) {
             $manager->updateNginx($site, $request->user());
             Inertia::flash('toast', ['type' => 'success', 'message' => 'Saved. Nginx is being updated.']);

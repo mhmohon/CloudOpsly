@@ -303,6 +303,76 @@ it('saves settings and updates Nginx when aliases change', function () {
         ->and(Task::sole()->script)->toContain("server_name {$site->domain} www.{$site->domain};");
 });
 
+it('reissues the certificate when the aliases of a site with HTTPS change', function () {
+    $site = Site::factory()->create(['ssl_status' => 'issued']);
+
+    $this->put(route('sites.settings', $site), [
+        'branch' => $site->branch, 'aliases' => ['www.'.$site->domain], 'php_version' => $site->php_version,
+        'web_directory' => 'public', 'spa_fallback' => false,
+    ])->assertSessionHasNoErrors();
+
+    $task = Task::sole();
+    expect($task->name)->toBe('Update domains and SSL for '.$site->domain)
+        ->and($task->script)->toContain("server_name {$site->domain} www.{$site->domain};")
+        ->and($task->script)->toContain("-d {$site->domain} \\\n    -d www.{$site->domain} \\")
+        ->and($task->script)->toContain("--cert-name {$site->domain}")
+        // Nginx is rewritten before certbot runs, and a failed certificate does not fail the task.
+        ->and(strpos($task->script, 'step "Updating Nginx"'))->toBeLessThan(strpos($task->script, 'certbot certonly'))
+        ->and(substr($task->script, strpos($task->script, 'SSL could not be issued')))->not->toContain('exit 1')
+        ->and($site->fresh()->ssl_status)->toBe('issued');
+});
+
+it('only rewrites Nginx when aliases change on a site without HTTPS', function () {
+    $site = Site::factory()->create(['ssl_status' => 'none']);
+
+    $this->put(route('sites.settings', $site), [
+        'branch' => $site->branch, 'aliases' => ['www.'.$site->domain], 'php_version' => $site->php_version,
+        'web_directory' => 'public', 'spa_fallback' => false,
+    ])->assertSessionHasNoErrors();
+
+    expect(Task::sole()->name)->toBe('Update Nginx for '.$site->domain)
+        ->and(Task::sole()->script)->not->toContain('certbot certonly');
+});
+
+it('redirects aliases to the main domain when asked', function () {
+    $site = Site::factory()->create(['ssl_status' => 'issued', 'aliases' => ['www.shop.example.com']]);
+    $site->update(['domain' => 'shop.example.com']);
+
+    $this->put(route('sites.settings', $site), [
+        'branch' => $site->branch, 'aliases' => ['www.shop.example.com'], 'php_version' => $site->php_version,
+        'web_directory' => 'public', 'spa_fallback' => false, 'redirect_aliases' => true,
+    ])->assertSessionHasNoErrors();
+
+    $script = Task::sole()->script;
+    expect($site->fresh()->redirect_aliases)->toBeTrue()
+        ->and(Task::sole()->name)->toBe('Update Nginx for shop.example.com')
+        // HTTP answers for every name, so certificates still renew, and sends all of them to the main domain.
+        ->and($script)->toContain("server_name shop.example.com www.shop.example.com;\n\n    location ^~ /.well-known/acme-challenge/")
+        ->and($script)->toContain('return 301 https://shop.example.com$request_uri;')
+        ->and($script)->not->toContain('return 301 https://$host$request_uri;')
+        // Over HTTPS the alias has its own block that only redirects; the site answers on its domain alone.
+        ->and($script)->toContain('server_name www.shop.example.com;')
+        ->and($script)->toContain('server_name shop.example.com;')
+        ->and(substr_count($script, 'ssl_certificate /etc/letsencrypt/live/shop.example.com/fullchain.pem;'))->toBe(2);
+});
+
+it('redirects aliases over plain HTTP until the site has a certificate', function () {
+    $site = Site::factory()->create(['domain' => 'shop.example.com', 'aliases' => ['www.shop.example.com'], 'redirect_aliases' => true]);
+
+    expect(SiteScripts::nginx($site)->contents)
+        ->toContain('server_name www.shop.example.com;')
+        ->toContain('return 301 http://shop.example.com$request_uri;');
+});
+
+it('serves aliases like the main domain by default', function () {
+    $site = Site::factory()->create(['domain' => 'shop.example.com', 'aliases' => ['www.shop.example.com']]);
+
+    expect(SiteScripts::nginx($site)->contents)
+        ->toContain('server_name shop.example.com www.shop.example.com;')
+        ->toContain('return 301 https://$host$request_uri;')
+        ->not->toContain('server_name www.shop.example.com;');
+});
+
 it('deletes a site only when its domain is typed, keeping its database unless asked', function () {
     $site = Site::factory()->create();
     $database = Database::factory()->create(['server_id' => $site->server_id, 'site_id' => $site->id]);

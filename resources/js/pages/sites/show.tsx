@@ -1525,6 +1525,7 @@ function Settings({
         wait_for_checks: site.wait_for_checks,
         deploy_script: site.deploy_script ?? '',
         aliases: site.aliases.join(', '),
+        redirect_aliases: site.redirect_aliases,
         php_version: site.php_version ?? '',
         node_version: site.node_version ?? '',
         web_directory: site.web_directory,
@@ -1645,6 +1646,26 @@ function Settings({
                     />
                 </SettingField>
             </div>
+            {form.data.aliases.trim() !== '' && (
+                <label className={tile}>
+                    <Checkbox
+                        checked={form.data.redirect_aliases}
+                        onCheckedChange={(on) =>
+                            form.setData('redirect_aliases', on === true)
+                        }
+                    />
+                    <span>
+                        <span className="font-semibold">
+                            Redirect aliases to {site.domain}
+                        </span>
+                        <span className="mt-0.5 block text-[12.5px] text-muted-foreground">
+                            Visitors to an alias, such as www, are sent to the
+                            main domain with a permanent (301) redirect, so
+                            search engines see one address.
+                        </span>
+                    </span>
+                </label>
+            )}
             {(phpChanged || nodeChanged) && site.status === 'active' && (
                 <p className="flex items-center gap-2 rounded-[11px] bg-warn-tint px-3.5 py-2.5 text-[13px] text-warn">
                     <AlertTriangle className="size-4 shrink-0" aria-hidden />{' '}

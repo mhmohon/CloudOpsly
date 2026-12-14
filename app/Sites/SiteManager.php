@@ -67,6 +67,16 @@ class SiteManager
     }
 
     /**
+     * Serve new aliases on a site with HTTPS: rewrite Nginx and reissue the certificate so it covers
+     * them too. A certificate that cannot be issued (an alias whose DNS does not point here yet)
+     * leaves the old one in use, so the site's own HTTPS status does not change.
+     */
+    public function updateAliases(Site $site, ?User $user = null): Task
+    {
+        return $this->queue($site, 'Update domains and SSL for '.$site->domain, SiteScripts::aliases($site), null, 'nginx', $user, serverLock: true);
+    }
+
+    /**
      * Read the shared .env straight from the server.
      */
     public function readEnvironment(Site $site): string

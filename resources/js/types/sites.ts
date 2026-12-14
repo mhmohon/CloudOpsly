@@ -56,6 +56,7 @@ export type AutoDeployCheckResult = {
 
 export type SiteDetail = SiteSummary & {
     aliases: string[];
+    redirect_aliases: boolean;
     php_version: string | null;
     node_port: number | null;
     node_version: string | null;
