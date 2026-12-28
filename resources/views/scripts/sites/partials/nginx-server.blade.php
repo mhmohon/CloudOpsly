@@ -1,5 +1,20 @@
 {{-- One Nginx server configuration. $ssl chooses HTTPS with an HTTP redirect, or plain HTTP. $redirectNames, when set, are aliases that answer with a 301 to $mainDomain instead of serving the site. Every value is Script::raw(), validated by the panel. --}}
 # Managed by the panel. Changes here are overwritten.
+@if ($cacheVariable)
+{{-- How long browsers keep a file, by "<the app's own Cache-Control>|<status> <content type> <path>"; the first match wins. A year only for files whose name changes with their content: build folders where every name does, and hashed names in a plain /assets/. An error, a redirect or a page is never kept, not even under such a path, and an app that sends its own Cache-Control keeps it. --}}
+map "$upstream_http_cache_control|$status $sent_http_content_type $uri" {!! $cacheVariable !!} {
+    default off;
+    "~^[^|]" off;
+    "~^\|(?!200|206|304)" off;
+    "~^\|\d+ text/html" off;
+    "~ /build/assets/" 1y;
+    "~ /(_next/static|_nuxt|_astro|_app/immutable)/" 1y;
+    "~ /assets/([^/]+/)*[^/]+-(?=[\w-]*[A-Z0-9])[\w-]{8}\.(js|css|woff2?)$" 1y;
+    "~ /wp-(content|includes)/.+\.(css|js)$" 1d;
+    "~ /wp-(content|includes)/.+\.(avif|gif|ico|jpe?g|png|svg|webp|woff2?|ttf|otf)$" 7d;
+}
+
+@endif
 @if ($ssl)
 server {
     listen 80;
@@ -88,6 +103,9 @@ server {
     error_log /var/log/nginx/{!! $logName !!}.error.log;
     charset utf-8;
     add_header X-Content-Type-Options "nosniff" always;
+@if ($cacheVariable)
+    expires {!! $cacheVariable !!};
+@endif
 
 @if ($compression)
     {{-- Ubuntu's nginx.conf turns gzip on for HTML only. Set per site, not in conf.d, where a second "gzip on;" is a duplicate that Nginx refuses. text/html is always included; images, video and woff2 are compressed already. --}}

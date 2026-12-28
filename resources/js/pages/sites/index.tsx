@@ -25,7 +25,14 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { useMagnetic } from '@/hooks/use-magnetic';
 import { timeAgo } from '@/lib/format';
-import { compression, create, index, nginx, show } from '@/routes/sites';
+import {
+    browserCache,
+    compression,
+    create,
+    index,
+    nginx,
+    show,
+} from '@/routes/sites';
 import { show as showTask } from '@/routes/tasks';
 import type {
     DeploymentItem,
@@ -43,6 +50,7 @@ type NginxTask = {
 type Row = SiteSummary & {
     last_deployment: DeploymentItem | null;
     compression: boolean;
+    browser_cache: boolean;
     nginx_task: NginxTask | null;
 };
 
@@ -265,6 +273,9 @@ export default function SitesIndex({ sites }: Readonly<{ sites: Row[] }>) {
                                                 <th scope="col">Status</th>
                                                 <th scope="col">Last deploy</th>
                                                 <th scope="col">Compression</th>
+                                                <th scope="col">
+                                                    Browser cache
+                                                </th>
                                                 <th scope="col">Nginx</th>
                                             </tr>
                                         </thead>
@@ -351,7 +362,22 @@ function SiteRow({ site }: Readonly<{ site: Row }>) {
                 )}
             </td>
             <td>
-                <CompressionSwitch site={site} />
+                <NginxSwitch
+                    site={site}
+                    enabled={site.compression}
+                    name="compression"
+                    url={compression(site.id).url}
+                    title="Compresses CSS, JavaScript, JSON and SVG so pages load faster. Updates Nginx for you; manual edits to this site's Nginx file are replaced."
+                />
+            </td>
+            <td>
+                <NginxSwitch
+                    site={site}
+                    enabled={site.browser_cache}
+                    name="browser cache"
+                    url={browserCache(site.id).url}
+                    title="Browsers keep built CSS, JavaScript and fonts, so returning visitors do not download them again. Pages are never kept. Updates Nginx for you; manual edits to this site's Nginx file are replaced."
+                />
             </td>
             <td>
                 <NginxUpdate site={site} />
@@ -360,16 +386,26 @@ function SiteRow({ site }: Readonly<{ site: Row }>) {
     );
 }
 
-/** Turns gzip for the site's text files on or off; the panel updates Nginx to match. */
-function CompressionSwitch({ site }: Readonly<{ site: Row }>) {
+/** Turns one of the site's Nginx settings on or off; the panel updates Nginx to match. */
+function NginxSwitch({
+    site,
+    enabled,
+    name,
+    url,
+    title,
+}: Readonly<{
+    site: Row;
+    enabled: boolean;
+    name: string;
+    url: string;
+    title: string;
+}>) {
     const [sending, setSending] = useState(false);
-    const action = site.compression ? 'Turn off' : 'Turn on';
+    const action = enabled ? 'Turn off' : 'Turn on';
 
     return (
         <div className="flex items-center gap-2 whitespace-nowrap">
-            <Tag tone={site.compression ? 'ok' : 'muted'}>
-                {site.compression ? 'On' : 'Off'}
-            </Tag>
+            <Tag tone={enabled ? 'ok' : 'muted'}>{enabled ? 'On' : 'Off'}</Tag>
             <Button
                 type="button"
                 variant="outline"
@@ -377,12 +413,12 @@ function CompressionSwitch({ site }: Readonly<{ site: Row }>) {
                 disabled={
                     sending || isUpdatingNginx(site) || site.status !== 'active'
                 }
-                aria-label={`${action} compression for ${site.domain}`}
-                title="Compresses CSS, JavaScript, JSON and SVG so pages load faster. Updates Nginx for you; manual edits to this site's Nginx file are replaced."
+                aria-label={`${action} ${name} for ${site.domain}`}
+                title={title}
                 onClick={() =>
                     router.put(
-                        compression(site.id).url,
-                        { enabled: !site.compression },
+                        url,
+                        { enabled: !enabled },
                         {
                             preserveScroll: true,
                             preserveState: true,

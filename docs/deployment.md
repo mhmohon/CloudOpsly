@@ -246,6 +246,21 @@ With compression on, a site's Nginx config compresses HTML, CSS, JavaScript, JSO
 
 New sites start with it on. Sites created before it was added start with it off: press **Turn on** under **Compression** in the site list, and the panel updates Nginx. **Update Nginx** beside it rewrites the config from the panel's current template without changing the setting, as does `php artisan panel:update-nginx` for every live site. Each of these replaces manual edits to the site's Nginx file.
 
+### Browser cache
+
+With the browser cache on, a site's Nginx config tells browsers how long to keep its files, so returning visitors do not download them again:
+
+| Files                                                                                                                                                           | Kept for |
+| --------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------- |
+| Build folders where every file name changes with its content: `/build/assets/` (Laravel with Vite), `/_next/static/`, `/_nuxt/`, `/_astro/`, `/_app/immutable/` | 1 year   |
+| JavaScript, CSS and fonts in an `/assets/` folder whose name ends in a content hash, such as `index-BQglRoO5.js`                                                | 1 year   |
+| WordPress images and fonts under `/wp-content/` and `/wp-includes/`                                                                                             | 7 days   |
+| WordPress CSS and JavaScript under the same folders                                                                                                             | 1 day    |
+
+Every other file keeps the headers it had. An app that sends its own `Cache-Control` header keeps it. Pages, errors and redirects are never kept, not even under these paths. After changing a WordPress theme file by hand, a visitor may see the old one for up to a day.
+
+It is turned on and off like compression, under **Browser cache** in the site list: on for new sites, off for sites created before it was added.
+
 ### Laravel extras
 
 - **Environment editor.** Edits the shared `.env`. Saving reloads the configuration cache.

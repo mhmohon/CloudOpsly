@@ -564,6 +564,74 @@ it('starts new sites with compression', function () {
     expect(Site::factory()->create()->fresh()->compression)->toBeTrue();
 });
 
+it('keeps built files in browsers, with a variable of its own per site', function (SiteType $type) {
+    $site = Site::factory()->create(['type' => $type]);
+    $script = SiteScripts::nginx($site)->contents;
+
+    // One HTTPS and one plain HTTP version of the config.
+    expect(substr_count($script, 'map "$upstream_http_cache_control|$status $sent_http_content_type $uri" $panel_cache_'.$site->id.' {'))->toBe(2)
+        ->and(substr_count($script, 'expires $panel_cache_'.$site->id.';'))->toBe(2);
+})->with([
+    'Laravel' => [SiteType::Laravel],
+    'static' => [SiteType::Static],
+    'Node' => [SiteType::Node],
+    'WordPress' => [SiteType::WordPress],
+]);
+
+it('keeps only files whose name changes with their content for a year, and never a page or an error', function (string $response, string $expected) {
+    preg_match('/map "\$upstream[^{]+\{(.+?)\n\}/s', SiteScripts::nginx(Site::factory()->create())->contents, $map);
+    preg_match_all('/^\s*"~(.+)" (\w+);$/m', $map[1], $rules, PREG_SET_ORDER);
+
+    // As Nginx reads the map: the first rule that matches wins.
+    $kept = collect($rules)->first(fn (array $rule) => preg_match('#'.$rule[1].'#', $response) === 1)[2] ?? 'off';
+
+    expect($rules)->not->toBeEmpty()->and($kept)->toBe($expected);
+})->with([
+    'Vite in Laravel' => ['|200 application/javascript; charset=utf-8 /build/assets/app-DzFA3h2x.js', '1y'],
+    'not modified' => ['|304  /build/assets/app-DzFA3h2x.js', '1y'],
+    'Next.js' => ['|200 application/javascript /_next/static/chunks/main.js', '1y'],
+    'Vite on its own' => ['|200 text/css /assets/index-BQglRoO5.css', '1y'],
+    'app with its own Cache-Control' => ['public, max-age=31536000, immutable|200 application/javascript /_next/static/chunks/main.js', 'off'],
+    'missing build file' => ['|404 text/html /build/assets/app-DzFA3h2x.js', 'off'],
+    'page in place of a missing file' => ['|200 text/html; charset=UTF-8 /assets/index-BQglRoO5.js', 'off'],
+    'redirect to a sign-in page' => ['|302  /build/assets/app-DzFA3h2x.js', 'off'],
+    'build manifest' => ['|200 application/json /build/manifest.json', 'off'],
+    'page' => ['|200 text/html /', 'off'],
+    'plain name in assets' => ['|200 text/css /assets/site.css', 'off'],
+    'word that looks like a hash' => ['|200 text/css /assets/theme-homepage.css', 'off'],
+    'photo named by date' => ['|200 image/jpeg /assets/photo-20261224.jpg', 'off'],
+    'WordPress image' => ['|200 image/webp /wp-content/uploads/2026/12/team.webp', '7d'],
+    'WordPress theme' => ['|200 text/css /wp-content/themes/shop/style.css', '1d'],
+    'WordPress admin' => ['|200 text/html /wp-admin/index.php', 'off'],
+]);
+
+it('turns the browser cache on and off from the site list and updates Nginx to match', function () {
+    $site = Site::factory()->create(['browser_cache' => false]);
+    expect(SiteScripts::nginx($site)->contents)->not->toContain('panel_cache')->not->toContain('expires ');
+
+    $this->put(route('sites.browser-cache', $site), ['enabled' => true])->assertRedirect();
+
+    $task = Task::sole();
+    expect($site->fresh()->browser_cache)->toBeTrue()
+        ->and($site->fresh()->compression)->toBeTrue()
+        ->and($task->name)->toBe('Update Nginx for '.$site->domain)
+        ->and($task->script)->toContain('expires $panel_cache_'.$site->id.';');
+    $this->get(route('sites.index'))->assertInertia(fn (Assert $page) => $page->where('sites.0.browser_cache', true));
+
+    // Not while that update is still waiting or running.
+    $this->put(route('sites.browser-cache', $site), ['enabled' => false])->assertConflict();
+
+    $task->update(['status' => TaskStatus::Succeeded, 'finished_at' => now()]);
+    $this->put(route('sites.browser-cache', $site), ['enabled' => false])->assertRedirect();
+
+    expect($site->fresh()->browser_cache)->toBeFalse()
+        ->and(Task::latest('id')->first()->script)->not->toContain('panel_cache');
+});
+
+it('starts new sites with the browser cache', function () {
+    expect(Site::factory()->create()->fresh()->browser_cache)->toBeTrue();
+});
+
 it('updates Nginx from the site list, once at a time, and shows how it went', function () {
     $site = Site::factory()->create();
 
@@ -595,6 +663,7 @@ it('does not update Nginx while the site or its server is not ready', function (
     $this->post(route('sites.nginx', $creating))->assertConflict();
     $this->post(route('sites.nginx', $site))->assertConflict();
     $this->put(route('sites.compression', $site), ['enabled' => false])->assertConflict();
+    $this->put(route('sites.browser-cache', $site), ['enabled' => true])->assertConflict();
 
     expect(Task::count())->toBe(0);
 });
