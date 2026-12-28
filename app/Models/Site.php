@@ -20,6 +20,7 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
  * @property SiteStatus $status
  * @property list<string>|null $aliases
  * @property bool $redirect_aliases
+ * @property bool $compression
  * @property CarbonImmutable|null $uptime_checked_at
  * @property CarbonImmutable|null $ssl_expires_at
  * @property CarbonImmutable|null $ssl_checked_at
@@ -45,6 +46,7 @@ class Site extends Model
         'directory',
         'aliases',
         'redirect_aliases',
+        'compression',
         'type',
         'status',
         'system_user',
@@ -74,6 +76,10 @@ class Site extends Model
         'setup_task_id',
     ];
 
+    protected $attributes = [
+        'compression' => true,
+    ];
+
     protected $hidden = ['wordpress_admin_password', 'deploy_hook_token', 'deploy_key_private'];
 
     protected function casts(): array
@@ -83,6 +89,7 @@ class Site extends Model
             'status' => SiteStatus::class,
             'aliases' => 'array',
             'redirect_aliases' => 'boolean',
+            'compression' => 'boolean',
             'auto_deploy' => 'boolean',
             'wait_for_checks' => 'boolean',
             'deploy_hook_token' => 'encrypted',

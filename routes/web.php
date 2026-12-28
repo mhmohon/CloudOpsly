@@ -112,6 +112,8 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::post('deployments/{deployment}/rollback', 'rollback')->name('rollback');
         Route::post('setup', 'retrySetup')->name('setup');
         Route::post('ssl', 'issueSsl')->name('ssl');
+        Route::post('nginx', 'updateNginx')->name('nginx');
+        Route::put('compression', 'compression')->name('compression');
         Route::get('dns-check', 'dnsCheck')->name('dns-check');
         Route::put('domain', 'changeDomain')->name('domain');
         Route::put('settings', 'updateSettings')->name('settings');

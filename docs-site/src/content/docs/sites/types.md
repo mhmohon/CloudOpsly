@@ -11,6 +11,10 @@ description: Laravel and PHP, static sites and SPAs, Node.js apps, and WordPress
 | Releases and rollback | Yes | Yes | Yes | No |
 | Extras | Environment editor, daemons, scheduler | Send every path to `index.html` (for SPAs) | Environment editor | One-click install |
 
+## Compression
+
+Nginx can compress CSS, JavaScript, JSON and SVG as well as HTML, so pages load faster. New sites have it on from the start. For an older site, press **Turn on** under **Compression** in the **Sites** list; the panel updates Nginx for you. This replaces any manual edits to the site's Nginx file.
+
 ## Laravel extras
 
 - **Environment editor.** Edits the shared `.env`. Saving caches the configuration again.

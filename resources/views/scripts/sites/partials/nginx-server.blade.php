@@ -89,6 +89,16 @@ server {
     charset utf-8;
     add_header X-Content-Type-Options "nosniff" always;
 
+@if ($compression)
+    {{-- Ubuntu's nginx.conf turns gzip on for HTML only. Set per site, not in conf.d, where a second "gzip on;" is a duplicate that Nginx refuses. text/html is always included; images, video and woff2 are compressed already. --}}
+    gzip on;
+    gzip_vary on;
+    gzip_proxied any;
+    gzip_comp_level 5;
+    gzip_min_length 1024;
+    gzip_types text/css text/plain text/xml text/javascript application/javascript application/x-javascript application/json application/ld+json application/manifest+json application/xml application/rss+xml application/atom+xml application/wasm application/vnd.ms-fontobject font/ttf font/otf image/svg+xml image/x-icon;
+
+@endif
 @if ($kind->value === 'node')
     location / {
         proxy_pass http://127.0.0.1:{!! $nodePort !!};
