@@ -114,6 +114,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::post('ssl', 'issueSsl')->name('ssl');
         Route::post('nginx', 'updateNginx')->name('nginx');
         Route::put('compression', 'compression')->name('compression');
+        Route::put('browser-cache', 'browserCache')->name('browser-cache');
         Route::get('dns-check', 'dnsCheck')->name('dns-check');
         Route::put('domain', 'changeDomain')->name('domain');
         Route::put('settings', 'updateSettings')->name('settings');

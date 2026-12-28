@@ -40,6 +40,7 @@ class SiteController extends Controller
                 ...$this->summary($site),
                 'last_deployment' => ($last = $site->deployments->sortByDesc('id')->first()) ? self::deployment($last) : null,
                 'compression' => $site->compression,
+                'browser_cache' => $site->browser_cache,
                 'nginx_task' => ($task = $nginx->get($site->id)) ? [
                     'id' => $task->id,
                     'status' => $task->status->value,

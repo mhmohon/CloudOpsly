@@ -92,19 +92,15 @@ class SiteActionController extends Controller
      */
     public function compression(Request $request, Site $site, SiteManager $manager): RedirectResponse
     {
-        $this->ensureActive($site);
-        abort_unless($site->server->status === ServerStatus::Active, 409, 'The server is not ready.');
-        abort_if($this->updatingNginx($site), 409, 'Wait until the Nginx update has finished.');
+        return $this->switchNginxSetting($request, $site, $manager, 'compression', 'compression');
+    }
 
-        $request->validate(['enabled' => ['required', 'boolean']]);
-        $enabled = $request->boolean('enabled');
-
-        $site->update(['compression' => $enabled]);
-        $manager->updateNginx($site, $request->user());
-
-        Inertia::flash('toast', ['type' => 'success', 'message' => ($enabled ? 'Turning on' : 'Turning off')." compression for {$site->domain}."]);
-
-        return back();
+    /**
+     * Turn keeping the site's built files in browsers on or off, and update Nginx to match.
+     */
+    public function browserCache(Request $request, Site $site, SiteManager $manager): RedirectResponse
+    {
+        return $this->switchNginxSetting($request, $site, $manager, 'browser_cache', 'browser caching');
     }
 
     /**
@@ -368,6 +364,23 @@ class SiteActionController extends Controller
         abort_unless($site->type === SiteType::WordPress, 404);
 
         return response()->json(['password' => $site->wordpress_admin_password]);
+    }
+
+    private function switchNginxSetting(Request $request, Site $site, SiteManager $manager, string $setting, string $name): RedirectResponse
+    {
+        $this->ensureActive($site);
+        abort_unless($site->server->status === ServerStatus::Active, 409, 'The server is not ready.');
+        abort_if($this->updatingNginx($site), 409, 'Wait until the Nginx update has finished.');
+
+        $request->validate(['enabled' => ['required', 'boolean']]);
+        $enabled = $request->boolean('enabled');
+
+        $site->update([$setting => $enabled]);
+        $manager->updateNginx($site, $request->user());
+
+        Inertia::flash('toast', ['type' => 'success', 'message' => ($enabled ? 'Turning on' : 'Turning off')." {$name} for {$site->domain}."]);
+
+        return back();
     }
 
     private function updatingNginx(Site $site): bool

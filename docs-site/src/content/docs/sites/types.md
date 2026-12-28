@@ -15,6 +15,12 @@ description: Laravel and PHP, static sites and SPAs, Node.js apps, and WordPress
 
 Nginx can compress CSS, JavaScript, JSON and SVG as well as HTML, so pages load faster. New sites have it on from the start. For an older site, press **Turn on** under **Compression** in the **Sites** list; the panel updates Nginx for you. This replaces any manual edits to the site's Nginx file.
 
+## Browser cache
+
+Nginx can tell browsers to keep a site's built CSS, JavaScript and fonts, so returning visitors do not download them again. Files whose name changes with every build are kept for a year. WordPress images and fonts are kept for 7 days, its CSS and JavaScript for a day. Pages are never kept, so a deploy shows at once.
+
+New sites have it on from the start. For an older site, press **Turn on** under **Browser cache** in the **Sites** list; the panel updates Nginx for you. This replaces any manual edits to the site's Nginx file.
+
 ## Laravel extras
 
 - **Environment editor.** Edits the shared `.env`. Saving caches the configuration again.

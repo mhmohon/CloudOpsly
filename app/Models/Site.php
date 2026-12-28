@@ -21,6 +21,7 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
  * @property list<string>|null $aliases
  * @property bool $redirect_aliases
  * @property bool $compression
+ * @property bool $browser_cache
  * @property CarbonImmutable|null $uptime_checked_at
  * @property CarbonImmutable|null $ssl_expires_at
  * @property CarbonImmutable|null $ssl_checked_at
@@ -47,6 +48,7 @@ class Site extends Model
         'aliases',
         'redirect_aliases',
         'compression',
+        'browser_cache',
         'type',
         'status',
         'system_user',
@@ -78,6 +80,7 @@ class Site extends Model
 
     protected $attributes = [
         'compression' => true,
+        'browser_cache' => true,
     ];
 
     protected $hidden = ['wordpress_admin_password', 'deploy_hook_token', 'deploy_key_private'];
@@ -90,6 +93,7 @@ class Site extends Model
             'aliases' => 'array',
             'redirect_aliases' => 'boolean',
             'compression' => 'boolean',
+            'browser_cache' => 'boolean',
             'auto_deploy' => 'boolean',
             'wait_for_checks' => 'boolean',
             'deploy_hook_token' => 'encrypted',

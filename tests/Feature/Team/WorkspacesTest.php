@@ -128,6 +128,7 @@ it('hides one workspace\'s servers, sites and activity from another', function (
     $this->post(route('sites.deploy', $site))->assertNotFound();
     $this->post(route('sites.nginx', $site))->assertNotFound();
     $this->put(route('sites.compression', $site), ['enabled' => true])->assertNotFound();
+    $this->put(route('sites.browser-cache', $site), ['enabled' => true])->assertNotFound();
     $this->get(route('alerts.index'))->assertInertia(fn (Assert $page) => $page->has('open', 0));
 
     // Nor can a site or database be put on it.
