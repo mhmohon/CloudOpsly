@@ -240,6 +240,12 @@ if [ -f composer.json ]; then composer install --no-dev --no-interaction --prefe
 | Releases and rollback | Yes                                    | Yes                                 | Yes                                                              | No (see below)                  |
 | Extras                | Environment editor, daemons, scheduler | SPA fallback to `index.html` option | Environment editor                                               | One-click install               |
 
+### Compression
+
+With compression on, a site's Nginx config compresses HTML, CSS, JavaScript, JSON, SVG and other text of 1 KB or more with gzip. A response the app already compressed is passed through as it is. With it off, Ubuntu's own default applies, which compresses HTML only.
+
+New sites start with it on. Sites created before it was added start with it off: press **Turn on** under **Compression** in the site list, and the panel updates Nginx. **Update Nginx** beside it rewrites the config from the panel's current template without changing the setting, as does `php artisan panel:update-nginx` for every live site. Each of these replaces manual edits to the site's Nginx file.
+
 ### Laravel extras
 
 - **Environment editor.** Edits the shared `.env`. Saving reloads the configuration cache.

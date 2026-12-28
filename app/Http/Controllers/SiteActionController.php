@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Enums\ServerStatus;
 use App\Enums\SiteStatus;
 use App\Enums\SiteType;
 use App\Http\Requests\StoreSiteRequest;
@@ -63,6 +64,45 @@ class SiteActionController extends Controller
     {
         $this->ensureActive($site);
         $manager->issueSsl($site, $request->user());
+
+        return back();
+    }
+
+    /**
+     * Rewrite the site's Nginx config from the panel's current template, which turns on
+     * whatever the template gained since the site was set up, such as compression.
+     */
+    public function updateNginx(Request $request, Site $site, SiteManager $manager): RedirectResponse
+    {
+        $this->ensureActive($site);
+        abort_unless($site->server->status === ServerStatus::Active, 409, 'The server is not ready.');
+
+        // A second click while one is waiting or running would only do the same work again.
+        if (! $this->updatingNginx($site)) {
+            $manager->updateNginx($site, $request->user());
+        }
+
+        Inertia::flash('toast', ['type' => 'success', 'message' => "Updating Nginx for {$site->domain}."]);
+
+        return back();
+    }
+
+    /**
+     * Turn compression of the site's text files on or off, and update Nginx to match.
+     */
+    public function compression(Request $request, Site $site, SiteManager $manager): RedirectResponse
+    {
+        $this->ensureActive($site);
+        abort_unless($site->server->status === ServerStatus::Active, 409, 'The server is not ready.');
+        abort_if($this->updatingNginx($site), 409, 'Wait until the Nginx update has finished.');
+
+        $request->validate(['enabled' => ['required', 'boolean']]);
+        $enabled = $request->boolean('enabled');
+
+        $site->update(['compression' => $enabled]);
+        $manager->updateNginx($site, $request->user());
+
+        Inertia::flash('toast', ['type' => 'success', 'message' => ($enabled ? 'Turning on' : 'Turning off')." compression for {$site->domain}."]);
 
         return back();
     }
@@ -328,6 +368,13 @@ class SiteActionController extends Controller
         abort_unless($site->type === SiteType::WordPress, 404);
 
         return response()->json(['password' => $site->wordpress_admin_password]);
+    }
+
+    private function updatingNginx(Site $site): bool
+    {
+        $task = SiteManager::latestNginxTasks([$site->id])->first();
+
+        return $task !== null && ! $task->status->isFinished();
     }
 
     private function ensureActive(Site $site): void

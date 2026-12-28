@@ -32,10 +32,19 @@ class SiteController extends Controller
 {
     public function index(): Response
     {
-        $sites = Site::query()->with('server:id,name', 'deployments')->orderBy('domain')->get()
+        $sites = Site::query()->with('server:id,name', 'deployments')->orderBy('domain')->get();
+        $nginx = SiteManager::latestNginxTasks(array_values($sites->map(fn (Site $site) => $site->id)->all()));
+
+        $sites = $sites
             ->map(fn (Site $site) => [
                 ...$this->summary($site),
                 'last_deployment' => ($last = $site->deployments->sortByDesc('id')->first()) ? self::deployment($last) : null,
+                'compression' => $site->compression,
+                'nginx_task' => ($task = $nginx->get($site->id)) ? [
+                    'id' => $task->id,
+                    'status' => $task->status->value,
+                    'finished_at' => $task->finished_at?->toIso8601String(),
+                ] : null,
             ]);
 
         return Inertia::render('sites/index', ['sites' => $sites]);

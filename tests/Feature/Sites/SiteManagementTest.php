@@ -5,6 +5,7 @@ use App\Enums\DatabaseEngine;
 use App\Enums\ServerStatus;
 use App\Enums\SiteStatus;
 use App\Enums\SiteType;
+use App\Enums\TaskStatus;
 use App\Models\Database;
 use App\Models\Deployment;
 use App\Models\Server;
@@ -515,6 +516,88 @@ it('gives PHP and Node sites header buffers large enough for Laravel pages', fun
     'PHP' => [SiteType::Laravel, 'fastcgi_buffer_size 32k;'],
     'Node' => [SiteType::Node, 'proxy_buffer_size 32k;'],
 ]);
+
+it('compresses text files on every kind of site, once per server block that serves it', function (SiteType $type) {
+    $site = Site::factory()->create(['type' => $type]);
+
+    $script = SiteScripts::nginx($site)->contents;
+    preg_match('/gzip_types ([^;]+);/', $script, $types);
+
+    // One HTTPS and one plain HTTP version of the config.
+    expect(substr_count($script, 'gzip on;'))->toBe(2)
+        ->and(substr_count($script, 'gzip_vary on;'))->toBe(2)
+        ->and(explode(' ', $types[1]))
+        ->toContain('text/css', 'application/javascript', 'text/javascript', 'application/json', 'image/svg+xml')
+        // Always compressed; listing it makes Nginx warn about a duplicate.
+        ->not->toContain('text/html');
+})->with([
+    'Laravel' => [SiteType::Laravel],
+    'static' => [SiteType::Static],
+    'Node' => [SiteType::Node],
+    'WordPress' => [SiteType::WordPress],
+]);
+
+it('turns compression on and off from the site list and updates Nginx to match', function () {
+    $site = Site::factory()->create(['compression' => false]);
+    expect(SiteScripts::nginx($site)->contents)->not->toContain('gzip');
+
+    $this->put(route('sites.compression', $site), ['enabled' => true])->assertRedirect();
+
+    $task = Task::sole();
+    expect($site->fresh()->compression)->toBeTrue()
+        ->and($task->name)->toBe('Update Nginx for '.$site->domain)
+        ->and($task->script)->toContain('gzip_types');
+    $this->get(route('sites.index'))->assertInertia(fn (Assert $page) => $page->where('sites.0.compression', true));
+
+    // Not while that update is still waiting or running.
+    $this->put(route('sites.compression', $site), ['enabled' => false])->assertConflict();
+    expect($site->fresh()->compression)->toBeTrue();
+
+    $task->update(['status' => TaskStatus::Succeeded, 'finished_at' => now()]);
+    $this->put(route('sites.compression', $site), ['enabled' => false])->assertRedirect();
+
+    expect($site->fresh()->compression)->toBeFalse()
+        ->and(Task::latest('id')->first()->script)->not->toContain('gzip');
+});
+
+it('starts new sites with compression', function () {
+    expect(Site::factory()->create()->fresh()->compression)->toBeTrue();
+});
+
+it('updates Nginx from the site list, once at a time, and shows how it went', function () {
+    $site = Site::factory()->create();
+
+    $this->get(route('sites.index'))->assertInertia(fn (Assert $page) => $page->where('sites.0.nginx_task', null));
+
+    $this->post(route('sites.nginx', $site))->assertRedirect();
+    $this->post(route('sites.nginx', $site))->assertRedirect();
+
+    $task = Task::sole();
+    expect($task->name)->toBe('Update Nginx for '.$site->domain)
+        ->and($task->script)->toContain('gzip_types');
+    $this->get(route('sites.index'))->assertInertia(fn (Assert $page) => $page
+        ->where('sites.0.nginx_task.id', $task->id)
+        ->where('sites.0.nginx_task.status', 'pending'));
+
+    $task->update(['status' => TaskStatus::Failed, 'finished_at' => now()]);
+    $this->post(route('sites.nginx', $site))->assertRedirect();
+
+    expect(Task::count())->toBe(2);
+    $this->get(route('sites.index'))->assertInertia(fn (Assert $page) => $page
+        ->where('sites.0.nginx_task.id', Task::max('id')));
+});
+
+it('does not update Nginx while the site or its server is not ready', function () {
+    $creating = Site::factory()->create(['status' => SiteStatus::Creating]);
+    $site = Site::factory()->create();
+    $site->server->update(['status' => ServerStatus::Failed]);
+
+    $this->post(route('sites.nginx', $creating))->assertConflict();
+    $this->post(route('sites.nginx', $site))->assertConflict();
+    $this->put(route('sites.compression', $site), ['enabled' => false])->assertConflict();
+
+    expect(Task::count())->toBe(0);
+});
 
 it('queues an Nginx rewrite for live sites from the console', function () {
     $site = Site::factory()->create();

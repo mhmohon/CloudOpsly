@@ -1,9 +1,10 @@
-import { Head, Link, usePoll } from '@inertiajs/react';
+import { Head, Link, router, usePoll } from '@inertiajs/react';
 import {
     CircleAlert,
     Globe,
     Lock,
     Plus,
+    RefreshCw,
     Search,
     ShieldCheck,
 } from 'lucide-react';
@@ -14,18 +15,43 @@ import { KpiRow, KpiTile } from '@/components/kit/kpi-tile';
 import { Monogram } from '@/components/kit/monogram';
 import { PageHeader } from '@/components/kit/page-header';
 import { Panel, PanelFoot } from '@/components/kit/panel';
+import { Tag } from '@/components/kit/tag';
 import {
     DeploymentStatusBadge,
     SiteStatusBadge,
 } from '@/components/status-badges';
+import { TaskStatusBadge } from '@/components/task-status-badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { useMagnetic } from '@/hooks/use-magnetic';
 import { timeAgo } from '@/lib/format';
-import { create, index, show } from '@/routes/sites';
-import type { DeploymentItem, SiteStatus, SiteSummary } from '@/types';
+import { compression, create, index, nginx, show } from '@/routes/sites';
+import { show as showTask } from '@/routes/tasks';
+import type {
+    DeploymentItem,
+    SiteStatus,
+    SiteSummary,
+    TaskStatus,
+} from '@/types';
 
-type Row = SiteSummary & { last_deployment: DeploymentItem | null };
+type NginxTask = {
+    id: number;
+    status: TaskStatus;
+    finished_at: string | null;
+};
+
+type Row = SiteSummary & {
+    last_deployment: DeploymentItem | null;
+    compression: boolean;
+    nginx_task: NginxTask | null;
+};
+
+function isUpdatingNginx(site: Row): boolean {
+    return (
+        site.nginx_task?.status === 'pending' ||
+        site.nginx_task?.status === 'running'
+    );
+}
 
 type Filter = 'all' | SiteStatus;
 
@@ -48,6 +74,7 @@ export default function SitesIndex({ sites }: Readonly<{ sites: Row[] }>) {
         (site) =>
             site.status === 'creating' ||
             site.status === 'deleting' ||
+            isUpdatingNginx(site) ||
             site.last_deployment?.status === 'running' ||
             site.last_deployment?.status === 'queued',
     );
@@ -237,6 +264,8 @@ export default function SitesIndex({ sites }: Readonly<{ sites: Row[] }>) {
                                                 <th scope="col">Server</th>
                                                 <th scope="col">Status</th>
                                                 <th scope="col">Last deploy</th>
+                                                <th scope="col">Compression</th>
+                                                <th scope="col">Nginx</th>
                                             </tr>
                                         </thead>
                                         <tbody>
@@ -321,7 +350,98 @@ function SiteRow({ site }: Readonly<{ site: Row }>) {
                     '—'
                 )}
             </td>
+            <td>
+                <CompressionSwitch site={site} />
+            </td>
+            <td>
+                <NginxUpdate site={site} />
+            </td>
         </tr>
+    );
+}
+
+/** Turns gzip for the site's text files on or off; the panel updates Nginx to match. */
+function CompressionSwitch({ site }: Readonly<{ site: Row }>) {
+    const [sending, setSending] = useState(false);
+    const action = site.compression ? 'Turn off' : 'Turn on';
+
+    return (
+        <div className="flex items-center gap-2 whitespace-nowrap">
+            <Tag tone={site.compression ? 'ok' : 'muted'}>
+                {site.compression ? 'On' : 'Off'}
+            </Tag>
+            <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled={
+                    sending || isUpdatingNginx(site) || site.status !== 'active'
+                }
+                aria-label={`${action} compression for ${site.domain}`}
+                title="Compresses CSS, JavaScript, JSON and SVG so pages load faster. Updates Nginx for you; manual edits to this site's Nginx file are replaced."
+                onClick={() =>
+                    router.put(
+                        compression(site.id).url,
+                        { enabled: !site.compression },
+                        {
+                            preserveScroll: true,
+                            preserveState: true,
+                            onStart: () => setSending(true),
+                            onFinish: () => setSending(false),
+                        },
+                    )
+                }
+            >
+                {action}
+            </Button>
+        </div>
+    );
+}
+
+/** Rewrites the site's Nginx config from the panel's current one, and shows how the last update went. */
+function NginxUpdate({ site }: Readonly<{ site: Row }>) {
+    const [sending, setSending] = useState(false);
+    const task = site.nginx_task;
+    const updating = isUpdatingNginx(site);
+
+    return (
+        <div className="flex items-center gap-2 whitespace-nowrap">
+            <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled={sending || updating || site.status !== 'active'}
+                aria-label={`Update Nginx for ${site.domain}`}
+                title="Applies the panel's latest Nginx settings. Manual edits to this site's Nginx file are replaced."
+                onClick={() =>
+                    router.post(
+                        nginx(site.id).url,
+                        {},
+                        {
+                            preserveScroll: true,
+                            preserveState: true,
+                            onStart: () => setSending(true),
+                            onFinish: () => setSending(false),
+                        },
+                    )
+                }
+            >
+                <RefreshCw aria-hidden />
+                Update Nginx
+            </Button>
+            {task && (
+                <Link
+                    href={showTask(task.id)}
+                    className="inline-flex items-center gap-2 text-[12.5px] text-muted-foreground hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                >
+                    {task.status === 'succeeded' ? (
+                        `Updated ${timeAgo(task.finished_at)}`
+                    ) : (
+                        <TaskStatusBadge status={task.status} />
+                    )}
+                </Link>
+            )}
+        </div>
     );
 }
 

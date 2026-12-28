@@ -63,6 +63,7 @@ final class SiteScripts
                 'webRoot' => Script::raw($site->webRoot()),
                 'phpSocket' => Script::raw($site->phpSocket()),
                 'spa' => $site->spa_fallback,
+                'compression' => $site->compression,
                 // Nginx 1.25.1 replaced "listen ... http2" with its own "http2 on;" directive.
                 'http2Directive' => version_compare((string) ($site->server->software['nginx'] ?? '0'), '1.25.1', '>='),
             ],

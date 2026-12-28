@@ -12,6 +12,7 @@ use App\Scripts\Script;
 use App\Servers\Remote;
 use App\Ssh\SshConnector;
 use App\Tasks\TaskCallback;
+use Illuminate\Support\Collection;
 
 /**
  * Changes to an existing site: SSL, Nginx, environment, daemons, scheduler, deletion.
@@ -64,6 +65,23 @@ class SiteManager
     public function updateNginx(Site $site, ?User $user = null): Task
     {
         return $this->queue($site, 'Update Nginx for '.$site->domain, SiteScripts::nginx($site), null, 'nginx', $user, serverLock: true);
+    }
+
+    /**
+     * The newest Nginx task of each site, keyed by site id.
+     *
+     * @param  list<int>  $siteIds
+     * @return Collection<int, Task>
+     */
+    public static function latestNginxTasks(array $siteIds): Collection
+    {
+        return Task::query()
+            ->where('meta->kind', 'nginx')
+            ->whereIn('meta->site_id', $siteIds)
+            ->orderBy('id')
+            ->get(['id', 'server_id', 'status', 'meta', 'created_at', 'finished_at'])
+            ->toBase()
+            ->keyBy(fn (Task $task) => (int) ($task->meta['site_id'] ?? 0));
     }
 
     /**
